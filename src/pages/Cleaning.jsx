@@ -167,6 +167,35 @@ export default function Cleaning() {
         }));
     }, [filteredTasks]);
 
+    // Bereichsübersicht: erledigt/gesamt je Bereich, fertige Bereiche ans Ende
+    const areaSummary = useMemo(() => {
+        const map = new Map();
+        tasks.forEach(t => {
+            const entry = map.get(t.area) || { area: t.area, total: 0, done: 0 };
+            entry.total += 1;
+            if (t.is_completed) entry.done += 1;
+            map.set(t.area, entry);
+        });
+        return Array.from(map.values())
+            .map(e => ({ ...e, open: e.total - e.done, complete: e.total > 0 && e.done === e.total }))
+            .sort((a, b) => {
+                if (a.complete !== b.complete) return a.complete ? 1 : -1;
+                return a.area.localeCompare(b.area, 'de');
+            });
+    }, [tasks]);
+
+    const activeAreaEntry = activeArea === 'all'
+        ? null
+        : areaSummary.find(a => a.area === activeArea) || null;
+    const allAreasDone = areaSummary.length > 0 && areaSummary.every(a => a.complete);
+
+    // Nächster Bereich mit offenen Aufgaben — nach dem aktiven Bereich beginnend
+    const nextOpenArea = useMemo(() => {
+        const idx = areaSummary.findIndex(a => a.area === activeArea);
+        const after = idx >= 0 ? areaSummary.slice(idx + 1).find(a => a.open > 0) : null;
+        return after || areaSummary.find(a => a.open > 0) || null;
+    }, [areaSummary, activeArea]);
+
     const updateMutation = useMutation({
         mutationFn: async ({ id, data }) => {
             if (!navigator.onLine) {
@@ -361,40 +390,91 @@ export default function Cleaning() {
                     </>
                 )}
 
-                {/* ── Bereich-Tabs ─────────────────────────────────────── */}
+                {/* ── Bereichsübersicht + Chipleiste ────────────────────── */}
                 {view === 'all' && taskAreas.length > 1 && (
-                    <div className="flex gap-2 overflow-x-auto pb-2 mb-4 scrollbar-none">
-                        <button
-                            onClick={() => setActiveArea('all')}
-                            className={`flex-shrink-0 px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
-                                activeArea === 'all'
-                                    ? 'bg-primary text-primary-foreground'
-                                    : 'bg-muted text-muted-foreground hover:bg-accent'
-                            }`}
-                        >
-                            Alle ({tasks.length})
-                        </button>
-                        {taskAreas.map(area => {
-                            const areaTotal = tasks.filter(t => t.area === area).length;
-                            const areaDone = tasks.filter(t => t.area === area && t.is_completed).length;
-                            return (
-                                <button
-                                    key={area}
-                                    onClick={() => setActiveArea(area)}
-                                    className={`flex-shrink-0 px-3 py-1.5 rounded-full text-sm font-medium transition-colors flex items-center gap-1.5 ${
-                                        activeArea === area
-                                            ? 'bg-primary text-primary-foreground'
-                                            : 'bg-muted text-muted-foreground hover:bg-accent'
-                                    }`}
-                                >
-                                    {area}
-                                    {areaDone === areaTotal && areaTotal > 0 && (
-                                        <CheckCircle2 className="w-3 h-3 text-status-ok" />
-                                    )}
-                                </button>
-                            );
-                        })}
-                    </div>
+                    <>
+                        {/* Kartenraster: 2 Spalten mobil, 3 ab md */}
+                        <div className="grid grid-cols-2 md:grid-cols-3 gap-2 mb-3">
+                            {areaSummary.map(entry => {
+                                const pct = entry.total > 0 ? Math.round((entry.done / entry.total) * 100) : 0;
+                                const isActive = activeArea === entry.area;
+                                return (
+                                    <button
+                                        key={entry.area}
+                                        onClick={() => { haptics.selection(); setActiveArea(entry.area); }}
+                                        className={cn(
+                                            'rounded-2xl border p-3 text-left transition-all active:scale-[0.98] min-h-[78px] flex flex-col justify-between gap-2',
+                                            entry.complete
+                                                ? 'border-status-ok/40 bg-status-ok/5'
+                                                : isActive
+                                                    ? 'border-primary bg-primary/5'
+                                                    : 'border-border bg-card hover:border-primary/40'
+                                        )}
+                                    >
+                                        <div className="flex items-start justify-between gap-1.5 w-full">
+                                            <span className="text-[13.5px] font-medium leading-snug text-foreground line-clamp-2">
+                                                {entry.area}
+                                            </span>
+                                            {entry.complete && (
+                                                <CheckCircle2 className="w-3.5 h-3.5 text-status-ok shrink-0" />
+                                            )}
+                                        </div>
+                                        <div className="w-full">
+                                            <p className={cn(
+                                                'text-[11.5px] mb-1.5',
+                                                entry.complete ? 'text-status-ok' : 'text-muted-foreground'
+                                            )}>
+                                                {entry.done} von {entry.total} erledigt
+                                            </p>
+                                            <div className="h-1 rounded-full bg-track overflow-hidden">
+                                                <div
+                                                    className={cn(
+                                                        'h-full rounded-full transition-all',
+                                                        entry.complete ? 'bg-status-ok' : 'bg-primary'
+                                                    )}
+                                                    style={{ width: `${pct}%` }}
+                                                />
+                                            </div>
+                                        </div>
+                                    </button>
+                                );
+                            })}
+                        </div>
+
+                        {/* Bereich fertig / alles erledigt */}
+                        {activeAreaEntry?.complete && (
+                            <div className="rounded-2xl border border-status-ok/40 bg-status-ok/5 px-4 py-3 mb-3 flex items-center justify-between gap-3">
+                                <div className="flex items-center gap-2 min-w-0">
+                                    <CheckCircle2 className="w-4 h-4 text-status-ok shrink-0" />
+                                    <span className="text-[13.5px] text-foreground truncate">
+                                        {allAreasDone ? 'Alles erledigt für heute' : 'Bereich fertig'}
+                                    </span>
+                                </div>
+                                {!allAreasDone && nextOpenArea && (
+                                    <button
+                                        onClick={() => { haptics.selection(); setActiveArea(nextOpenArea.area); }}
+                                        className="shrink-0 text-[11.5px] font-medium text-primary hover:opacity-80 transition-opacity"
+                                    >
+                                        Nächster offener Bereich
+                                    </button>
+                                )}
+                            </div>
+                        )}
+
+                        {/* Chipleiste — nur noch "Alle", da die Übersicht navigiert */}
+                        <div className="flex gap-2 overflow-x-auto pb-2 mb-4 scrollbar-none">
+                            <button
+                                onClick={() => setActiveArea('all')}
+                                className={`flex-shrink-0 px-3 py-1.5 rounded-full text-[13.5px] font-medium transition-colors ${
+                                    activeArea === 'all'
+                                        ? 'bg-primary text-primary-foreground'
+                                        : 'bg-muted text-muted-foreground hover:bg-accent'
+                                }`}
+                            >
+                                Alle ({tasks.length})
+                            </button>
+                        </div>
+                    </>
                 )}
 
                 {/* ── Aufgabenliste (nach Bereich gruppiert) ─────────────── */}
