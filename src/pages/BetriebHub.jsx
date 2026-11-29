@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { STALE } from '@/lib/queryUtils';
 import { cn } from '@/lib/utils';
-import { MapPin, CheckSquare, Brush, Star, Utensils, Truck, Wrench, Siren } from 'lucide-react';
+import { MapPin, CheckSquare, Brush, Star, Utensils, Truck, Wrench, Siren, Ticket } from 'lucide-react';
 import { format } from 'date-fns';
 
 function StatBadge({ count, variant = 'default' }) {
@@ -84,6 +84,9 @@ export default function BetriebHub() {
                     <NavCard icon={MapPin} label="Gäste & Tische"
                         description={reservations.length > 0 ? `${reservations.length} Reservierungen heute` : 'Tische & Reservierungen'}
                         page="GuestHub" permission="canViewReservations" />
+                    <NavCard icon={Ticket} label="Gutscheine"
+                        description="Ausgeben, einlösen, Bestand"
+                        page="Vouchers" permission="canViewDashboard" />
                 </div>
             </div>
 

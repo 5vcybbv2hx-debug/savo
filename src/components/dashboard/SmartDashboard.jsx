@@ -35,6 +35,7 @@ import {
 } from '@/lib/nightUtils';
 import { calcTotalBreakMinutes, calcLegalBreak } from '@/lib/timeTrackingHelpers';
 import { useDashboardData } from '@/hooks/useDashboardData';
+import QuickActions from '@/components/dashboard/QuickActions';
 import { useClockInOut } from '@/hooks/useClockInOut';
 import { STALE } from '@/lib/queryUtils';
 import { haptics } from '@/components/utils/haptics';
@@ -385,6 +386,10 @@ function TodayTab({ currentUser, currentEmployee, permissions, employees, todayE
         <div className="space-y-4">
             {/* 1. Stempeluhr-Karte */}
             {currentEmployee && <ClockCard currentEmployee={currentEmployee} />}
+
+            {/* 1b. Schnellaktionen — die vier häufigsten Griffe in einem Tipp */}
+            <QuickActions permissions={permissions} />
+
             <ActiveClockPanel currentEmployee={currentEmployee} employees={employees} />
 
             {/* 2. Meine Schicht heute */}

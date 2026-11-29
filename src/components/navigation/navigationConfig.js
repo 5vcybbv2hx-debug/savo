@@ -25,15 +25,8 @@ export const mainNavigation = [
 ];
 
 export const additionalPages = [
-    // Gutscheine: für alle Rollen sichtbar — Manager sehen die Vollansicht,
-    // alle anderen die Einlöse-Ansicht (Gating in Vouchers.jsx).
-    // Ganz oben, direkt nach den Modulen der Bottom-Nav — am Tresen am häufigsten gebraucht.
-    { page: 'Vouchers',       name: 'Gutscheine',        icon: Ticket,        permission: 'canViewDashboard' },
-
-    // Waren & Lager — "Auffüllen" führt direkt in die eine Keller-Auffüllliste
-    // (Warehouse?tab=keller). Die separate Tages-Auffüllliste ist kein eigener Einstieg mehr.
-    { page: 'Warehouse?tab=keller', name: 'Auffüllen', icon: Package, permission: 'canViewRestock' },
-
+    // Gutscheine & Auffüllen sind über die Schnellaktionen auf dem Dashboard
+    // und den Betrieb-Hub erreichbar — der Drawer bleibt dadurch kurz.
     // Einstellungen & Mehr
     { page: 'ModuleCenter',     name: 'Modulcenter',      icon: LayoutGrid,   permission: 'canViewSettings' },
 ];
