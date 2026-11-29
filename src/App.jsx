@@ -281,7 +281,7 @@ const AuthenticatedApp = () => {
       <Route path="/Display" element={<Display />} />
       <Route path="/DisplayManager" element={<Navigate to="/Events" replace />} />
       <Route path="/ShiftSwaps" element={<Navigate to="/MyShifts" replace />} />
-      <Route path="/incidents" element={<LayoutWrapper currentPageName="Incidents"><RoleGuard permission="isManager"><Incidents /></RoleGuard></LayoutWrapper>} />
+      <Route path="/incidents" element={<LayoutWrapper currentPageName="Incidents"><RoleGuard permission="canViewDashboard"><Incidents /></RoleGuard></LayoutWrapper>} />
       <Route path="/incidents/:id" element={<LayoutWrapper currentPageName="IncidentDetail"><RoleGuard permission="isManager"><IncidentDetail /></RoleGuard></LayoutWrapper>} />
       <Route path="*" element={<PageNotFound />} />
     </Routes>
