@@ -8,7 +8,7 @@ import { haptics } from '@/components/utils/haptics';
  * Kacheln ohne Berechtigung werden weggelassen (nicht ausgegraut).
  */
 const ACTIONS = [
-    { key: 'voucher',  label: 'Gutschein', icon: Ticket,         to: '/Vouchers?scan=1',      permission: 'canViewDashboard' },
+    { key: 'voucher',  label: 'Gutschein', icon: Ticket,         to: '/Vouchers?redeem=1',    permission: 'canViewDashboard' },
     { key: 'restock',  label: 'Auffüllen', icon: RefreshCw,      to: '/Warehouse?tab=keller', permission: 'canViewWarehouse' },
     { key: 'rundgang', label: 'Rundgang',  icon: ClipboardCheck, to: '/Warehouse',            permission: 'canViewWarehouse' },
     { key: 'cleaning', label: 'Putzliste', icon: Brush,          to: '/Cleaning',             permission: 'canViewCleaning' },

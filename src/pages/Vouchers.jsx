@@ -8,7 +8,7 @@
  *  - Voucher (Gutschein-Stammdaten)
  *  - VoucherRedemption (einzelne Einlösungen)
  */
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { Card } from '@/components/ui/card';
@@ -22,15 +22,17 @@ import {
 import { cn } from '@/lib/utils';
 import { usePermissions } from '@/components/auth/usePermissions';
 import {
-    generateVoucherAccessToken, isValidReceiptNumber, sanitizeReceiptNumber,
+    generateVoucherAccessToken, isValidReceiptNumber, sanitizeReceiptNumber, parseVoucherQr,
     RECEIPT_HINT, RECEIPT_PLACEHOLDER, RECEIPT_INVALID_HINT, AMOUNT_HINT,
 } from '@/lib/vouchers';
+import BarcodeScanner from '@/components/restock/BarcodeScanner';
+import { toast } from 'sonner';
 import { createNotification } from '@/utils/createNotification';
 import VoucherReceipt from '@/components/vouchers/VoucherReceipt';
 import Voucher62PrintDialog from '@/components/vouchers/Voucher62PrintDialog';
 import VoucherRedeemView from '@/components/vouchers/VoucherRedeemView';
 import VoucherScanBar from '@/components/vouchers/VoucherScanBar';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
     Ticket, Plus, Loader2, X, AlertTriangle, CheckCircle2,
     ChevronDown, ChevronUp, History, Euro, Printer, FileText
@@ -196,6 +198,69 @@ export default function Vouchers() {
         return Math.max(...vouchers.map(v => v.voucher_number || 0)) + 1;
     }, [vouchers]);
 
+    // ── Deep-Link: ?redeem=1 oder ?scan=1 öffnet sofort den Scanner ──────
+    const [searchParams, setSearchParams] = useSearchParams();
+    const [scanOpen, setScanOpen] = useState(false);
+    const scanHandledRef = useRef(false);
+
+    useEffect(() => {
+        if (permissions.isLoading || isLoading) return;
+        const wantsScan = searchParams.get('redeem') === '1' || searchParams.get('scan') === '1';
+        if (!wantsScan) return;
+
+        // Team-Ansicht: deren Scan-Einstieg reagiert auf ?scan=1
+        if (!permissions.isManager) {
+            if (searchParams.get('redeem') === '1') {
+                const next = new URLSearchParams(searchParams);
+                next.delete('redeem');
+                next.set('scan', '1');
+                setSearchParams(next, { replace: true });
+            }
+            return;
+        }
+
+        if (scanHandledRef.current) return;
+        scanHandledRef.current = true;
+        setScanOpen(true);
+        // Parameter entfernen — Neuladen scannt nicht erneut
+        const next = new URLSearchParams(searchParams);
+        next.delete('redeem');
+        next.delete('scan');
+        setSearchParams(next, { replace: true });
+    }, [searchParams, permissions.isLoading, permissions.isManager, isLoading, setSearchParams]);
+
+    /**
+     * Scan-Inhalt auswerten: URL mit nr/t oder reine Nummer.
+     * Treffer mit Restwert → direkt in den Einlöse-Dialog.
+     */
+    const handleScan = (raw) => {
+        setScanOpen(false);
+        const text = String(raw ?? '').trim();
+        if (!text) return;
+
+        const { nr, token } = parseVoucherQr(text);
+        const num = parseInt(String(nr ?? '').replace(/\D/g, ''), 10);
+
+        // Suche zuerst über access_token, dann über voucher_number
+        const byToken = token
+            ? vouchers.find(v => String(v.access_token || '').toUpperCase() === String(token).toUpperCase())
+            : null;
+        const hit = byToken
+            || (!Number.isNaN(num) ? vouchers.find(v => Number(v.voucher_number) === num) : null)
+            || null;
+
+        if (!hit) {
+            toast.error('Gutschein nicht gefunden');
+            if (!Number.isNaN(num)) { setFilter('alle'); setSearch(String(num)); }
+            return;
+        }
+        if (hit.status === 'eingelöst' || hit.status === 'ungültig' || (hit.remaining_value ?? 0) <= 0) {
+            toast.info('Gutschein ist bereits eingelöst');
+            return;
+        }
+        setRedeemVoucher(hit);
+    };
+
     if (isLoading || permissions.isLoading) {
         return (
             <div className="flex items-center justify-center py-24 text-muted-foreground">
@@ -225,6 +290,18 @@ export default function Vouchers() {
                 redemptions={redemptions}
                 currentUser={currentUser}
                 onRedeem={(payload) => redeemMutation.mutateAsync(payload)}
+            />
+
+            {/* Scanner für den Deep-Link (?redeem=1 / ?scan=1) */}
+            <BarcodeScanner
+                open={scanOpen}
+                onClose={() => setScanOpen(false)}
+                onScan={handleScan}
+                title="Gutschein scannen"
+                hint="QR flach halten, 20–30 cm Abstand"
+                manualLabel="Gutschein-Nummer"
+                manualPlaceholder="z. B. 319"
+                highResolution
             />
 
             {/* ── Header ── */}
@@ -552,7 +629,7 @@ function RedeemModal({ voucher, currentUser, isPending, error, onClose, onSubmit
                         <span className="text-[11px] font-medium text-muted-foreground">Betrag (€) *</span>
                         <Input type="number" step="0.01" min="0.01" max={remaining}
                             inputMode="decimal" value={amount}
-                            onChange={e => setAmount(e.target.value)} autoFocus />
+                            onChange={e => setAmount(e.target.value)} />
                         <span className="text-[11px] text-muted-foreground block">{AMOUNT_HINT}</span>
                         {!amountValid && amount !== '' && (
                             <span className="text-[11px] text-destructive">
@@ -564,7 +641,7 @@ function RedeemModal({ voucher, currentUser, isPending, error, onClose, onSubmit
                         <span className="text-[11px] font-medium text-muted-foreground">Re.-Nr. vom Kassenbon *</span>
                         <Input type="text" inputMode="numeric" pattern="\d*" autoComplete="off"
                             placeholder={RECEIPT_PLACEHOLDER}
-                            value={reference}
+                            value={reference} autoFocus
                             onChange={e => setReference(sanitizeReceiptNumber(e.target.value))} />
                         <span className="text-[11px] text-muted-foreground">{RECEIPT_HINT}</span>
                         {reference !== '' && !referenceValid && (
