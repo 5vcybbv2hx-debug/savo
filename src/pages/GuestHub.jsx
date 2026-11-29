@@ -3,8 +3,8 @@
  * Eine Seite: Tages-Kennzahlen + Liste der kommenden Reservierungen (7 Tage).
  * Kein grafischer Tischplan. Keine Tabs. Archiv = altes Datum wählen.
  */
-import React, { useState, useMemo, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query'
 import { STALE } from '@/lib/queryUtils';;
@@ -41,6 +41,23 @@ export default function GuestHub() {
     // ── State ──────────────────────────────────────────────────────────────
     const [resModalOpen, setResModalOpen] = useState(false);
     const [selectedRes, setSelectedRes] = useState(null);
+
+    // ── Deep-Link ?neu=1 / ?new=1: Maske sofort öffnen ────────────────────
+    const [searchParams, setSearchParams] = useSearchParams();
+    const newHandledRef = useRef(false);
+    useEffect(() => {
+        if (permissions.isLoading || !permissions.canEditReservations) return;
+        const wantsNew = searchParams.get('neu') === '1' || searchParams.get('new') === '1';
+        if (!wantsNew || newHandledRef.current) return;
+        newHandledRef.current = true;
+        setSelectedRes(null);
+        setResModalOpen(true);
+        // Parameter entfernen — Neuladen öffnet die Maske nicht erneut
+        const next = new URLSearchParams(searchParams);
+        next.delete('neu');
+        next.delete('new');
+        setSearchParams(next, { replace: true });
+    }, [searchParams, permissions.isLoading, permissions.canEditReservations, setSearchParams]);
 
     // Zentrale Datumsquelle
     const [filterDate, setFilterDate] = useState(new Date().toISOString().split('T')[0]);
@@ -230,9 +247,10 @@ export default function GuestHub() {
                             )}
                             {permissions.canEditReservations && (
                                 <Button onClick={() => { setSelectedRes(null); setResModalOpen(true); }}
-                                    className="h-9 gap-1 text-sm font-semibold bg-gradient-to-r from-status-warn to-status-warn hover:from-status-warn hover:to-status-warn">
+                                    aria-label="Neue Reservierung"
+                                    className="h-9 gap-1.5 rounded-xl px-3 text-[13.5px] font-semibold bg-primary hover:bg-primary/90 text-primary-foreground">
                                     <Plus className="w-4 h-4" />
-                                    <span className="hidden sm:inline">Neu</span>
+                                    <span className="hidden sm:inline">Reservierung</span>
                                 </Button>
                             )}
                         </div>
