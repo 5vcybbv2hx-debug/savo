@@ -15,7 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     Clock, ChevronLeft, ChevronRight, Users, CalendarDays,
-    MoreVertical, Calendar, RepeatIcon, Umbrella
+    MoreVertical, Calendar, RepeatIcon, Umbrella, PenLine
 } from 'lucide-react';
 import ShiftSwapSection from '@/components/shifts/ShiftSwapSection';
 import ShiftSwapRequestModal from '@/components/shifts/ShiftSwapRequestModal';
@@ -531,6 +531,19 @@ export default function MyShiftsPage() {
         staleTime: STALE.MEDIUM,
     });
 
+    // Wunschfenster offen? (gleiche Bedingung wie WishShiftsCard)
+    const todayStr = format(new Date(), 'yyyy-MM-dd');
+    const { data: wishAccesses = [] } = useQuery({
+        queryKey: ['my-provisional-access', employee?.id],
+        queryFn: () => base44.entities.ProvisionalShiftAccess.filter({
+            employee_id: employee.id,
+            is_active: true,
+        }),
+        enabled: !!employee?.id,
+        staleTime: STALE.MEDIUM,
+    });
+    const wishWindowOpen = wishAccesses.some(a => a.start_date <= todayStr && a.end_date >= todayStr);
+
     if (!employee) return (
         <div className="min-h-screen bg-background flex items-center justify-center">
             <div className="text-center text-muted-foreground space-y-2">
@@ -561,13 +574,21 @@ export default function MyShiftsPage() {
                     </Button>
                 </div>
 
-                {/* ── Urlaub-Direktlink ─────────────────────────────────── */}
-                {permissions.canViewVacation && (
-                    <div className="flex justify-end -mt-1">
-                        <Link to={createPageUrl('MyArea') + '?tab=urlaub'} className="text-xs text-amber-500/80 hover:text-amber-500 transition-colors flex items-center gap-1">
-                            <Umbrella className="w-3 h-3" />
-                            Urlaub beantragen
-                        </Link>
+                {/* ── Direktlinks: Wunschschicht + Urlaub ───────────────── */}
+                {(permissions.canViewVacation || wishWindowOpen) && (
+                    <div className="flex flex-wrap justify-end items-center gap-x-4 gap-y-1 -mt-1">
+                        {wishWindowOpen && (
+                            <Link to={`/Calendar?wunsch=${todayStr}`} className="text-xs text-amber-500/80 hover:text-amber-500 transition-colors flex items-center gap-1">
+                                <PenLine className="w-3 h-3" />
+                                Wunschschicht eintragen
+                            </Link>
+                        )}
+                        {permissions.canViewVacation && (
+                            <Link to={createPageUrl('MyArea') + '?tab=urlaub'} className="text-xs text-amber-500/80 hover:text-amber-500 transition-colors flex items-center gap-1">
+                                <Umbrella className="w-3 h-3" />
+                                Urlaub beantragen
+                            </Link>
+                        )}
                     </div>
                 )}
 

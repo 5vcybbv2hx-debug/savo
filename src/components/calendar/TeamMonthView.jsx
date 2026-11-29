@@ -4,7 +4,8 @@
  * Alle Sub-Komponenten (UnifiedCalendarView, DayDetailDrawer, EventDetailsModal,
  * ShiftSwapRequestModal, TeamCalendarExport, getHolidaysBW) bleiben unverändert.
  */
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { STALE } from '@/lib/queryUtils';
@@ -38,6 +39,25 @@ export default function TeamMonthView() {
     const [wishDate,          setWishDate]          = useState(null);
     const [showWishSheet,     setShowWishSheet]     = useState(false);
     const [wishDetail,        setWishDetail]        = useState(null);
+
+    // ── Deep-Link ?wunsch=YYYY-MM-DD: Wunsch-Sheet direkt öffnen ──────────────
+    // Öffnet das Sheet nur einmal pro Aufruf; die Zugangsprüfung bleibt im Sheet.
+    const [searchParams, setSearchParams] = useSearchParams();
+    const wishParamHandled = useRef(false);
+    useEffect(() => {
+        if (wishParamHandled.current) return;
+        const raw = searchParams.get('wunsch');
+        if (!raw || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return; // ungültiges Format ignorieren
+        const parsed = parseISO(raw);
+        if (isNaN(parsed.getTime())) return;
+        wishParamHandled.current = true;
+        setWishDate(parsed);
+        setShowWishSheet(true);
+        // Parameter entfernen — Neuladen öffnet das Sheet nicht erneut
+        const next = new URLSearchParams(searchParams);
+        next.delete('wunsch');
+        setSearchParams(next, { replace: true });
+    }, [searchParams, setSearchParams]);
 
     const permissions = usePermissions();
     const queryClient = useQueryClient();

@@ -1,6 +1,5 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { createPageUrl } from '@/utils';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent } from '@/components/ui/card';
@@ -36,6 +35,16 @@ export default function WishShiftsCard({ employee }) {
     });
 
     const access = accesses[0];
+
+    // Deep-Link-Ziel: frühester Tag, den die Karte kennt (Fensterbeginn / Vorschlag),
+    // aber nicht in der Vergangenheit — sonst heute.
+    const wishTargetDate = useMemo(() => {
+        const known = [access?.start_date, ...requests.map(r => r.date)]
+            .filter(d => !!d && d >= today)
+            .sort();
+        return known[0] || today;
+    }, [access?.start_date, requests, today]);
+
     const windowActive = !!access && access.start_date <= today && access.end_date >= today;
     if (!windowActive) return null;
 
@@ -70,7 +79,7 @@ export default function WishShiftsCard({ employee }) {
                 </div>
 
                 <Button
-                    onClick={() => navigate(createPageUrl('Calendar'))}
+                    onClick={() => navigate(`/Calendar?wunsch=${wishTargetDate}`)}
                     className="w-full bg-status-warn/70 hover:bg-status-warn/70 gap-2 h-10"
                 >
                     <PenLine className="w-4 h-4" />
