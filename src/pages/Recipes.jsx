@@ -53,6 +53,11 @@ const CATEGORY_COLORS = {
 };
 
 // ── Kostenberechnung (DRY, zentrale Utility — siehe src/lib/recipeCosting.js) ──
+// Zutaten robust lesen: ältere Rezepte können statt eines Arrays noch Freitext enthalten.
+function asIngredients(value) {
+    return Array.isArray(value) ? value : [];
+}
+
 function calcIngredientCost(ing, article) {
     return sharedCalcIngredientCost(article, ing.amount, ing.unit);
 }
@@ -67,7 +72,7 @@ function calcTotalCost(ingredients, articles, scaleFactor = 1) {
 
 function getScaledIngredients(ingredients, originalServings, viewServings) {
     const factor = viewServings / (originalServings || 1);
-    return (ingredients || []).map(ing => ({
+    return asIngredients(ingredients).map(ing => ({
         ...ing,
         amount: Math.round(ing.amount * factor * 10) / 10,
     }));
@@ -87,16 +92,16 @@ function RecipeDetailDialog({ recipe, articles, permissions, open, onClose, onEd
 
     // Aktuelle Variante bestimmen
     const currentVariantIngredients = hasVariants && activeVariant !== null
-        ? (recipe.mix_variants[activeVariant]?.ingredients || [])
+        ? asIngredients(recipe.mix_variants[activeVariant]?.ingredients)
         : [];
     // Basis = feste Zutaten (is_base oder wenn keine Varianten vorhanden: alle)
     const baseIngredients = hasVariants
-        ? (recipe.ingredients || []).filter(i => i.is_base !== false)
-        : (recipe.ingredients || []);
+        ? asIngredients(recipe.ingredients).filter(i => i.is_base !== false)
+        : asIngredients(recipe.ingredients);
     // Angezeigte Zutaten = Basis + aktive Variante
     const displayIngredients = hasVariants && activeVariant !== null
         ? [...baseIngredients, ...currentVariantIngredients]
-        : (recipe.ingredients || []);
+        : asIngredients(recipe.ingredients);
 
     const scaledIngredients = getScaledIngredients(displayIngredients, recipe.servings || 1, servings);
     const totalCost = calcTotalCost(displayIngredients, articles, scaleFactor);
@@ -169,7 +174,7 @@ function RecipeDetailDialog({ recipe, articles, permissions, open, onClose, onEd
                     )}
 
                     {/* Zutaten + Skalierung */}
-                    {recipe.ingredients?.length > 0 && (
+                    {asIngredients(recipe.ingredients).length > 0 && (
                         <div>
                             <div className="flex items-center justify-between mb-2">
                                 <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
@@ -281,7 +286,7 @@ function RecipeDetailDialog({ recipe, articles, permissions, open, onClose, onEd
 function RecipeCard({ recipe, articles, permissions, onSelect, isSelected, onClick }) {
     const catColor  = CATEGORY_COLORS[recipe.category] || CATEGORY_COLORS['Sonstiges'];
     const totalCost = calcTotalCost(recipe.ingredients, articles);
-    const ingCount  = recipe.ingredients?.length || 0;
+    const ingCount  = asIngredients(recipe.ingredients).length;
 
     return (
         <div
@@ -537,7 +542,7 @@ export default function Recipes() {
             }
             if (ingredientFilter) {
                 const qI = ingredientFilter.toLowerCase();
-                const hasIng = (r.ingredients || []).some(i => i.article_name?.toLowerCase().includes(qI));
+                const hasIng = asIngredients(r.ingredients).some(i => i.article_name?.toLowerCase().includes(qI));
                 if (!hasIng) return false;
             }
             return true;
@@ -556,7 +561,7 @@ export default function Recipes() {
                     slushy_spirit_base: recipe.slushy_spirit_base || '',
                     slushy_original_volume_liters: recipe.slushy_original_volume_liters || '',
                     servings: recipe.servings || 1,
-                    ingredients: recipe.ingredients || [],
+                    ingredients: asIngredients(recipe.ingredients),
                     mix_variants: recipe.mix_variants || [],
                     preparation: recipe.preparation || '',
                     glass_type: recipe.glass_type || '',
@@ -674,7 +679,7 @@ Antworte mit JSON: {"name":"...","category":"Cocktail","servings":1,"ingredients
         const selected = recipes.filter(r => selectedRecipes.has(r.id));
         const map = new Map();
         selected.forEach(r => {
-            (r.ingredients || []).forEach(ing => {
+            asIngredients(r.ingredients).forEach(ing => {
                 if (map.has(ing.article_id)) {
                     map.get(ing.article_id).amount += ing.amount;
                 } else {
@@ -743,12 +748,12 @@ Antworte mit JSON: {"name":"...","category":"Cocktail","servings":1,"ingredients
     // ── Ähnliche Rezepte ──────────────────────────────────────────────────────
     const findSimilarRecipes = recipe => {
         if (!recipe) return [];
-        const currIds = (recipe.ingredients || []).map(i => i.article_id);
+        const currIds = asIngredients(recipe.ingredients).map(i => i.article_id);
         return recipes
             .filter(r => r.id !== recipe.id)
             .map(r => {
                 let score = r.category === recipe.category ? 3 : 0;
-                const otherIds = (r.ingredients || []).map(i => i.article_id);
+                const otherIds = asIngredients(r.ingredients).map(i => i.article_id);
                 currIds.forEach(id => { if (otherIds.includes(id)) score += 2; });
                 return { recipe: r, score };
             })

@@ -151,7 +151,8 @@ export default function SlushyRecipeCard({ recipe, onEdit, onDelete, isManager }
     const originalVolume = recipe.slushy_original_volume_liters;
     const factor = originalVolume ? (TARGET_VOLUME / originalVolume) : 1;
 
-    const scaledIngredients = (recipe.ingredients || []).map(ing => {
+    // Zutaten robust lesen: ältere Rezepte können statt eines Arrays Freitext enthalten.
+    const scaledIngredients = (Array.isArray(recipe.ingredients) ? recipe.ingredients : []).map(ing => {
         if (!ing.amount) return ing;
         const inLiters = normalizeToLiters(ing.amount, ing.unit || 'l');
         const scaledLiters = inLiters * factor;
