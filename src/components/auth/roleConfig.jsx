@@ -142,6 +142,7 @@ export const PERMISSION_MATRIX = {
 
     // ── Mitarbeiter ───────────────────────────────────────────────────────────
     canViewEmployees:            { roles: [M.MANAGER, M.VOLLZEIT, M.BARKEEPER, M.AUSHILFE, M.ORGA], terminal: false },
+    canViewMinijob:              { roles: [], terminal: false },
     canEditEmployees:            { roles: [M.MANAGER],      sensitive: true,                 terminal: false },
     canViewEmployeeDetails:      { roles: [M.MANAGER],      sensitive: true,                 terminal: false },
     canEditEmployeeShortName:    { roles: [M.MANAGER],      sensitive: true,                 terminal: false },

@@ -242,7 +242,7 @@ const AuthenticatedApp = () => {
       {/* Minijob-Check — Monatsverdienst gegen die Verdienstgrenze */}
       <Route path="/MinijobCheck" element={
         <LayoutWrapper currentPageName="MinijobCheck">
-          <RoleGuard permission="canViewEmployees">
+          <RoleGuard permission="canViewMinijob">
             <MinijobCheck />
           </RoleGuard>
         </LayoutWrapper>

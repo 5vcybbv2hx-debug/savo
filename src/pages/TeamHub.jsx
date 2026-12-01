@@ -111,7 +111,7 @@ export default function TeamHub() {
                         <NavCard icon={Shield}   label="Berechtigungen" description="Rollen & Zugriffsrechte"          page="PermissionsNew"  permission="canEditEmployeePermissions" />
                         <NavCard icon={Video}    label="Teamsitzung"    description="Meeting-Notizen & Protokolle"     page="TeamMeeting"  permission="canViewTeamMeeting" />
                         <NavCard icon={HelpCircle} label="Onboarding"     description="Einlernliste & Einarbeitung"       page="Onboarding"   permission="canViewOnboarding" />
-                        <NavCard icon={Wallet}   label="Minijob-Check"  description="Monatsverdienst gegen die Verdienstgrenze" page="MinijobCheck" permission="canViewEmployees" />
+                        <NavCard icon={Wallet}   label="Minijob-Check"  description="Monatsverdienst gegen die Verdienstgrenze" page="MinijobCheck" permission="canViewMinijob" />
                     </div>
                 </div>
             )}

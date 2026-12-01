@@ -28,7 +28,7 @@ import { useCurrentEmployee } from '@/hooks/useCurrentEmployee';
 import { createNotification } from '@/utils/createNotification';
 import TimeEntryModal from '@/components/timetracking/TimeEntryModal';
 import MonthlyReportExport from '@/components/timetracking/MonthlyReportExport';
-import { MinijobSelfStrip, MinijobTeamSummary } from '@/components/timetracking/MinijobLimitCards';
+import { MinijobTeamSummary } from '@/components/timetracking/MinijobLimitCards';
 import PayrollReportSender from '@/components/reports/PayrollReportSender';
 import { validateArbZG, formatWarnings } from '@/components/timetracking/ArbZGValidator';
 import { fetchUntilDateCovered } from '@/lib/adaptiveFetch';
@@ -777,11 +777,6 @@ export default function TimeTracking() {
                     </Card>
                 </div>
 
-                {/* Minijob-Grenze — eigene Verdienstgrenze im gewählten Monat */}
-                {currentEmployee && (
-                    <MinijobSelfStrip employee={currentEmployee} month={format(selectedMonth, 'yyyy-MM')} />
-                )}
-
                 {/* Team Stats — Manager, aufklappbar */}
                 {permissions.isManager && (
                     <details className="mb-5">
@@ -801,9 +796,9 @@ export default function TimeTracking() {
                                 </Card>
                             ))}
                         </div>
-                        <div className="mt-2">
+                        {permissions.isManager && permissions.canViewMinijob && (
                             <MinijobTeamSummary month={format(selectedMonth, 'yyyy-MM')} />
-                        </div>
+                        )}
                     </details>
                 )}
 

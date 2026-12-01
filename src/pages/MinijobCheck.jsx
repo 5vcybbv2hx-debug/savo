@@ -10,6 +10,7 @@ import {
 import { ChevronLeft, ChevronRight, Wallet } from 'lucide-react';
 import { format } from 'date-fns';
 import { de } from 'date-fns/locale';
+import { usePermissions } from '@/components/auth/usePermissions';
 
 const round2 = (value) => Math.round((Number(value) || 0) * 100) / 100;
 const euro = (value) => `${(Number(value) || 0).toFixed(2).replace('.', ',')} €`;
@@ -43,6 +44,12 @@ function statusOf(ratio) {
 }
 
 export default function MinijobCheck() {
+    const permissions = usePermissions();
+    if (!permissions.canViewMinijob) return null;
+    return <MinijobCheckInner />;
+}
+
+function MinijobCheckInner() {
     const currentMonth = format(new Date(), 'yyyy-MM');
     const [month, setMonth] = useState(currentMonth);
 
