@@ -57,7 +57,8 @@ const supplierMatches = (supplierName, article) => preferredBySupplier(article, 
 /**
  * Artikel-Abgleich in fester Reihenfolge:
  * 1. Lieferanten-Artikelnummer, 2. exakter Name, 3. normalisierter Name, 4. includes.
- * Gibt { article, source } zurück; source = 'artikelnummer' | 'name' | null.
+ * Gibt { article, source, quality } zurück; source = 'artikelnummer' | 'name' | null,
+ * quality = 'sicher' (Stufe 1–3) | 'unscharf' (Stufe 4–5) | null.
  */
 export function matchArticleDetailed(position, articles = [], supplierName = '') {
   const raw = position.raw_text || '';
@@ -73,18 +74,18 @@ export function matchArticleDetailed(position, articles = [], supplierName = '')
   // 1. Lieferanten-Artikelnummer
   if (number) {
     const hit = bySupplierFirst(active.filter(a => supplierNumbers(a, supplierName).some(n => normNumber(n) === number)));
-    if (hit[0]) return { article: hit[0], source: 'artikelnummer' };
+    if (hit[0]) return { article: hit[0], source: 'artikelnummer', quality: 'sicher' };
   }
 
   // 2. exakter Name
   if (nameLower) {
     const exact = bySupplierFirst(active.filter(a => a.name.trim().toLowerCase() === nameLower));
-    if (exact[0]) return { article: exact[0], source: 'name' };
+    if (exact[0]) return { article: exact[0], source: 'name', quality: 'sicher' };
   }
   // 3. normalisierter Name
   if (norm) {
     const normed = bySupplierFirst(active.filter(a => normalizeName(a.name) === norm));
-    if (normed[0]) return { article: normed[0], source: 'name' };
+    if (normed[0]) return { article: normed[0], source: 'name', quality: 'sicher' };
   }
   // 4. includes (kürzester Treffer = spezifischster)
   if (norm.length >= 4) {
@@ -92,7 +93,7 @@ export function matchArticleDetailed(position, articles = [], supplierName = '')
       const n = normalizeName(a.name);
       return n && (n.includes(norm) || norm.includes(n));
     })).sort((a, b) => a.name.length - b.name.length);
-    if (partial[0]) return { article: partial[0], source: 'name' };
+    if (partial[0]) return { article: partial[0], source: 'name', quality: 'unscharf' };
   }
   // 5. Artikelnummer irgendwo im Zeilentext (Altbestand, Barcode)
   const haystack = `${raw} ${name}`.toLowerCase();
@@ -100,7 +101,7 @@ export function matchArticleDetailed(position, articles = [], supplierName = '')
     const codes = [a.barcode, ...supplierNumbers(a, supplierName)].filter(Boolean).map(c => String(c).toLowerCase());
     return codes.some(c => c.length >= 4 && haystack.includes(c));
   });
-  return { article: codeHit || null, source: codeHit ? 'artikelnummer' : null };
+  return { article: codeHit || null, source: codeHit ? 'artikelnummer' : null, quality: codeHit ? 'unscharf' : null };
 }
 
 export function matchArticle(position, articles = [], supplierName = '') {

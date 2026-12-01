@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, AlertTriangle, ClipboardList, FileClock, ScanText } from 'lucide-react';
 import { toast } from 'sonner';
@@ -26,6 +26,9 @@ export default function LieferscheinScanner() {
   const [isBooking, setIsBooking] = useState(false);
   const [bookingResult, setBookingResult] = useState(null);
   const [error, setError] = useState(null);
+  const [autoBooking, setAutoBooking] = useState(false);
+  const [autoBooked, setAutoBooked] = useState(false);
+  const autoBookedRef = useRef(new Set());
 
   const { data: articles = [] } = useQuery({
     queryKey: ['articles'],
@@ -58,6 +61,8 @@ export default function LieferscheinScanner() {
     setDraft(null);
     setBookingResult(null);
     setError(null);
+    setAutoBooked(false);
+    setAutoBooking(false);
   };
 
   const openItemsForSupplier = (supplierName) => {
@@ -88,7 +93,10 @@ export default function LieferscheinScanner() {
           isImage: !!f.type?.startsWith('image/'),
         });
       }
-      setPages((prev) => [...prev, ...uploaded]);
+      const nextPages = [...pages, ...uploaded];
+      setPages(nextPages);
+      // Direkt auslesen — der Button bleibt nur als manueller Weg.
+      runExtraction(nextPages);
     } catch (e) {
       setError(e?.message || 'Seite konnte nicht hochgeladen werden.');
     } finally {
@@ -100,20 +108,23 @@ export default function LieferscheinScanner() {
     setPages((prev) => prev.filter((p) => p.id !== id));
   };
 
-  const runExtraction = async () => {
-    if (pages.length === 0) return;
+  const runExtraction = async (pageList = pages) => {
+    const list = pageList || [];
+    if (list.length === 0) return;
     setDraft(null);
     setBookingResult(null);
+    setAutoBooked(false);
     setError(null);
     setIsExtracting(true);
+    let nextDraft = null;
     try {
-      const extracted = await extractDeliveryNote(pages.map((p) => p.url));
+      const extracted = await extractDeliveryNote(list.map((p) => p.url));
       const supplier = matchSupplier(extracted.supplier_name, suppliers);
       const supplierName = supplier?.name || extracted.supplier_name || '';
       const candidates = openItemsForSupplier(supplierName);
 
       const positions = extracted.positions.filter((p) => !p.is_return).map((p) => {
-        const { article, source } = matchArticleDetailed(p, articles, supplierName);
+        const { article, source, quality } = matchArticleDetailed(p, articles, supplierName);
         const shoppingItem = matchShoppingItem(p, article?.id, candidates);
         const row = {
           _key: crypto.randomUUID(),
@@ -122,6 +133,7 @@ export default function LieferscheinScanner() {
           supplier_article_number: p.supplier_article_number || '',
           article_id: article?.id || '',
           match_source: source || null,
+          match_quality: quality || null,
           quantity: p.quantity_packages,
           quantity_packages: p.quantity_packages,
           unit: p.unit || '',
@@ -162,24 +174,40 @@ export default function LieferscheinScanner() {
             ?? (quantityUnits(p) || 0) * (Number(p.unit_price) || 0)), 0)
         : null;
 
-      setDraft({
+      nextDraft = {
+        _scan_id: crypto.randomUUID(),
         document_type: extracted.document_type || 'lieferschein',
         supplier_name: supplierName,
         supplier_id: supplier?.id || '',
         delivery_note_number: extracted.delivery_note_number || '',
         delivery_date: extracted.delivery_date || today(),
-        file_url: pages[0]?.url || '',
-        file_urls: pages.map((p) => p.url),
-        page_count: pages.length,
+        file_url: list[0]?.url || '',
+        file_urls: list.map((p) => p.url),
+        page_count: list.length,
         missing_pages: extracted.missing_pages || [],
         total_net: totalNet,
         positions,
         return_positions: returnPositions,
-      });
+      };
+      setDraft(nextDraft);
     } catch (e) {
       setError(e?.message || 'Der Lieferschein konnte nicht gelesen werden.');
     } finally {
       setIsExtracting(false);
+    }
+
+    if (!nextDraft) return;
+
+    // Nur buchen, wenn der Beleg vollständig und jede Position sicher zugeordnet ist.
+    const autoBook = nextDraft.document_type === 'lieferschein'
+      && (nextDraft.missing_pages || []).length === 0
+      && nextDraft.positions.length > 0
+      && !!nextDraft.supplier_name
+      && nextDraft.positions.every((p) => p.article_id && p.quantity_packages != null && p.quantity_packages !== 0 && p.match_quality === 'sicher');
+
+    if (autoBook && !autoBookedRef.current.has(nextDraft._scan_id)) {
+      autoBookedRef.current.add(nextDraft._scan_id);
+      await handleBook(nextDraft, true);
     }
   };
 
@@ -211,6 +239,7 @@ export default function LieferscheinScanner() {
           const article = articles.find((a) => a.id === patch.article_id);
           if (article) next.article_name = article.name;
           next.match_source = 'manuell';
+          next.match_quality = 'sicher';
           const candidates = openItemsForSupplier(prev.supplier_name);
           next.shopping_item_id = matchShoppingItem(next, next.article_id, candidates)?.id || '';
         }
@@ -248,27 +277,29 @@ export default function LieferscheinScanner() {
     return created;
   };
 
-  const handleBook = async () => {
-    if (!draft) return;
-    const positions = draft.positions.filter((p) => p.quantity_packages != null && p.quantity_packages !== 0);
-    const returnPositions = (draft.return_positions || []).filter((p) => p.quantity != null && p.quantity !== 0);
+  const handleBook = async (draftOverride = null, auto = false) => {
+    const current = draftOverride || draft;
+    if (!current) return;
+    const positions = current.positions.filter((p) => p.quantity_packages != null && p.quantity_packages !== 0);
+    const returnPositions = (current.return_positions || []).filter((p) => p.quantity != null && p.quantity !== 0);
     if (positions.length === 0 && returnPositions.length === 0) {
       toast.error('Keine Positionen mit Menge vorhanden.');
       return;
     }
     setIsBooking(true);
+    if (auto) setAutoBooking(true);
     try {
       const response = await base44.functions.invoke('bookDeliveryNote', {
         deliveryNote: {
-          supplier_name: draft.supplier_name,
-          supplier_id: draft.supplier_id,
-          delivery_note_number: draft.delivery_note_number,
-          delivery_date: draft.delivery_date,
-          document_type: draft.document_type || 'lieferschein',
-          file_url: draft.file_url,
-          file_urls: draft.file_urls || [],
-          page_count: draft.page_count || 1,
-          total_net: draft.total_net ?? null,
+          supplier_name: current.supplier_name,
+          supplier_id: current.supplier_id,
+          delivery_note_number: current.delivery_note_number,
+          delivery_date: current.delivery_date,
+          document_type: current.document_type || 'lieferschein',
+          file_url: current.file_url,
+          file_urls: current.file_urls || [],
+          page_count: current.page_count || 1,
+          total_net: current.total_net ?? null,
         },
         positions: positions.map((p) => ({
           raw_text: p.raw_text,
@@ -308,6 +339,7 @@ export default function LieferscheinScanner() {
       const data = response.data;
       if (data?.error) throw new Error(data.error);
       setBookingResult(data);
+      setAutoBooked(auto);
       setDraft(null);
       setPages([]);
       queryClient.invalidateQueries({ queryKey: ['articles'] });
@@ -319,6 +351,7 @@ export default function LieferscheinScanner() {
       toast.error(e?.response?.data?.error || e?.message || 'Buchung fehlgeschlagen.');
     } finally {
       setIsBooking(false);
+      setAutoBooking(false);
     }
   };
 
@@ -386,6 +419,13 @@ export default function LieferscheinScanner() {
               </div>
             )}
 
+            {autoBooking && !bookingResult && (
+              <div className="rounded-2xl border border-border bg-card p-8 text-center">
+                <Loader2 className="w-7 h-7 mx-auto text-primary animate-spin" />
+                <p className="mt-3 text-sm font-medium text-foreground">Wareneingang wird gebucht…</p>
+              </div>
+            )}
+
             {error && (
               <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-4 flex items-start gap-2">
                 <AlertTriangle className="w-5 h-5 text-destructive shrink-0 mt-0.5" />
@@ -403,9 +443,9 @@ export default function LieferscheinScanner() {
               </div>
             )}
 
-            {bookingResult && <BookingResult result={bookingResult} onReset={reset} />}
+            {bookingResult && <BookingResult result={bookingResult} onReset={reset} autoBooked={autoBooked} />}
 
-            {draft && !bookingResult && (
+            {draft && !bookingResult && !autoBooking && (
               <ScanDraftForm
                 draft={draft}
                 suppliers={suppliers}

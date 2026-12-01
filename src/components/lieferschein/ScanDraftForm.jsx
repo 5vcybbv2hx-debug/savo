@@ -33,9 +33,19 @@ export default function ScanDraftForm({
   const wareCount = draft.positions?.length || 0;
   const returnCount = draft.return_positions?.length || 0;
   const docType = DOC_TYPES[draft.document_type] || DOC_TYPES.lieferschein;
+  const unclearCount = (draft.positions || [])
+    .filter((p) => !p.article_id || p.match_quality !== 'sicher').length;
 
   return (
     <div className="space-y-3">
+      <div className="rounded-xl border border-status-warn/30 bg-status-warn/10 px-3 py-2">
+        <p className="text-[11px] font-medium text-status-warn dark:text-status-warn">
+          {unclearCount > 0
+            ? `Prüfung nötig: ${unclearCount} Position${unclearCount === 1 ? '' : 'en'} nicht eindeutig zugeordnet`
+            : 'Prüfung nötig: Angaben zum Beleg unvollständig'}
+        </p>
+      </div>
+
       <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${docType.className}`}>{docType.label}</span>

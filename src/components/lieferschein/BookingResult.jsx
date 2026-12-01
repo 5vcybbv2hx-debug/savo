@@ -1,7 +1,7 @@
 import React from 'react';
 import { CheckCircle2, AlertTriangle, ExternalLink, TrendingDown, TrendingUp } from 'lucide-react';
 
-export default function BookingResult({ result, onReset }) {
+export default function BookingResult({ result, onReset, autoBooked = false }) {
   if (!result) return null;
   const hasErrors = (result.errors?.length || 0) > 0;
 
@@ -20,6 +20,12 @@ export default function BookingResult({ result, onReset }) {
           </div>
         </div>
       </div>
+
+      {autoBooked && (
+        <p className="text-[11px] text-muted-foreground px-1">
+          Direkt gebucht — alle Positionen waren eindeutig zugeordnet.
+        </p>
+      )}
 
       {result.counts && (
         <div className={result.counts.leergut > 0 ? 'grid grid-cols-2 sm:grid-cols-4 gap-2' : 'grid grid-cols-3 gap-2'}>
