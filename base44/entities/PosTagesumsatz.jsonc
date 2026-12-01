@@ -34,6 +34,10 @@
       "type": "number",
       "description": "Sonstiger Umsatz (Eigenbedarf, Auslagen)"
     },
+    "other_total": {
+      "type": "number",
+      "description": "Summe Andere Bezahlart laut flatpay (Topf f\u00fcr Gutschein, EC-Sparkasse, Rechnung, Eigenbedarf). Wird nie in DailyRevenue gebucht."
+    },
     "tips_card": {
       "type": "number",
       "description": "Kartentrinkgeld"
