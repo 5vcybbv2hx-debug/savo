@@ -75,12 +75,18 @@ function paymentGroup(paymentType) {
     return null;
 }
 
+/** Erstattung? Bruttobetrag steht im Bericht positiv, muss aber abgezogen werden. */
+function isRefund(paymentType) {
+    return /refund|erstattung/i.test(String(paymentType ?? ''));
+}
+
 function emptyDay(business_date) {
     return {
         business_date,
         revenue_cash: 0,
         revenue_ec: 0,
         other_total: 0,
+        refund_total: 0,
         order_count: 0,
         storno_count: 0,
         storno_sum: 0,
@@ -134,9 +140,11 @@ export function parseBestellberichtFile(buffer) {
         } else if (status === 'complete') {
             day.order_count += 1;
             const group = paymentGroup(row[COL.payment]);
-            if (group === 'cash') day.revenue_cash = round2(day.revenue_cash + gross);
-            else if (group === 'card') day.revenue_ec = round2(day.revenue_ec + gross);
-            else if (group === 'other') day.other_total = round2(day.other_total + gross);
+            const signed = isRefund(row[COL.payment]) ? -gross : gross;
+            if (group === 'cash') day.revenue_cash = round2(day.revenue_cash + signed);
+            else if (group === 'card') day.revenue_ec = round2(day.revenue_ec + signed);
+            else if (group === 'other') day.other_total = round2(day.other_total + signed);
+            if (signed < 0) day.refund_total = round2(day.refund_total + Math.abs(gross));
         }
 
         if (discount > 0) {

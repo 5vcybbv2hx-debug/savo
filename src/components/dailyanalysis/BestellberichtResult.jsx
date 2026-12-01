@@ -33,6 +33,12 @@ function DayBlock({ day }) {
                     <p className="text-[11px] text-muted-foreground">Andere Bezahlart</p>
                     <p className="text-sm font-semibold text-foreground tabular-nums">{euro(day.other_total)}</p>
                 </div>
+                {(Number(day.refund_total) || 0) !== 0 && (
+                    <div>
+                        <p className="text-[11px] text-muted-foreground">Erstattungen</p>
+                        <p className="text-sm font-semibold text-foreground tabular-nums">{euro(day.refund_total)}</p>
+                    </div>
+                )}
                 <div>
                     <p className="text-[11px] text-muted-foreground">Stornos</p>
                     <p className="text-sm font-semibold text-foreground tabular-nums">
