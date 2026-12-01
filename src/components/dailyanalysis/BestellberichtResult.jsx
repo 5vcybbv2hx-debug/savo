@@ -44,9 +44,9 @@ function DayBlock({ day }) {
     );
 }
 
-export default function BestellberichtResult({ result }) {
+export default function BestellberichtResult({ result, onOverride, busyDay }) {
     if (!result) return null;
-    const { days = [], discountHints = [], stornoHints = [], hintCount = 0 } = result;
+    const { days = [], conflicts = [], discountHints = [], stornoHints = [], hintCount = 0 } = result;
 
     return (
         <div className="space-y-3">
@@ -56,10 +56,40 @@ export default function BestellberichtResult({ result }) {
                 ))}
             </div>
 
-            <div className="flex items-center gap-1.5 text-[11.5px] text-status-ok">
-                <Check className="w-3.5 h-3.5 shrink-0" />
-                Werte in der Vorbelegung übernommen
-            </div>
+            {days.length > 0 && (
+                <div className="flex items-center gap-1.5 text-[11.5px] text-status-ok">
+                    <Check className="w-3.5 h-3.5 shrink-0" />
+                    Werte in der Vorbelegung übernommen
+                </div>
+            )}
+
+            {conflicts.length > 0 && (
+                <div className="rounded-xl border border-status-warn/30 bg-status-warn/10 p-3 space-y-2.5">
+                    <div className="flex items-start gap-1.5">
+                        <AlertTriangle className="w-3.5 h-3.5 text-status-warn shrink-0 mt-0.5" />
+                        <p className="text-[12px] font-medium text-status-warn">
+                            Nicht übernommen — Tag hat schon Werte aus dem Tagesabschluss
+                        </p>
+                    </div>
+                    {conflicts.map((c) => (
+                        <div key={c.day.business_date} className="space-y-1.5">
+                            <p className="text-[11.5px] text-status-warn tabular-nums">
+                                {dayLabel(c.day.business_date)} — Bericht: Bar {euro(c.day.revenue_cash)} · Karte{' '}
+                                {euro(c.day.revenue_ec)} · Andere {euro(c.day.other_total)} / Gespeichert: Bar{' '}
+                                {euro(c.existing.revenue_cash)} · Karte {euro(c.existing.revenue_ec)}
+                            </p>
+                            <button
+                                type="button"
+                                onClick={() => onOverride?.(c)}
+                                disabled={busyDay === c.day.business_date}
+                                className="h-7 px-2.5 rounded-lg border border-status-warn/40 text-[11px] font-medium text-status-warn hover:bg-status-warn/15 transition-colors disabled:opacity-50"
+                            >
+                                {busyDay === c.day.business_date ? 'Übernehmen …' : 'Bericht übernehmen'}
+                            </button>
+                        </div>
+                    ))}
+                </div>
+            )}
 
             <div className="pt-3 border-t border-border/50 space-y-2">
                 <div className="flex items-center gap-1.5">

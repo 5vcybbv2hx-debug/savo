@@ -9,13 +9,33 @@ import BestellberichtResult from '@/components/dailyanalysis/BestellberichtResul
 
 const round2 = (value) => Math.round((Number(value) || 0) * 100) / 100;
 
+const dayWord = (n) => (n === 1 ? 'Tag' : 'Tage');
+
+/** Nur die Import-Felder — Handeingaben und Tagesabschluss-Felder bleiben unberührt. */
+const importFields = (day, source, importedAt) => ({
+    revenue_cash: round2(day.revenue_cash),
+    revenue_ec: round2(day.revenue_ec),
+    other_total: round2(day.other_total),
+    order_count: day.order_count,
+    storno_count: day.storno_count,
+    storno_sum: round2(day.storno_sum),
+    source,
+    imported_at: importedAt,
+});
+
 export default function BestellberichtImport() {
     const queryClient = useQueryClient();
     const inputRef = useRef(null);
     const [dragging, setDragging] = useState(false);
     const [busy, setBusy] = useState(false);
+    const [busyDay, setBusyDay] = useState(null);
     const [error, setError] = useState(null);
     const [result, setResult] = useState(null);
+
+    const refresh = () => {
+        queryClient.invalidateQueries({ queryKey: ['pos-tagesumsatz'] });
+        queryClient.invalidateQueries({ queryKey: ['daily-revenues'] });
+    };
 
     const handleFile = async (file) => {
         if (!file) return;
@@ -29,40 +49,69 @@ export default function BestellberichtImport() {
             const source = `flatpay-Bestellbericht ${file.name}`;
             const importedAt = new Date().toISOString();
 
+            const accepted = [];
+            const conflicts = [];
+
             for (const day of parsed.days) {
-                const fields = {
-                    revenue_cash: round2(day.revenue_cash),
-                    revenue_ec: round2(day.revenue_ec),
-                    other_total: round2(day.other_total),
-                    order_count: day.order_count,
-                    storno_count: day.storno_count,
-                    storno_sum: round2(day.storno_sum),
-                    source,
-                    imported_at: importedAt,
-                };
+                const fields = importFields(day, source, importedAt);
                 const existing = await base44.entities.PosTagesumsatz.filter({ business_date: day.business_date });
-                if (existing?.[0]) {
-                    await base44.entities.PosTagesumsatz.update(existing[0].id, fields);
-                } else {
+                const record = existing?.[0];
+
+                if (!record) {
                     await base44.entities.PosTagesumsatz.create({
                         business_date: day.business_date,
                         ...fields,
                         revenue_other: 0,
                         own_consumption: 0,
                     });
+                    accepted.push(day);
+                } else if (String(record.source || '').startsWith('flatpay-Bestellbericht')) {
+                    // Echter Neu-Import desselben Berichts
+                    await base44.entities.PosTagesumsatz.update(record.id, fields);
+                    accepted.push(day);
+                } else {
+                    // Tag stammt aus dem Tagesabschluss (oder Handeingabe) — nicht überschreiben
+                    conflicts.push({ day, existing: record, source, imported_at: importedAt });
                 }
             }
 
-            queryClient.invalidateQueries({ queryKey: ['pos-tagesumsatz'] });
-            queryClient.invalidateQueries({ queryKey: ['daily-revenues'] });
+            refresh();
 
-            setResult(parsed);
-            toast.success(`${parsed.days.length} ${parsed.days.length === 1 ? 'Tag' : 'Tage'} übernommen`);
+            setResult({ ...parsed, days: accepted, conflicts });
+
+            const parts = [];
+            if (accepted.length) parts.push(`${accepted.length} ${dayWord(accepted.length)} übernommen`);
+            if (conflicts.length) parts.push(`${conflicts.length} ${dayWord(conflicts.length)} zur Prüfung`);
+            const message = parts.join(', ');
+            if (accepted.length) toast.success(message);
+            else toast.warning(message || 'Kein Tag übernommen');
         } catch (err) {
             setError(err?.message === 'Kein flatpay-Bestellbericht' ? 'Kein flatpay-Bestellbericht' : 'Datei konnte nicht gelesen werden');
         } finally {
             setBusy(false);
             if (inputRef.current) inputRef.current.value = '';
+        }
+    };
+
+    /** Einzelner Tag, bewusst vom Nutzer freigegeben */
+    const handleOverride = async (conflict) => {
+        setBusyDay(conflict.day.business_date);
+        try {
+            await base44.entities.PosTagesumsatz.update(
+                conflict.existing.id,
+                importFields(conflict.day, conflict.source, conflict.imported_at)
+            );
+            refresh();
+            setResult((prev) => ({
+                ...prev,
+                days: [...prev.days, conflict.day].sort((a, b) => a.business_date.localeCompare(b.business_date)),
+                conflicts: prev.conflicts.filter((c) => c.day.business_date !== conflict.day.business_date),
+            }));
+            toast.success('Bericht übernommen');
+        } catch {
+            toast.error('Übernahme fehlgeschlagen');
+        } finally {
+            setBusyDay(null);
         }
     };
 
@@ -122,7 +171,7 @@ export default function BestellberichtImport() {
                     </div>
                 )}
 
-                <BestellberichtResult result={result} />
+                <BestellberichtResult result={result} onOverride={handleOverride} busyDay={busyDay} />
             </CardContent>
         </Card>
     );
