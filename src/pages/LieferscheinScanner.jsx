@@ -400,7 +400,7 @@ export default function LieferscheinScanner() {
                 {pages.length > 0 && (
                   <button
                     type="button"
-                    onClick={runExtraction}
+                    onClick={() => runExtraction()}
                     disabled={isUploading}
                     className="w-full h-11 rounded-xl bg-primary text-primary-foreground text-sm font-bold disabled:opacity-50 inline-flex items-center justify-center gap-2"
                   >
