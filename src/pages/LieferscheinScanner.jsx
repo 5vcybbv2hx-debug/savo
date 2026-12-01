@@ -109,7 +109,7 @@ export default function LieferscheinScanner() {
   };
 
   const runExtraction = async (pageList = pages) => {
-    const list = pageList || [];
+    const list = Array.isArray(pageList) ? pageList : pages;
     if (list.length === 0) return;
     setDraft(null);
     setBookingResult(null);
@@ -434,7 +434,7 @@ export default function LieferscheinScanner() {
                   <p className="text-xs text-muted-foreground mt-0.5">{error}</p>
                   <button
                     type="button"
-                    onClick={pages.length > 0 ? runExtraction : reset}
+                    onClick={() => (pages.length > 0 ? runExtraction() : reset())}
                     className="mt-2 text-xs font-semibold text-primary"
                   >
                     Erneut versuchen
