@@ -36,6 +36,7 @@ import { calcTotalBreakMinutes, calcLegalBreak } from '@/lib/timeTrackingHelpers
 import PermissionDenied from '@/components/auth/PermissionDenied';
 import HolidayCreditManager from '@/components/dashboard/HolidayCreditManager';
 import AdminTimeEditor from '@/components/time/AdminTimeEditor';
+import MissingTimeEntriesCard from '@/components/timetracking/MissingTimeEntriesCard';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const statusConfig = {
@@ -1179,7 +1180,12 @@ export default function TimeTracking() {
                         <TabsTrigger value="verwaltung">Verwaltung</TabsTrigger>
                     </TabsList>
                     <TabsContent value="erfassung">{trackingContent}</TabsContent>
-                    <TabsContent value="verwaltung"><AdminTimeEditor /></TabsContent>
+                    <TabsContent value="verwaltung">
+                        <div className="mb-4">
+                            <MissingTimeEntriesCard month={format(selectedMonth, 'yyyy-MM')} />
+                        </div>
+                        <AdminTimeEditor />
+                    </TabsContent>
                 </Tabs>
             </div>
         );
