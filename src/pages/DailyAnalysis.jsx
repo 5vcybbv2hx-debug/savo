@@ -14,6 +14,7 @@ import { Activity, History } from 'lucide-react';
 import BusynessBackfill from '@/components/dailyanalysis/BusynessBackfill';
 import { de } from 'date-fns/locale';
 import PDFUploadModal from '@/components/dailyanalysis/PDFUploadModal.jsx';
+import PosUmsatzVorbelegungCard from '@/components/dailyanalysis/PosUmsatzVorbelegungCard.jsx';
 import StaffDrinkInvoiceCard from '@/components/dailyanalysis/StaffDrinkInvoiceCard.jsx';
 import TipCalculator from '@/components/dailyanalysis/TipCalculator.jsx';
 import DailyRevenueList from '@/components/dailyanalysis/DailyRevenueList.jsx';
@@ -611,6 +612,9 @@ export default function DailyAnalysis() {
 
             {viewMode === 'tag' && (
             <div className="space-y-4">
+
+            {/* Vorbelegung aus flatpay-Bestellbericht (nur wenn Datensatz existiert) */}
+            <PosUmsatzVorbelegungCard selectedDate={selectedDate} todayRevenue={todayRevenue} />
 
             {/* Empty State — kein Z-Abschlag */}
             {!todayRevenue && (
