@@ -10,7 +10,7 @@ import { useCurrentEmployee } from '@/hooks/useCurrentEmployee';
 import { useSwapInboxCount } from '@/components/shifts/ShiftSwapInboxCard';
 import {
     Users, Calendar, Clock, Shield,
-    Palmtree, Video, Trophy, ListChecks, MapPin, HelpCircle
+    Palmtree, Video, Trophy, ListChecks, MapPin, HelpCircle, Wallet
 } from 'lucide-react';
 import { format } from 'date-fns';
 
@@ -111,6 +111,7 @@ export default function TeamHub() {
                         <NavCard icon={Shield}   label="Berechtigungen" description="Rollen & Zugriffsrechte"          page="PermissionsNew"  permission="canEditEmployeePermissions" />
                         <NavCard icon={Video}    label="Teamsitzung"    description="Meeting-Notizen & Protokolle"     page="TeamMeeting"  permission="canViewTeamMeeting" />
                         <NavCard icon={HelpCircle} label="Onboarding"     description="Einlernliste & Einarbeitung"       page="Onboarding"   permission="canViewOnboarding" />
+                        <NavCard icon={Wallet}   label="Minijob-Check"  description="Monatsverdienst gegen die Verdienstgrenze" page="MinijobCheck" permission="canViewEmployees" />
                     </div>
                 </div>
             )}

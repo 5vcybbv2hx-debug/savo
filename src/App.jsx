@@ -38,6 +38,7 @@ import IncidentDetail from './pages/IncidentDetail';
 
 import DataQuality from './pages/DataQuality';
 import StaffingAnalysis from './pages/StaffingAnalysis';
+import MinijobCheck from './pages/MinijobCheck';
 import RevenueHistory from './pages/RevenueHistory';
 import MenuReview from './pages/MenuReview';
 import LieferscheinScanner from './pages/LieferscheinScanner';
@@ -234,6 +235,15 @@ const AuthenticatedApp = () => {
         <LayoutWrapper currentPageName="StaffingAnalysis">
           <RoleGuard permission="isManager">
             <StaffingAnalysis />
+          </RoleGuard>
+        </LayoutWrapper>
+      } />
+
+      {/* Minijob-Check — Monatsverdienst gegen die Verdienstgrenze */}
+      <Route path="/MinijobCheck" element={
+        <LayoutWrapper currentPageName="MinijobCheck">
+          <RoleGuard permission="canViewEmployees">
+            <MinijobCheck />
           </RoleGuard>
         </LayoutWrapper>
       } />
