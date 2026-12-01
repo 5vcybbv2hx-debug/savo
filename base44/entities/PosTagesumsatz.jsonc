@@ -1,0 +1,111 @@
+{
+  "name": "PosTagesumsatz",
+  "type": "object",
+  "properties": {
+    "business_date": {
+      "type": "string",
+      "description": "Gesch\u00e4ftstag im Format YYYY-MM-DD \u2014 genau ein Datensatz pro Tag"
+    },
+    "revenue_cash": {
+      "type": "number",
+      "description": "Barumsatz des Tages"
+    },
+    "revenue_ec": {
+      "type": "number",
+      "description": "Kartenumsatz (Karte inkl. Kartentrinkgeld)"
+    },
+    "revenue_other": {
+      "type": "number",
+      "description": "Sonstiger Umsatz (Eigenbedarf, Auslagen)"
+    },
+    "tips_card": {
+      "type": "number",
+      "description": "Kartentrinkgeld"
+    },
+    "order_count": {
+      "type": "number",
+      "description": "Anzahl Bons"
+    },
+    "storno_count": {
+      "type": "number",
+      "description": "Anzahl Stornos"
+    },
+    "storno_sum": {
+      "type": "number",
+      "description": "Summe der Stornos in Euro"
+    },
+    "source": {
+      "type": "string",
+      "description": "Herkunft des Datensatzes, z. B. flatpay-Bestellbericht"
+    },
+    "imported_at": {
+      "type": "string",
+      "description": "Zeitpunkt des Imports (ISO)"
+    },
+    "note": {
+      "type": "string",
+      "description": "Notiz zum Datensatz"
+    }
+  },
+  "required": [
+    "business_date"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    }
+  }
+}
