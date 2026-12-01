@@ -42,14 +42,16 @@ export default function PosUmsatzVorbelegungCard({ selectedDate, todayRevenue })
     const handleUebernehmen = async () => {
         setSaving(true);
         const cash = Number(pos.revenue_cash) || 0;
-        const ec = Number(pos.revenue_ec) || 0;
-        const other = Number(pos.revenue_other) || 0;
+        const ec = (Number(pos.revenue_ec) || 0) + (Number(pos.revenue_ec_sparkasse) || 0);
+        const voucher = Number(pos.revenue_voucher) || 0;
+        const external = (Number(pos.revenue_invoice) || 0) + (Number(pos.revenue_other) || 0);
         const payload = {
             revenue_cash: cash,
             revenue_ec: ec,
-            revenue_external: other,
-            own_consumption: other,
-            revenue: cash + ec,
+            revenue_voucher: voucher,
+            revenue_external: external,
+            own_consumption: Number(pos.own_consumption) || 0,
+            revenue: cash + ec + voucher + external,
         };
 
         try {
@@ -74,6 +76,15 @@ export default function PosUmsatzVorbelegungCard({ selectedDate, todayRevenue })
         .filter(Boolean)
         .join(' · ');
 
+    const werte = [
+        { label: 'Bar', value: pos.revenue_cash },
+        { label: 'Karte', value: pos.revenue_ec },
+        { label: 'EC-Sparkasse', value: pos.revenue_ec_sparkasse },
+        { label: 'Gutschein', value: pos.revenue_voucher },
+        { label: 'Auf Rechnung', value: pos.revenue_invoice },
+        { label: 'Eigenbedarf', hint: 'kein Umsatz', value: pos.own_consumption },
+    ];
+
     return (
         <Card className="bg-card border-border/50">
             <CardContent className="p-4 space-y-3">
@@ -82,19 +93,16 @@ export default function PosUmsatzVorbelegungCard({ selectedDate, todayRevenue })
                     {meta && <p className="text-xs text-muted-foreground mt-0.5">{meta}</p>}
                 </div>
 
-                <div className="grid grid-cols-3 gap-2">
-                    <div>
-                        <p className="text-[11px] text-muted-foreground">Bar</p>
-                        <p className="text-sm font-semibold text-foreground tabular-nums">{euro(pos.revenue_cash)}</p>
-                    </div>
-                    <div>
-                        <p className="text-[11px] text-muted-foreground">Karte</p>
-                        <p className="text-sm font-semibold text-foreground tabular-nums">{euro(pos.revenue_ec)}</p>
-                    </div>
-                    <div>
-                        <p className="text-[11px] text-muted-foreground">Sonstiges</p>
-                        <p className="text-sm font-semibold text-foreground tabular-nums">{euro(pos.revenue_other)}</p>
-                    </div>
+                <div className="grid grid-cols-3 gap-x-2 gap-y-3">
+                    {werte.map((w) => (
+                        <div key={w.label}>
+                            <p className="text-[11px] text-muted-foreground">
+                                {w.label}
+                                {w.hint && <span className="text-muted-foreground/70"> · {w.hint}</span>}
+                            </p>
+                            <p className="text-sm font-semibold text-foreground tabular-nums">{euro(w.value)}</p>
+                        </div>
+                    ))}
                 </div>
 
                 <Button

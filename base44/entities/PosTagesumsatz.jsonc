@@ -14,6 +14,22 @@
       "type": "number",
       "description": "Kartenumsatz (Karte inkl. Kartentrinkgeld)"
     },
+    "revenue_ec_sparkasse": {
+      "type": "number",
+      "description": "Kartenzahlung \u00fcber das Sparkassen-Ger\u00e4t, wenn flatpay-EC ausf\u00e4llt"
+    },
+    "revenue_voucher": {
+      "type": "number",
+      "description": "Gutschein-Einl\u00f6sungen"
+    },
+    "revenue_invoice": {
+      "type": "number",
+      "description": "Auf Rechnung"
+    },
+    "own_consumption": {
+      "type": "number",
+      "description": "Eigenbedarf / aufs Haus \u2014 kein Umsatz"
+    },
     "revenue_other": {
       "type": "number",
       "description": "Sonstiger Umsatz (Eigenbedarf, Auslagen)"
