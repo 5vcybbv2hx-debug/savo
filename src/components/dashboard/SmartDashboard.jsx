@@ -526,7 +526,7 @@ function TodayTab({ currentUser, currentEmployee, permissions, employees, todayE
                                     <p className="text-[12px] font-medium text-muted-foreground mb-2 px-1">Auswertungen</p>
                                     <div className="grid grid-cols-2 gap-2">
                                         {[
-                                            { page: 'RevenueHistory', icon: TrendingUp, label: 'Umsatz-Historie', sub: 'Umsätze im Verlauf' },
+                                            { page: 'RevenueHistory', icon: TrendingUp, label: 'Monatsanalyse', sub: 'Umsatz, Personal & Zahlarten' },
                                             { page: 'StaffingAnalysis', icon: Target, label: 'Personalplanung', sub: 'Personalquote & Bedarf' },
                                         ].map(item => (
                                             <Link key={item.page} to={createPageUrl(item.page)}>
