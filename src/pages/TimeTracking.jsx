@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
+import { STALE } from '@/lib/queryUtils';
 import { queueMutation, syncMutations } from '@/components/utils/offlineSync';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -130,6 +131,29 @@ export default function TimeTracking() {
         refetchOnWindowFocus: false,
         staleTime: 30000,
     });
+
+    // Zuverdienst-Aufgaben zu Stempel-Einträgen (task_id) nachladen
+    const clockTaskIds = useMemo(
+        () => [...new Set(clockEntries.filter(e => !!e.task_id).map(e => e.task_id))],
+        [clockEntries]
+    );
+    const { data: clockTaskTodos = [] } = useQuery({
+        queryKey: ['clock-task-titles', clockTaskIds.join(',')],
+        queryFn: () => base44.entities.TodoItem.filter({ id: { $in: clockTaskIds } }),
+        enabled: clockTaskIds.length > 0,
+        staleTime: STALE.SLOW,
+    });
+    const taskTitleBySlot = useMemo(() => {
+        const titles = Object.fromEntries(clockTaskTodos.map(t => [t.id, t.title]));
+        const map = {};
+        clockEntries.forEach(e => {
+            const title = e.task_id ? titles[e.task_id] : null;
+            if (!title || !e.clock_in) return;
+            const d = new Date(e.clock_in);
+            map[`${format(d, 'yyyy-MM-dd')}|${format(d, 'HH:mm')}`] = title;
+        });
+        return map;
+    }, [clockEntries, clockTaskTodos]);
 
     const invalidateTimeEntries = () =>
         queryClient.invalidateQueries({ queryKey: ['time-entries'], exact: false });
@@ -941,6 +965,11 @@ export default function TimeTracking() {
                                                                 {entry.break_minutes > 0 && <span>{entry.break_minutes} Min Pause (max. 45 Min mitbezahlt)</span>}
                                                                 <span className="font-semibold text-status-warn">{paidHoursOf(entry).toFixed(2)}h</span>
                                                             </div>
+                                                            {taskTitleBySlot[`${entry.date}|${entry.start_time}`] && (
+                                                                <p className="text-[10px] text-muted-foreground mt-1">
+                                                                    Zuverdienst: {taskTitleBySlot[`${entry.date}|${entry.start_time}`]}
+                                                                </p>
+                                                            )}
                                                             {entry.arbzg_warning && (
                                                                 <div className="mt-1.5 px-2 py-1 bg-destructive/10 border border-destructive/20 rounded text-[10px] text-destructive flex items-center gap-1">
                                                                     <AlertTriangle className="w-3 h-3 flex-shrink-0" />

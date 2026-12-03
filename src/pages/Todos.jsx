@@ -31,6 +31,7 @@ import { PullToRefresh } from '@/components/ui/pull-to-refresh';
 import SwipeRow from '@/components/ui/SwipeRow';
 import { useShake } from '@/hooks/useShake';
 import { haptics } from '@/components/utils/haptics';
+import { computeNextDue, isDueToday, isRecurring } from '@/lib/todoRecurrence';
 
 const PRIORITY_ORDER = { dringend: 0, hoch: 1, mittel: 2, niedrig: 3 };
 
@@ -179,6 +180,13 @@ export default function Todos() {
         if (newStatus === 'erledigt') {
             updates.completed_by = getUserDisplayName({ employeeName: permissions.employeeName, user });
             updates.completed_at = new Date().toISOString();
+            // Wiederkehrende Aufgabe: nächster Termin wird gesetzt, Aufgabe bleibt offen.
+            if (isRecurring(todo)) {
+                updates.next_due = computeNextDue(todo);
+                updates.due_date = updates.next_due;
+                updates.status = 'offen';
+                toast.success(`Nächster Termin: ${new Date(updates.next_due).toLocaleDateString('de-DE')}`);
+            }
             haptics.light();
             // Undo-Eintrag: vorherigen Status wiederherstellen
             lastUndoRef.current = {
@@ -187,6 +195,8 @@ export default function Todos() {
                     status: todo.status,
                     completed_by: todo.completed_by || null,
                     completed_at: todo.completed_at || null,
+                    next_due: todo.next_due || null,
+                    due_date: todo.due_date || null,
                 },
             };
         }
@@ -210,6 +220,7 @@ export default function Todos() {
     // ── Bulk ──────────────────────────────────────────────────────────────────
     const currentUserName = getUserDisplayName({ employeeName: permissions.employeeName, user });
     const isAdmin = permissions.isAdmin || permissions.isManager;
+    const todayStr = new Date().toISOString().split('T')[0];
 
     const toggleSelect = (id) => setSelectedIds(prev => {
         const next = new Set(prev);
@@ -246,13 +257,20 @@ export default function Todos() {
     };
 
     const handleBulkDone = async () => {
-        await Promise.all([...selectedIds].map(id =>
-            base44.entities.TodoItem.update(id, {
+        await Promise.all([...selectedIds].map(id => {
+            const todo = todos.find(t => t.id === id);
+            const data = {
                 status: 'erledigt',
                 completed_by: getUserDisplayName({ employeeName: permissions.employeeName, user }),
                 completed_at: new Date().toISOString(),
-            })
-        ));
+            };
+            if (isRecurring(todo)) {
+                data.next_due = computeNextDue(todo);
+                data.due_date = data.next_due;
+                data.status = 'offen';
+            }
+            return base44.entities.TodoItem.update(id, data);
+        }));
         queryClient.invalidateQueries({ queryKey: ['todos'] });
         queryClient.invalidateQueries({ queryKey: ['todos-archived'] });
         clearSelection();
@@ -291,6 +309,11 @@ export default function Todos() {
     // ── Derived data ──────────────────────────────────────────────────────────
     const visibleTodos = useMemo(() => todos.filter(todo => {
         if (todo.category === 'Wartung') return false; // Wartungs-Todos separat
+        // Wiederkehrend: erst ab dem nächsten Termin wieder in der Liste
+        if (!isDueToday(todo, todayStr)) return false;
+        // Sichtbarkeit: nur Manager bzw. nur Zugewiesene
+        if (todo.sichtbar_fuer === 'manager' && !isAdmin) return false;
+        if (todo.sichtbar_fuer === 'zugewiesen' && !isAdmin && !(todo.assigned_to_names?.length > 0 || todo.assigned_to)) return false;
         const assignees = todo.assigned_to_names?.length > 0
             ? todo.assigned_to_names
             : todo.assigned_to ? [todo.assigned_to] : [];

@@ -26,6 +26,7 @@ import AccountingFixedCosts from './pages/AccountingFixedCosts';
 
 import TeamHub from './pages/TeamHub';
 import BetriebHub from './pages/BetriebHub';
+import Zuverdienst from './pages/Zuverdienst';
 import GuestHub from './pages/GuestHub';
 import AccountingBank from './pages/AccountingBank';
 import BusinessCard from './pages/BusinessCard';
@@ -286,6 +287,7 @@ const AuthenticatedApp = () => {
       <Route path="/LieferscheinScanner" element={<LayoutWrapper currentPageName="LieferscheinScanner"><RoleGuard permission="canViewWarehouse"><LieferscheinScanner /></RoleGuard></LayoutWrapper>} />
       <Route path="/Storage" element={<LayoutWrapper currentPageName="Storage"><RoleGuard permission="canViewWarehouse"><Storage /></RoleGuard></LayoutWrapper>} />
       <Route path="/BetriebHub" element={<LayoutWrapper currentPageName="BetriebHub"><RoleGuard permission="canViewReservations"><BetriebHub /></RoleGuard></LayoutWrapper>} />
+      <Route path="/Zuverdienst" element={<LayoutWrapper currentPageName="Zuverdienst"><RoleGuard permission="canViewTodos"><Zuverdienst /></RoleGuard></LayoutWrapper>} />
       <Route path="/GuestHub" element={<LayoutWrapper currentPageName="GuestHub"><RoleGuard permission="canViewReservations"><GuestHub /></RoleGuard></LayoutWrapper>} />
       <Route path="/ReserviertSchilder" element={<LayoutWrapper currentPageName="GuestHub"><RoleGuard permission="canViewReservations"><ReserviertSchilder /></RoleGuard></LayoutWrapper>} />
       <Route path="/Display" element={<Display />} />

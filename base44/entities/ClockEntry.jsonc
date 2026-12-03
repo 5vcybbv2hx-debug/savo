@@ -10,6 +10,10 @@
       "type": "string",
       "description": "Name des Mitarbeiters"
     },
+    "task_id": {
+      "type": "string",
+      "description": "ID der Zuverdienst-Aufgabe (TodoItem), wenn auf eine Aufgabe gestempelt wurde"
+    },
     "clock_in": {
       "type": "string",
       "format": "date-time",

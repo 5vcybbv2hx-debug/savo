@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import SmartCombobox from '@/components/ui/SmartCombobox';
 import AttachmentManager from './AttachmentManager';
+import TodoRecurrenceSection from './TodoRecurrenceSection';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -65,6 +66,12 @@ export default function TodoModal({ open, onClose, todo, employees, onSave, curr
         linked_area: '',
         subtasks: [],
         attachments: [],
+        recurrence: 'keine',
+        recurrence_weekday: '',
+        recurrence_day: '',
+        zuverdienst: false,
+        stundensatz: '',
+        sichtbar_fuer: 'alle',
     });
     const [newSubtask, setNewSubtask] = useState('');
 
@@ -93,6 +100,12 @@ export default function TodoModal({ open, onClose, todo, employees, onSave, curr
                 linked_area: todo.linked_area || '',
                 subtasks: todo.subtasks || [],
                 attachments: todo.attachments || [],
+                recurrence: todo.recurrence || 'keine',
+                recurrence_weekday: todo.recurrence_weekday || '',
+                recurrence_day: todo.recurrence_day || '',
+                zuverdienst: !!todo.zuverdienst,
+                stundensatz: todo.stundensatz ?? '',
+                sichtbar_fuer: todo.sichtbar_fuer || 'alle',
             });
         } else {
             const defaultAssignee = getUserDisplayName({ user: currentUser });
@@ -108,6 +121,12 @@ export default function TodoModal({ open, onClose, todo, employees, onSave, curr
                 linked_area: '',
                 subtasks: [],
                 attachments: [],
+                recurrence: 'keine',
+                recurrence_weekday: '',
+                recurrence_day: '',
+                zuverdienst: false,
+                stundensatz: '',
+                sichtbar_fuer: 'alle',
             });
         }
         setNewSubtask('');
@@ -141,7 +160,21 @@ export default function TodoModal({ open, onClose, todo, employees, onSave, curr
         if (e?.preventDefault) e.preventDefault();
         if (!formData.title?.trim()) return;
         haptics.light();
-        onSave(formData, todo?.id);
+        const payload = { ...formData };
+        payload.stundensatz = payload.stundensatz === '' || payload.stundensatz == null
+            ? null
+            : Number(payload.stundensatz);
+        if (!payload.recurrence || payload.recurrence === 'keine') {
+            payload.next_due = null;
+            payload.recurrence_weekday = null;
+            payload.recurrence_day = null;
+        }
+        if (payload.recurrence === 'monatlich') {
+            payload.recurrence_weekday = null;
+        } else {
+            payload.recurrence_day = null;
+        }
+        onSave(payload, todo?.id);
         onClose();
     };
 
@@ -246,6 +279,9 @@ export default function TodoModal({ open, onClose, todo, employees, onSave, curr
                             ))}
                         </div>
                     </div>
+
+                    {/* Wiederholung, Zuverdienst, Sichtbarkeit */}
+                    <TodoRecurrenceSection formData={formData} set={set} />
 
                     {/* Due date + Bereich */}
                     <div className="grid grid-cols-2 gap-3">
