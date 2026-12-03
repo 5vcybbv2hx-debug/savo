@@ -74,7 +74,14 @@ export default function PayrollReportSender() {
             doc.setFontSize(10);
             doc.text(`Betrieb: ${company.company_name}`, 10, 20);
 
-            let y = 30;
+            // Eigene Zeile: bezahlte Stunden aus Zuverdienst-Aufgaben (task_id).
+            // Sie sind in den Gesamtstunden enthalten und werden nicht herausgerechnet.
+            const taskHours = filteredEntries
+                .filter(e => !!e.task_id)
+                .reduce((sum, e) => sum + (e.total_hours || 0) + Math.min(e.break_minutes || 0, 45) / 60, 0);
+            doc.text(`Stunden ohne Umsatz (Zuverdienst): ${taskHours.toFixed(1)} h`, 10, 26);
+
+            let y = 34;
             doc.text('Mitarbeiter | Datum | Stunden', 10, y);
             y += 5;
 

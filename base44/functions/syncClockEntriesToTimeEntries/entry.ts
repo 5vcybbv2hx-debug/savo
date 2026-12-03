@@ -75,6 +75,8 @@ Deno.serve(async (req) => {
         employee_confirmed_at: entry.clock_out,
         notes: 'Nachträglich aus Stempelzeiten importiert',
         source_clock_entry_id: entry.id,
+        // Reine Zuordnung aus dem Stempel übernehmen (keine Sonderbehandlung der Stunden)
+        ...(entry.task_id ? { task_id: entry.task_id } : {}),
       });
 
       existingClockEntryIds.add(entry.id);

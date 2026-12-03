@@ -562,6 +562,8 @@ export default function TimeTracking() {
     const paidHoursOf = (e) => (e.total_hours || 0) + Math.min(e.break_minutes || 0, 45) / 60;
     const totalHours    = visibleEntries.reduce((s, e) => s + paidHoursOf(e), 0);
     const approvedHours = visibleEntries.filter(e => e.status === 'genehmigt').reduce((s, e) => s + paidHoursOf(e), 0);
+    // Eigene Zeile: bezahlte Stunden aus Zuverdienst-Aufgaben (task_id) — voll in den Gesamtsummen enthalten
+    const taskHours     = visibleEntries.filter(e => !!e.task_id).reduce((s, e) => s + paidHoursOf(e), 0);
 
     const now       = new Date();
     const todayStr  = format(now, 'yyyy-MM-dd');
@@ -820,6 +822,10 @@ export default function TimeTracking() {
                                     <p className="text-lg font-bold text-foreground">{s.value.toFixed(1)}h</p>
                                 </Card>
                             ))}
+                        </div>
+                        <div className="mt-2 rounded-xl bg-secondary/20 border border-border/50 px-3 py-2 flex items-center justify-between">
+                            <span className="text-[11.5px] text-muted-foreground">Stunden ohne Umsatz (Zuverdienst)</span>
+                            <span className="text-[13px] font-semibold text-foreground tabular-nums">{taskHours.toFixed(1)}h</span>
                         </div>
                         {permissions.isManager && permissions.canViewMinijob && (
                             <MinijobTeamSummary month={format(selectedMonth, 'yyyy-MM')} />

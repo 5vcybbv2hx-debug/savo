@@ -47,6 +47,10 @@ Deno.serve(async (req) => {
         const monthName = monthDate.toLocaleString('de-DE', { month: 'long', year: 'numeric' });
         // Pause wird bei SAVO bis 45 Min pro Schicht mitbezahlt (total_hours bleibt netto in DB)
         const totalHours = monthEntries.reduce((sum, e) => sum + (e.total_hours || 0) + Math.min(e.break_minutes || 0, 45) / 60, 0);
+        // Eigene Zeile: bezahlte Stunden mit Aufgaben-Zuordnung (task_id) — in totalHours enthalten
+        const taskHours = monthEntries
+            .filter(e => !!e.task_id)
+            .reduce((sum, e) => sum + (e.total_hours || 0) + Math.min(e.break_minutes || 0, 45) / 60, 0);
         const employeeCount = new Set(monthEntries.map(e => e.employee_id)).size;
         const entryCount = monthEntries.length;
 
@@ -122,6 +126,11 @@ Deno.serve(async (req) => {
                     <div class="summary-label">Einträge</div>
                     <div class="summary-value">${entryCount}</div>
                 </div>
+                <div class="summary-item">
+                    <div class="summary-label">Stunden ohne Umsatz</div>
+                    <div class="summary-value">${taskHours.toFixed(1)}h</div>
+                </div>
+                <div style="clear: both;"></div>
             </div>
 
             <p>Die detaillierte Übersicht finden Sie in den folgenden Dateien:</p>

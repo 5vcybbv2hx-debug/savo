@@ -32,6 +32,10 @@
       "type": "number",
       "description": "Gesamtstunden (berechnet)"
     },
+    "task_id": {
+      "type": "string",
+      "description": "Reine Zuordnung: ID der Zuverdienst-Aufgabe (TodoItem). Stunden bleiben normale bezahlte Arbeitszeit."
+    },
     "notes": {
       "type": "string",
       "description": "Notizen"

@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { differenceInMinutes } from 'date-fns';
+import { differenceInMinutes, format } from 'date-fns';
 import { Coins, Clock } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { usePermissions } from '@/components/auth/usePermissions';
@@ -119,18 +119,33 @@ export default function Zuverdienst() {
         });
     };
 
-    const handleClockOut = (todo, entry) => {
+    const handleClockOut = async (todo, entry) => {
         const now = new Date();
         const minutes = differenceInMinutes(now, new Date(entry.clock_in));
+        const hours = Math.round((minutes / 60) * 100) / 100;
         haptics.medium();
-        updateClockEntry.mutate({
+        await updateClockEntry.mutateAsync({
             id: entry.id,
             data: {
                 clock_out: now.toISOString(),
                 status: 'clocked_out',
-                total_hours: Math.round((minutes / 60) * 100) / 100,
+                total_hours: hours,
             },
         });
+        // Wie jeder andere Stempel: normaler TimeEntry — voll bezahlt, zählt zur Minijob-Grenze.
+        await base44.entities.TimeEntry.create({
+            employee_id: entry.employee_id,
+            employee_name: entry.employee_name,
+            date: format(new Date(entry.clock_in), 'yyyy-MM-dd'),
+            start_time: format(new Date(entry.clock_in), 'HH:mm'),
+            end_time: format(now, 'HH:mm'),
+            break_minutes: 0,
+            total_hours: hours,
+            status: 'eingereicht',
+            task_id: todo.id,
+            source_clock_entry_id: entry.id,
+        });
+        queryClient.invalidateQueries({ queryKey: ['time-entries'], exact: false });
         toast.success(`Gestempelt: ${minutes} Min · ${((minutes / 60) * rateOf(todo)).toFixed(2)} €`);
     };
 
