@@ -20,8 +20,8 @@ export function useActiveNavigation() {
      */
     const isPageActive = (pageName) => {
         const pageUrl = createPageUrl(pageName);
-        // Dashboard ist die Hauptseite und erreichbar über '/' UND '/Dashboard'
-        if (pageName === 'Dashboard') {
+        // "Heute" ist die Startseite und erreichbar über '/' UND '/Heute'
+        if (pageName === 'Heute') {
             return pathname === '/' || pathname === pageUrl;
         }
         return pathname === pageUrl;

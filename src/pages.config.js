@@ -27,6 +27,7 @@ import QuickList from './pages/QuickList';
 import Recipes from './pages/Recipes';
 import Restock from './pages/Restock';
 import GuestHub from './pages/GuestHub';
+import Heute from './pages/Heute';
 
 import Shopping from './pages/Shopping';
 import Suppliers from './pages/Suppliers';
@@ -66,6 +67,7 @@ const CORE_PAGES = {
     "DrinkMenu": DrinkMenu,
     "Employees": Employees,
     "Events": Events,
+    "Heute": Heute,
     "Incidents": Incidents,
     "Maintenance": Maintenance,
     "MyArea": MyArea,
@@ -114,7 +116,7 @@ export const PAGES = {
 }
 
 export const pagesConfig = {
-    mainPage: "Dashboard",
+    mainPage: "Heute",
     Pages: PAGES,
     CorePages: CORE_PAGES,
     SpecialPagesWithLayout: SPECIAL_PAGES_WITH_LAYOUT,

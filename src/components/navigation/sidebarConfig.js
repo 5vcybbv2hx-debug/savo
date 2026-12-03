@@ -4,11 +4,12 @@
  *     navigationConfig.jsx importiert von hier — niemals direkt in navigationConfig.jsx editieren.
  */
 import {
-    LayoutDashboard, Users, Store, Warehouse, Wine, Calculator, Settings,
+    Sun, LayoutDashboard, Users, Store, Warehouse, Wine, Calculator, Settings,
 } from 'lucide-react';
 
 export const sidebarPages = [
-    { page: 'Dashboard',    name: 'Dashboard',      icon: LayoutDashboard, permission: 'canViewDashboard' },
+    { page: 'Heute',        name: 'Heute',          icon: Sun,             permission: 'canViewDashboard' },
+    { page: 'Dashboard',    name: 'Übersicht',      icon: LayoutDashboard, permission: 'canViewDashboard' },
     { page: 'TeamHub',      name: 'Team',            icon: Users,           permission: 'canViewShifts' },
     { page: 'BetriebHub',   name: 'Betrieb',         icon: Store,           permission: 'canViewReservations' },
     { page: 'Warehouse',    name: 'Waren & Lager',   icon: Warehouse,       permission: 'canViewWarehouse' },

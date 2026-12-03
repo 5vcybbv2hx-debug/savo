@@ -235,26 +235,18 @@ export default function Layout({ children, currentPageName }) {
     const allNavPages = mainNavigation.flatMap(a => a.pages).concat(additionalPages, tabPages);
 
     // Role-based default bottom tabs
+    // Standardreihenfolge der unteren Leiste. Manuell gepinnte Tabs haben weiterhin Vorrang.
     const getRoleDefaultTabs = () => {
         if (permissions.isAdmin || permissions.isManager) {
-            // Admin/Manager: Übersicht, Gäste & Tische, Schichtplan, Aufgaben
-            return ['Dashboard', 'GuestHub', 'Calendar', 'Todos'];
+            // Manager: Heute, Betrieb, Buchhaltung
+            return ['Heute', 'BetriebHub', 'AccountingDashboard'];
         }
-        // Aushilfe: Stempeln über die Karte auf dem Dashboard; Putzliste + Stationsplan = tägliche Werkzeuge
-        if (permissions.employeeRole === 'Aushilfe') {
-            return ['Dashboard', 'MyShifts', 'Cleaning', 'Stationsplan'];
+        if (permissions.employeeRole === 'Vollzeit') {
+            // Vollzeit: Heute, Lager
+            return ['Heute', 'Warehouse'];
         }
-        if (permissions.canViewReservations && permissions.canViewTodos) {
-            // Vollzeit/Barkeeper: Putzliste direkt als Tab (täglicher Standardweg),
-            // Schichtplan bleibt über TeamHub/Mehr erreichbar; Auto-Pinning passt sich an
-            return ['Dashboard', 'GuestHub', 'Cleaning', 'Todos'];
-        }
-        if (permissions.canViewReservations) {
-            // Aushilfe/Orga: sehen Gäste & Tische, aber keine Aufgaben
-            return ['Dashboard', 'GuestHub', 'MyShifts', 'TimeManagement'];
-        }
-        // Fallback (ohne Reservierungs-Recht)
-        return ['Dashboard', 'MyShifts', 'TimeManagement', 'Calendar'];
+        // Aushilfe / Teilzeit / Orga: nur Heute — alles andere liegt unter "Mehr"
+        return ['Heute'];
     };
 
     const defaultPages = getRoleDefaultTabs();

@@ -30,7 +30,8 @@ import { createPageUrl } from '@/utils';
 // Statische Fallback-Root-Seiten für jeden Tab (erste Seite beim erstmaligen
 // Besuch). Wird mit den dynamisch übergebenen tabPages ergänzt.
 const TAB_ROOTS = {
-    Dashboard:       '/',
+    Heute:           '/',
+    Dashboard:       createPageUrl('Dashboard'),
     GuestHub:        createPageUrl('GuestHub'),
     Todos:           createPageUrl('Todos'),
     TeamCalendar:    createPageUrl('TeamCalendar'),
@@ -66,7 +67,8 @@ function saveStacks(stacks) {
 function buildRootMap(tabPages) {
     const map = {};
     for (const item of tabPages) {
-        map[item.page] = item.page === 'Dashboard' ? '/' : createPageUrl(item.page);
+        // "Heute" ist die Startseite und liegt auf '/'
+        map[item.page] = item.page === 'Heute' ? '/' : createPageUrl(item.page);
     }
     // Statische Fallbacks ergänzen (falls ein Tab nicht in tabPages enthalten)
     for (const [page, url] of Object.entries(TAB_ROOTS)) {
