@@ -1,7 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
 const ONESIGNAL_APP_ID = '664fda20-f8c7-411a-928f-217c855bb2bb';
-const URL_HOME = 'https://bar-shift-pro-fc3522b9.base44.app/';
+const URL_MY_SHIFTS = 'https://bar-shift-pro-fc3522b9.base44.app/MyShifts';
 const TZ = 'Europe/Berlin';
 const REMINDER_GRACE_MS = 45 * 60 * 1000;   // 45 Minuten nach Schicht-Ende
 const FALLBACK_HOURS_MS = 8 * 60 * 60 * 1000; // 8h Fallback bei fehlender Schicht
@@ -17,7 +17,10 @@ async function pushToEmployee(employeeId, title, message, url) {
         headings: { en: title, de: title },
         contents: { en: message, de: message }
     };
-    if (url) payload.url = url;
+    if (url) {
+        payload.url = url;
+        payload.data = { route: url };
+    }
     const res = await fetch('https://onesignal.com/api/v1/notifications', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Key ${apiKey}` },
@@ -149,7 +152,7 @@ Deno.serve(async (req) => {
             if (shouldPush) {
                 const title = '😴 Noch eingestempelt!';
                 try {
-                    await pushToEmployee(entry.employee_id, title, message, URL_HOME);
+                    await pushToEmployee(entry.employee_id, title, message, URL_MY_SHIFTS);
                     // Flag setzen, damit nicht jeder Workflow-Lauf erneut pusht
                     try {
                         await base44.asServiceRole.entities.ClockEntry.update(

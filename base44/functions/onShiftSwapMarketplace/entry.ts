@@ -1,7 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
 const ONESIGNAL_APP_ID = '664fda20-f8c7-411a-928f-217c855bb2bb';
-const URL_SHIFT_SWAPS = 'https://bar-shift-pro-fc3522b9.base44.app/ShiftSwaps';
+const URL_SHIFT_SWAPS = 'https://bar-shift-pro-fc3522b9.base44.app/MyShifts';
 
 async function pushToEmployees(employeeIds, title, message, url) {
     if (!employeeIds || employeeIds.length === 0) return null;
@@ -14,7 +14,10 @@ async function pushToEmployees(employeeIds, title, message, url) {
         headings: { en: title, de: title },
         contents: { en: message, de: message }
     };
-    if (url) payload.url = url;
+    if (url) {
+        payload.url = url;
+        payload.data = { route: url };
+    }
     const res = await fetch('https://onesignal.com/api/v1/notifications', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Key ${apiKey}` },

@@ -15,7 +15,8 @@ async function pushToEmployee(employeeId, title, message, url) {
             target_channel: 'push',
             headings: { en: title, de: title },
             contents: { en: message, de: message },
-            url
+            url,
+            data: url ? { route: url } : undefined
         })
     });
     const data = await res.json();
@@ -58,7 +59,7 @@ Deno.serve(async (req) => {
                     type: 'general', title, message, related_id: shift.id, read_by: []
                 });
 
-                await pushToEmployee(employee.id, title, message, 'https://bar-shift-pro-fc3522b9.base44.app/');
+                await pushToEmployee(employee.id, title, message, 'https://bar-shift-pro-fc3522b9.base44.app/MyShifts');
                 notifications.push(`${employee.name} - ${shift.start_time}`);
             }
         }

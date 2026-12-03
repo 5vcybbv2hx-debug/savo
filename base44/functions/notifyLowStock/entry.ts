@@ -15,7 +15,8 @@ async function pushToEmployees(employeeIds, title, message, url) {
             target_channel: 'push',
             headings: { en: title, de: title },
             contents: { en: message, de: message },
-            url
+            url,
+            data: url ? { route: url } : undefined
         })
     });
     const data = await res.json();
@@ -49,7 +50,7 @@ Deno.serve(async (req) => {
             .filter(e => e.role === 'Manager' || e.permissions?.canEditShopping)
             .map(e => e.id);
 
-        await pushToEmployees(managerIds, title, message, 'https://bar-shift-pro-fc3522b9.base44.app/Warehouse');
+        await pushToEmployees(managerIds, title, message, 'https://bar-shift-pro-fc3522b9.base44.app/Warehouse?tab=keller&rundgang=1');
 
         return Response.json({
             success: true,

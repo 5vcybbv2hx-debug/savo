@@ -187,20 +187,34 @@ Deno.serve((req) => {
                 return;
             }
             
-            const urlToOpen = event.notification.data?.url || '/Notifications';
+            // Deep-Link-Ziel: data.route (App-Navigation), sonst url, sonst OneSignal-Key 'u'
+            const notifData = event.notification.data || {};
+            const target = notifData.route || notifData.url || notifData.u || '/Notifications';
+            let route = target;
+            try {
+                const parsed = new URL(target, self.location.origin);
+                route = parsed.pathname + parsed.search + parsed.hash;
+            } catch (e) {
+                route = target;
+            }
+            const absoluteUrl = self.location.origin + route;
             
             event.waitUntil(
                 clients.matchAll({ type: 'window', includeUncontrolled: true })
                     .then((clientList) => {
-                        for (let client of clientList) {
-                            if (client.url.includes(self.location.origin) && 'focus' in client) {
-                                return client.focus().then(() => {
-                                    client.postMessage({ type: 'NOTIFICATION_CLICKED', url: urlToOpen });
-                                });
-                            }
+                        const existing = clientList.find((c) => c.url.indexOf(self.location.origin) === 0 && 'focus' in c);
+                        if (existing) {
+                            // Offenes Fenster fokussieren und auf die Zielroute ziehen —
+                            // kein zweites Fenster öffnen.
+                            return existing.focus().then(() => {
+                                existing.postMessage({ type: 'NOTIFICATION_CLICKED', url: route });
+                                if (typeof existing.navigate === 'function') {
+                                    return existing.navigate(absoluteUrl).catch(() => {});
+                                }
+                            });
                         }
                         if (clients.openWindow) {
-                            return clients.openWindow(urlToOpen);
+                            return clients.openWindow(absoluteUrl);
                         }
                     })
             );

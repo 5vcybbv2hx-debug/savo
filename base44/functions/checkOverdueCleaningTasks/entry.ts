@@ -62,7 +62,8 @@ Deno.serve(async (req) => {
             await base44.asServiceRole.functions.invoke('sendPushNotification', {
                 title: 'Putzliste: Überfällige Aufgaben',
                 message: `${overdueTasks.length} Aufgaben noch nicht erledigt`,
-                targetRoles: ['admin']
+                targetRoles: ['admin'],
+                url: 'https://bar-shift-pro-fc3522b9.base44.app/Cleaning'
             });
         } catch (pushError) {
             console.error('Push notification failed:', pushError);

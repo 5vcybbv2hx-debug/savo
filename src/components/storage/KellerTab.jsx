@@ -87,6 +87,7 @@ export default function KellerTab({ badgeCount, initialMode = 'liste' }) {
                         title: '⚠️ Keller-Bestand kritisch',
                         message: `${articleName}: nur ${actualQty} von ${totalNeeded} Stück verfügbar — bitte nachbestellen.`,
                         target_role: 'Manager',
+                        url: `${window.location.origin}/Warehouse?tab=keller&rundgang=1`,
                     });
                 } catch (e) { console.warn('[Keller] Push fehlgeschlagen:', e); }
             }

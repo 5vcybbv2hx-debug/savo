@@ -21,6 +21,9 @@ Deno.serve(async (req) => {
     headings: { de: title, en: title },
     contents: { de: message, en: message },
     web_url: url || 'https://bar-shift-pro-fc3522b9.base44.app',
+    // Deep-Link: Klick-Ziel zusätzlich als Daten — die App navigiert damit
+    // im Vordergrund per Router, ohne neu zu laden.
+    data: { route: url || '/' },
   };
 
   if (external_user_id) {

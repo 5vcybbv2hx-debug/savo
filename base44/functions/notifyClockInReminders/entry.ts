@@ -15,7 +15,8 @@ async function pushToEmployee(employeeId, title, message, url) {
             target_channel: 'push',
             headings: { en: title, de: title },
             contents: { en: message, de: message },
-            url
+            url,
+            data: url ? { route: url } : undefined
         })
     });
     const data = await res.json();
@@ -110,7 +111,7 @@ Deno.serve(async (req) => {
             });
 
             // Push senden (invalid_aliases wird toleriert)
-            await pushToEmployee(shift.employee_id, title, message, 'https://bar-shift-pro-fc3522b9.base44.app/');
+            await pushToEmployee(shift.employee_id, title, message, 'https://bar-shift-pro-fc3522b9.base44.app/MyShifts');
 
             // Shift als erledigt markieren
             await base44.asServiceRole.entities.Shift.update(shift.id, { clockin_reminder_sent: true });

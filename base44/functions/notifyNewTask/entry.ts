@@ -15,7 +15,8 @@ async function pushToEmployee(employeeId, title, message, url) {
             target_channel: 'push',
             headings: { en: title, de: title },
             contents: { en: message, de: message },
-            url
+            url,
+            data: url ? { route: url } : undefined
         })
     });
     const data = await res.json();

@@ -10,6 +10,7 @@ import { useConsent } from '@/components/legal/useConsent';
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
 import NavigationTracker from '@/lib/NavigationTracker'
+import OneSignalClickHandler from '@/components/notifications/OneSignalClickHandler'
 import { pagesConfig } from './pages.config'
 import { BrowserRouter as Router, Route, Routes, Navigate, useNavigate } from 'react-router-dom';
 import PageNotFound from './lib/PageNotFound';
@@ -337,6 +338,7 @@ function App() {
       <QueryClientProvider client={queryClientInstance}>
         <Router>
           <NavigationTracker />
+          <OneSignalClickHandler />
           <Routes>
             {/* Public pages (NO auth check, rendered outside AuthenticatedApp) */}
             {/* /PublicDrinkMenu wurde auf die neue SAVO Lounge Website umgestellt.

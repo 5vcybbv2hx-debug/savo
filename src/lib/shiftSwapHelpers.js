@@ -189,7 +189,12 @@ export async function notifyEmployee({
   if (sendPush && recipientId) {
     try {
       const { sendPushNotification } = await import('@/lib/pushService');
-      await sendPushNotification({ title, message, external_user_id: recipientId });
+      await sendPushNotification({
+        title,
+        message,
+        external_user_id: recipientId,
+        url: `${window.location.origin}/MyShifts`,
+      });
     } catch (_) {
       // Push ist best-effort, kein kritischer Fehler
     }

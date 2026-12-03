@@ -32,6 +32,7 @@ async function pushToEmployee(employeeId: string, title: string, message: string
             headings: { en: title, de: title },
             contents: { en: message, de: message },
             url,
+            data: url ? { route: url } : undefined,
         }),
     });
     if (!res.ok) {
@@ -116,7 +117,7 @@ Deno.serve(async (req) => {
             }
 
             // OneSignal Push
-            const pushResult = await pushToEmployee(employee.id, title, message, 'https://bar-shift-pro-fc3522b9.base44.app/');
+            const pushResult = await pushToEmployee(employee.id, title, message, 'https://bar-shift-pro-fc3522b9.base44.app/MyShifts');
             results.push({
                 employee_id: employee.id,
                 employee_name: employee.name,
