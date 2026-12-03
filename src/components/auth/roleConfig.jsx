@@ -132,6 +132,17 @@ export const PERMISSION_MATRIX = {
     canDeleteTodos:              { roles: [M.MANAGER],                                       terminal: false },
     canAssignTodos:              { roles: [M.MANAGER],                                       terminal: false },
 
+    // ── Aushilfen-Aktionen ────────────────────────────────────────────────────
+    // Einzelaktionen, die pro Mitarbeiter in Employee.permissions gesetzt werden
+    // (true/false). Default = bisheriges Verhalten, damit nichts wegfällt.
+    canRedeemVouchers:           { roles: [M.MANAGER, M.VOLLZEIT, M.BARKEEPER, M.AUSHILFE, M.ORGA], action: true, terminal: false },
+    canRefundVouchers:           { roles: [M.MANAGER],                                       action: true, terminal: false },
+    canReportIncident:           { roles: [M.MANAGER, M.VOLLZEIT, M.BARKEEPER, M.AUSHILFE, M.ORGA], action: true, terminal: false },
+    canNoteToBoss:               { roles: [M.MANAGER, M.VOLLZEIT, M.BARKEEPER, M.AUSHILFE, M.ORGA], action: true, terminal: false },
+    canRespondTeamMeeting:       { roles: [M.MANAGER, M.VOLLZEIT, M.BARKEEPER, M.AUSHILFE, M.ORGA], action: true, terminal: false },
+    canSubmitMeetingTopic:       { roles: [M.MANAGER, M.VOLLZEIT, M.BARKEEPER, M.AUSHILFE, M.ORGA], action: true, terminal: false },
+    canViewMeetingTopics:        { roles: [M.MANAGER, M.VOLLZEIT, M.BARKEEPER, M.AUSHILFE, M.ORGA], action: true, terminal: false },
+
     // ── Team-Notizen ─────────────────────────────────────────────────────────
     canViewTeamNotes:            { roles: [M.MANAGER, M.VOLLZEIT, M.BARKEEPER, M.AUSHILFE, M.ORGA], terminal: false },
     canViewManagerNotes:         { roles: [M.MANAGER],      sensitive: true,                 terminal: false },
@@ -159,6 +170,9 @@ export const PERMISSION_MATRIX = {
 
     // ── Zeiterfassung ─────────────────────────────────────────────────────────
     canViewOwnTimeEntries:       { roles: [M.MANAGER, M.VOLLZEIT, M.BARKEEPER, M.AUSHILFE, M.ORGA], terminal: false },
+    // Bearbeiten von Zeiteinträgen (Ändern/Löschen). Ohne dieses Recht ist die
+    // Zeiterfassung mit canViewOwnTimeEntries rein lesend.
+    canEditTimeEntries:          { roles: [M.MANAGER, M.VOLLZEIT, M.BARKEEPER, M.AUSHILFE, M.ORGA], terminal: false },
     canViewVacation:             { roles: [M.MANAGER, M.VOLLZEIT, M.BARKEEPER, M.AUSHILFE],  terminal: false },
     canViewTeamTimeEntries:      { roles: [M.MANAGER],                                       terminal: false },
     canApproveTimeEntries:       { roles: [M.MANAGER],      sensitive: true,                 terminal: false },
@@ -207,6 +221,21 @@ export const PERMISSION_MATRIX = {
     canMarkLiabilityPaid:        { roles: [M.MANAGER],      sensitive: true,                 terminal: false },
     canExportLiabilities:        { roles: [M.MANAGER],      sensitive: true,                 terminal: false },
 };
+
+// ── Einzelaktionen (Ja/Nein-Rechte) ───────────────────────────────────────────
+// Werden in PermissionsNew und im RolePresetEditor als eigener Block angezeigt
+// und als true/false in Employee.permissions bzw. RolePreset.permissions gespeichert.
+export const ACTION_PERMISSIONS = [
+    { key: 'canRedeemVouchers',     label: 'Gutschein einlösen',            description: 'Gutscheine im Team-Modus einlösen' },
+    { key: 'canRefundVouchers',     label: 'Gutschein erstatten/stornieren', description: 'Gutscheine erstatten oder stornieren' },
+    { key: 'canReportIncident',     label: 'Vorfall melden',                 description: 'Vorfälle erfassen und melden' },
+    { key: 'canNoteToBoss',         label: 'Notiz an Chef',                  description: 'Kurze Nachricht an die Leitung schicken' },
+    { key: 'canRespondTeamMeeting', label: 'Teamsitzung zu-/absagen',        description: 'Zu- und Absagen für den nächsten Termin' },
+    { key: 'canSubmitMeetingTopic', label: 'Thema einreichen',               description: 'Themen für die Teamsitzung einreichen' },
+    { key: 'canViewMeetingTopics',  label: 'Eingereichte Themen lesen',      description: 'Liste der eingereichten Themen sehen' },
+];
+
+export const ACTION_PERMISSION_KEYS = ACTION_PERMISSIONS.map(a => a.key);
 
 // ── Bridge-Mapping: alter canXxx-Flag → Registry-Section-Key + Level ─────────────
 // Wird nur aktiv, wenn employee.permissions den Registry-Key explizit gesetzt hat.
@@ -357,7 +386,15 @@ export function can(permKey, ctx) {
         }
     }
 
-    // 2) Legacy boolean override (canXxx: true/false direkt in employee.permissions)
+    // 2) Aktionen (canRedeemVouchers, canNoteToBoss …): true/false oder 'view'/'edit'
+    //    direkt in employee.permissions — auch aus Rollen-Vorlagen.
+    if (rule.action) {
+        const raw = customPerms[permKey];
+        if (typeof raw === 'boolean') return raw;
+        if (raw === 'view' || raw === 'edit') return true;
+    }
+
+    // 2b) Legacy boolean override (canXxx: true/false direkt in employee.permissions)
     if (typeof customPerms[permKey] === 'boolean') return customPerms[permKey];
 
     // 3) Rollen-Matrix (Default)

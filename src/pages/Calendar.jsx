@@ -391,7 +391,7 @@ export default function Calendar() {
                         <div className="overflow-y-auto h-full">
                             <TeamMonthView />
                         </div>
-                    ) : activeMobileTab === 'quick' ? (
+                    ) : activeMobileTab === 'quick' && permissions.canEditShifts ? (
                         <div className="p-4 overflow-y-auto h-full">
                             <div className="flex items-center justify-between mb-4">
                                 <h2 className="text-base font-bold text-foreground flex items-center gap-2">
@@ -550,7 +550,7 @@ export default function Calendar() {
                     </>
                 )}
 
-                {activeTab === 'quick' && permissions.isManager && (
+                {activeTab === 'quick' && permissions.canEditShifts && (
                     <div>
                         <button onClick={() => setActiveTab('calendar')} className="text-sm text-muted-foreground hover:text-foreground flex items-center gap-1 mb-4">
                             ← Zurück zum Kalender

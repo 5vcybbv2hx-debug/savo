@@ -8,25 +8,31 @@ import { allPages } from '@/components/navigation/navigationConfig';
  * RoleGuard — wraps a page and redirects to the user's allowed landing page
  * if the required permission key is not granted.
  *
+ * `permission` may be a single key or an array of keys (any one grants access).
+ *
  * Usage:
  *   <RoleGuard permission="canViewAnalytics">
  *     <AnalyticsPage />
+ *   </RoleGuard>
+ *   <RoleGuard permission={['canRespondTeamMeeting', 'canSubmitMeetingTopic']}>
+ *     <TeamMeeting />
  *   </RoleGuard>
  */
 export default function RoleGuard({ permission, children }) {
     const permissions = usePermissions();
     const navigate = useNavigate();
+    const keys = Array.isArray(permission) ? permission : [permission];
+    const hasAccess = keys.some(k => !!permissions[k]);
+    const accessKey = keys.map(k => (permissions[k] ? '1' : '0')).join('');
 
     useEffect(() => {
         if (permissions.isLoading) return;
-        // Support both PERMISSION_MATRIX keys and identity fields (isManager, isAdmin)
-        const hasAccess = !!permissions[permission];
         if (!hasAccess) {
             navigate(getAllowedLandingUrl(permissions), { replace: true });
         }
-    }, [permissions.isLoading, permissions[permission], permission]);
+    }, [permissions.isLoading, accessKey, hasAccess]);
 
-    if (permissions.isLoading || !permissions[permission]) {
+    if (permissions.isLoading || !hasAccess) {
         return null;
     }
 

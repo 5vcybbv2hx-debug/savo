@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import { usePermissions } from '@/components/auth/usePermissions';
+import PermissionDenied from '@/components/auth/PermissionDenied';
 import {
     generateVoucherAccessToken, isValidReceiptNumber, sanitizeReceiptNumber, parseVoucherQr,
     RECEIPT_HINT, RECEIPT_PLACEHOLDER, RECEIPT_INVALID_HINT, AMOUNT_HINT,
@@ -271,6 +272,9 @@ export default function Vouchers() {
 
     // Nicht-Manager (Aushilfe, Barkeeper, Vollzeit, Orga): nur Einlöse-Ansicht
     if (!permissions.isManager) {
+        if (!permissions.canRedeemVouchers) {
+            return <PermissionDenied message="Du hast keine Berechtigung, Gutscheine einzulösen." />;
+        }
         return (
             <VoucherRedeemView
                 vouchers={vouchers}
@@ -284,13 +288,15 @@ export default function Vouchers() {
 
     return (
         <div className="px-5 py-4 md:py-5 max-w-3xl mx-auto space-y-3">
-            {/* ── Ganz oben: bestehenden Gutschein scannen ── */}
-            <VoucherScanBar
-                vouchers={vouchers}
-                redemptions={redemptions}
-                currentUser={currentUser}
-                onRedeem={(payload) => redeemMutation.mutateAsync(payload)}
-            />
+            {/* ── Ganz oben: bestehenden Gutschein scannen (nur mit Einlöse-Recht) ── */}
+            {permissions.canRedeemVouchers && (
+                <VoucherScanBar
+                    vouchers={vouchers}
+                    redemptions={redemptions}
+                    currentUser={currentUser}
+                    onRedeem={(payload) => redeemMutation.mutateAsync(payload)}
+                />
+            )}
 
             {/* Scanner für den Deep-Link (?redeem=1 / ?scan=1) */}
             <BarcodeScanner
@@ -446,7 +452,7 @@ export default function Vouchers() {
                                             {PAYMENT_LABEL[v.payment_method] || v.payment_method}
                                         </span>
                                     )}
-                                    {canRedeem && (
+                                    {canRedeem && permissions.canRedeemVouchers && (
                                         <Button
                                             size="sm"
                                             variant="secondary"

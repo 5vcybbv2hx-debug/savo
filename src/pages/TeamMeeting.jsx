@@ -142,7 +142,7 @@ function TopicCard({ topic, isManager, onOpen, onStatusChange, onDelete }) {
 }
 
 // ── Termin-Card ───────────────────────────────────────────────────────────────
-function ScheduleCard({ schedule, rsvpData, currentEmployee, onRsvp, isManager }) {
+function ScheduleCard({ schedule, rsvpData, currentEmployee, onRsvp, isManager, canRespond = true }) {
     const [showRsvpList, setShowRsvpList] = React.useState(false);
     if (!schedule) return null;
 
@@ -179,8 +179,8 @@ function ScheduleCard({ schedule, rsvpData, currentEmployee, onRsvp, isManager }
                     )}
                 </div>
 
-                {/* RSVP Buttons — nur wenn Mitarbeiter angemeldet */}
-                {currentEmployee && (
+                {/* RSVP Buttons — nur wenn Mitarbeiter angemeldet und berechtigt */}
+                {currentEmployee && canRespond && (
                     <div className="flex gap-2 shrink-0">
                         <button
                             onClick={() => onRsvp('zusage')}
@@ -258,7 +258,7 @@ function EmptyState({ tab, onAdd }) {
             <p className="text-4xl mb-3">{icon}</p>
             <p className="font-semibold text-foreground mb-1">{title}</p>
             <p className="text-xs text-muted-foreground max-w-xs mx-auto mb-4">{sub}</p>
-            {tab === 'offen' && (
+            {tab === 'offen' && onAdd && (
                 <Button size="sm" onClick={onAdd} className="bg-primary hover:bg-primary/90">
                     <Plus className="w-4 h-4 mr-1.5" /> Thema einreichen
                 </Button>
@@ -479,15 +479,17 @@ export default function TeamMeeting() {
                     </div>
 
                     <div className="flex items-center gap-2">
-                        {/* Haupt-Action */}
-                        <Button
-                            size="sm"
-                            onClick={() => setModalOpen(true)}
-                            className="bg-primary hover:bg-primary/90 h-9"
-                        >
-                            <Plus className="w-4 h-4 mr-1.5" />
-                            <span className="hidden sm:inline">Thema</span>
-                        </Button>
+                        {/* Haupt-Action — nur mit canSubmitMeetingTopic */}
+                        {permissions.canSubmitMeetingTopic && (
+                            <Button
+                                size="sm"
+                                onClick={() => setModalOpen(true)}
+                                className="bg-primary hover:bg-primary/90 h-9"
+                            >
+                                <Plus className="w-4 h-4 mr-1.5" />
+                                <span className="hidden sm:inline">Thema</span>
+                            </Button>
+                        )}
 
                         {/* Manager-Aktionen im Dropdown */}
                         {permissions.isManager && (
@@ -534,6 +536,7 @@ export default function TeamMeeting() {
                         currentEmployee={currentEmployee}
                         onRsvp={(status) => rsvpMutation.mutate(status)}
                         isManager={permissions.isManager}
+                        canRespond={!!permissions.canRespondTeamMeeting}
                     />
                 )}
                 {!currentSchedule && permissions.isManager && (
@@ -546,7 +549,8 @@ export default function TeamMeeting() {
                     </button>
                 )}
 
-                {/* ── Tabs ────────────────────────────────────────────────── */}
+                {/* ── Tabs (nur mit canViewMeetingTopics) ─────────────────── */}
+                {permissions.canViewMeetingTopics && (
                 <Tabs value={activeTab} onValueChange={setActiveTab}>
                     <TabsList className="grid w-full grid-cols-4">
                         <TabsTrigger value="agenda" className="text-xs gap-1.5">
@@ -554,9 +558,11 @@ export default function TeamMeeting() {
                             Agenda
                             {openCount > 0 && <span className="ml-1 bg-status-warn/70 text-white text-[9px] font-bold rounded-full px-1.5">{openCount}</span>}
                         </TabsTrigger>
-                        <TabsTrigger value="schichtwünsche" className="text-xs gap-1.5">
-                            <CalendarDays className="w-3.5 h-3.5" /> Wünsche
-                        </TabsTrigger>
+                        {permissions.canEditShifts && (
+                            <TabsTrigger value="schichtwünsche" className="text-xs gap-1.5">
+                                <CalendarDays className="w-3.5 h-3.5" /> Wünsche
+                            </TabsTrigger>
+                        )}
                         <TabsTrigger value="archiv" className="text-xs gap-1.5">
                             <Archive className="w-3.5 h-3.5" /> Archiv
                         </TabsTrigger>
@@ -598,7 +604,10 @@ export default function TeamMeeting() {
 
                         {/* Themen-Liste */}
                         {visibleTopics.length === 0 ? (
-                            <EmptyState tab={agendaFilter} onAdd={() => setModalOpen(true)} />
+                            <EmptyState
+                                tab={agendaFilter}
+                                onAdd={permissions.canSubmitMeetingTopic ? () => setModalOpen(true) : null}
+                            />
                         ) : (
                             <div className="space-y-2">
                                 {visibleTopics
@@ -621,10 +630,12 @@ export default function TeamMeeting() {
                         )}
                     </TabsContent>
 
-                    {/* ── Schichtwünsche Tab ── */}
-                    <TabsContent value="schichtwünsche" className="mt-3">
-                        <ProvisionalReviewPanel />
-                    </TabsContent>
+                    {/* ── Schichtwünsche Tab (Wünsche bestätigen nur mit canEditShifts) ── */}
+                    {permissions.canEditShifts && (
+                        <TabsContent value="schichtwünsche" className="mt-3">
+                            <ProvisionalReviewPanel />
+                        </TabsContent>
+                    )}
 
                     {/* ── Archiv Tab ── */}
                     <TabsContent value="archiv" className="mt-3">
@@ -651,6 +662,7 @@ export default function TeamMeeting() {
                         <MeetingProtocolList isManager={permissions.isManager} />
                     </TabsContent>
                 </Tabs>
+                )}
             </div>
 
             {/* ── Thema einreichen Modal ───────────────────────────────────── */}

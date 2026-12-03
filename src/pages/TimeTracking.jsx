@@ -475,7 +475,9 @@ export default function TimeTracking() {
         if (ids.length) approveMutation.mutate(ids);
     };
 
+    // Bearbeiten nur mit canEditTimeEntries — ohne dieses Recht ist die Seite lesend.
     const canEdit = (entry) => {
+        if (!permissions.canEditTimeEntries) return false;
         if (permissions.isManager) return true;
         return entry.employee_id === currentEmployee?.id && entry.status !== 'genehmigt';
     };

@@ -30,7 +30,7 @@ export default function CalendarMoreMenu({
                 <DropdownMenuItem onClick={onToggleFilters}>
                     <Filter className="w-4 h-4 mr-2" /> Filter
                 </DropdownMenuItem>
-                {permissions.isManager && (
+                {permissions.canEditShifts && (
                     <DropdownMenuItem onClick={onQuickPlan}>
                         <Zap className="w-4 h-4 mr-2" /> Schnell-Planen
                     </DropdownMenuItem>

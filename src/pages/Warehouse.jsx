@@ -310,7 +310,12 @@ export default function Warehouse() {
             )}
 
             {/* ── Keller-Tab ── */}
-            {activeTab === 'keller' && <KellerTab badgeCount={openRestockCount} />}
+            {activeTab === 'keller' && (
+                <KellerTab
+                    badgeCount={openRestockCount}
+                    initialMode={searchParams.get('rundgang') === '1' ? 'rundgang' : 'liste'}
+                />
+            )}
         </div>
     );
 }

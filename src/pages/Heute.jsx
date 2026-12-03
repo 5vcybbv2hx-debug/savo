@@ -185,7 +185,7 @@ export default function Heute() {
             { key: 'rezepte', label: 'Rezepte', icon: BookOpen, to: '/Recipes', permission: 'canViewRecipes' },
             { key: 'stunden', label: 'Stunden', icon: Clock, to: '/TimeTracking', permission: 'canViewOwnTimeEntries' },
             { key: 'plan', label: 'Plan', icon: Calendar, to: '/Calendar', permission: 'canViewShifts' },
-            { key: 'sitzung', label: 'Teamsitzung', icon: MessageSquare, to: '/TeamMeeting', permission: 'canViewTeamMeeting' },
+            { key: 'sitzung', label: 'Teamsitzung', icon: MessageSquare, to: '/TeamMeeting', permission: 'canAccessTeamMeeting' },
         ]
     ).filter(t => permissions[t.permission]);
 
@@ -226,7 +226,7 @@ export default function Heute() {
 
             {/* JETZT */}
             <Section label="Jetzt">
-                {permissions.canViewDashboard && (
+                {permissions.canRedeemVouchers && (
                     <HeuteRow icon={Ticket} title="Gutschein einlösen" to="/Vouchers?redeem=1" />
                 )}
                 {permissions.canViewReservations && (
@@ -237,7 +237,7 @@ export default function Heute() {
                         badge={todayReservations.length || undefined}
                     />
                 )}
-                {permissions.canViewDashboard && (
+                {permissions.canReportIncident && (
                     <HeuteRow icon={Siren} title="Vorfall melden" to="/Incidents" />
                 )}
                 {permissions.canViewTodos && (
@@ -256,7 +256,7 @@ export default function Heute() {
                         to="/Todos"
                     />
                 )}
-                {permissions.canViewDashboard && (
+                {permissions.canNoteToBoss && (
                     <HeuteRow
                         icon={PenLine}
                         title="Notiz an Chef"
@@ -272,7 +272,7 @@ export default function Heute() {
                     <HeuteRow
                         icon={RefreshCw}
                         title="Getränke auffüllen"
-                        to="/Warehouse?tab=keller"
+                        to="/Warehouse?tab=keller&rundgang=1"
                         badge={openRestock.length || undefined}
                     />
                 )}

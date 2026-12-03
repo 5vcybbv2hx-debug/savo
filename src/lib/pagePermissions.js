@@ -61,7 +61,8 @@ export const PAGE_PERMISSIONS = {
     ShiftSwaps:              'canRequestShiftSwap',
     Permissions:             'canEditEmployeePermissions',
     PermissionsNew:          'canEditEmployeePermissions',
-    TeamMeeting:             'canViewTeamMeeting',
+    // Teamsitzung: irgendeines der drei Sitzungsrechte genügt
+    TeamMeeting:             'canAccessTeamMeeting',
     Stationsplan:            'canViewShifts',
 
     // ── Analytik ───────────────────────────────────────────────────────────────

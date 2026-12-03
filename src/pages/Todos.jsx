@@ -307,19 +307,29 @@ export default function Todos() {
     };
 
     // ── Derived data ──────────────────────────────────────────────────────────
+    const isAushilfe = permissions.employeeRole === 'Aushilfe';
+
     const visibleTodos = useMemo(() => todos.filter(todo => {
         if (todo.category === 'Wartung') return false; // Wartungs-Todos separat
+
+        const assignees = todo.assigned_to_names?.length > 0
+            ? todo.assigned_to_names
+            : todo.assigned_to ? [todo.assigned_to] : [];
+
+        // Aushilfen: nur eigene Aufgaben + Wochenaufgaben — unabhängig vom geplanten Tag
+        if (isAushilfe) {
+            if (todo.sichtbar_fuer === 'manager') return false;
+            return assignees.includes(currentUserName) || isRecurring(todo);
+        }
+
         // Wiederkehrend: erst ab dem nächsten Termin wieder in der Liste
         if (!isDueToday(todo, todayStr)) return false;
         // Sichtbarkeit: nur Manager bzw. nur Zugewiesene
         if (todo.sichtbar_fuer === 'manager' && !isAdmin) return false;
         if (todo.sichtbar_fuer === 'zugewiesen' && !isAdmin && !(todo.assigned_to_names?.length > 0 || todo.assigned_to)) return false;
-        const assignees = todo.assigned_to_names?.length > 0
-            ? todo.assigned_to_names
-            : todo.assigned_to ? [todo.assigned_to] : [];
         if (assignees.length === 0 || isAdmin) return true;
         return assignees.includes(currentUserName);
-    }), [todos, currentUserName, isAdmin]);
+    }), [todos, currentUserName, isAdmin, isAushilfe]);
 
     const maintenanceTodos = useMemo(() => todos.filter(todo =>
         todo.category === 'Wartung' && !todo.is_archived

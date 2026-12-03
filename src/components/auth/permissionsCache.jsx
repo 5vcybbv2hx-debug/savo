@@ -50,6 +50,13 @@ export async function loadPermissions() {
         // 4. Derive all permission flags from the matrix — no ad-hoc logic
         const permFlags = buildPermissions(ctx);
 
+        // Teamsitzung: erreichbar, wenn irgendeines der drei Sitzungsrechte gesetzt ist
+        permFlags.canAccessTeamMeeting = !!(
+            permFlags.canRespondTeamMeeting ||
+            permFlags.canSubmitMeetingTopic ||
+            permFlags.canViewMeetingTopics
+        );
+
         cachedPermissions = {
             // ── Identity ──────────────────────────────────────────────────
             role:          user.role,

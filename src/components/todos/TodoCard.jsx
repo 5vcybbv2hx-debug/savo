@@ -28,6 +28,16 @@ const statusConfig = {
     erledigt:       { icon: CheckCircle, color: 'text-status-ok',  label: 'Erledigt' },
 };
 
+// Geplantes Datum klar auf der Karte: "geplant für Mi, 09.12." bzw. "diese Woche"
+function plannedLabel(todo) {
+    if (todo.planned_date) {
+        const base = `geplant für ${format(new Date(todo.planned_date), 'EEE, dd.MM.', { locale: de })}`;
+        return todo.planned_time ? `${base} · ${todo.planned_time}` : base;
+    }
+    if (todo.is_recurring || (todo.recurrence && todo.recurrence !== 'keine')) return 'diese Woche';
+    return null;
+}
+
 function formatDueDate(dateStr) {
     const d = new Date(dateStr);
     if (isToday(d))    return 'Heute';
@@ -214,6 +224,12 @@ export default function TodoCard({
 
                         {/* Meta-Zeile */}
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5">
+                            {!isCompleted && plannedLabel(todo) && (
+                                <span className="flex items-center gap-1 text-xs font-semibold text-primary">
+                                    <Calendar className="w-3 h-3" />
+                                    {plannedLabel(todo)}
+                                </span>
+                            )}
                             {todo.category && (
                                 <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 font-medium">
                                     {todo.category}

@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import PermToggle from './PermToggle';
+import ActionPermToggle from './ActionPermToggle';
+import { ACTION_PERMISSIONS } from '@/components/auth/roleConfig';
 import { normalizePresetPermissions, countActivePermissions, permissionCategories, categoryKeys } from './rolePresetUtils';
 import { ChevronDown, ChevronUp, Trash2, Plus, Save, Lock, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -217,6 +219,21 @@ export default function RolePresetEditor({ open, onOpenChange, presets = [] }) {
                 placeholder="Beschreibung (optional)"
                 className="text-sm min-h-[60px]"
               />
+
+              {/* Einzelaktionen (Ja/Nein) */}
+              <div className="rounded-xl border border-border p-3 space-y-2">
+                <p className="text-[12px] font-medium text-muted-foreground">Aktionen</p>
+                {ACTION_PERMISSIONS.map(action => (
+                  <div key={action.key} className="flex items-center justify-between gap-2">
+                    <p className="text-xs text-foreground truncate min-w-0">{action.label}</p>
+                    <ActionPermToggle
+                      permKey={action.key}
+                      value={editing.permissions[action.key]}
+                      onChange={changePerm}
+                    />
+                  </div>
+                ))}
+              </div>
 
               <div className="space-y-2">
                 {Object.entries(categories).map(([cat, pages]) => {

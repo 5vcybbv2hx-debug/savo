@@ -251,7 +251,7 @@ function RecipeDetailDialog({ recipe, articles, permissions, open, onClose, onEd
                     )}
                 </div>
 
-                {permissions.isManager && (
+                {permissions.canEditRecipes && (
                     <DialogFooter className="gap-2 pt-2">
                         <Button variant="outline" size="sm" onClick={() => { onClose(); onDelete(recipe.id); }}
                             className="text-destructive border-destructive/30 hover:bg-destructive/10">
@@ -299,7 +299,7 @@ function RecipeCard({ recipe, articles, permissions, onSelect, isSelected, onCli
             onClick={onClick}
         >
             {/* Checkbox für Multi-Selektion */}
-            {permissions.isManager && (
+            {permissions.canEditRecipes && (
                 <button
                     onClick={e => { e.stopPropagation(); onSelect(recipe.id); }}
                     className={cn(
@@ -783,7 +783,7 @@ Antworte mit JSON: {"name":"...","category":"Cocktail","servings":1,"ingredients
                             {recipes.length} Rezept{recipes.length !== 1 ? 'e' : ''}
                         </p>
                     </div>
-                    {permissions.isManager && (
+                    {permissions.canEditRecipes && (
                         <div className="flex items-center gap-2">
                             {/* ··· Mehr-Menü */}
                             <DropdownMenu>
@@ -933,7 +933,7 @@ Antworte mit JSON: {"name":"...","category":"Cocktail","servings":1,"ingredients
                                 ? 'Andere Filter probieren'
                                 : 'Erstes Rezept anlegen'}
                         </p>
-                        {permissions.isManager && !searchQuery && !ingredientFilter && categoryFilter === 'alle' && (
+                        {permissions.canEditRecipes && !searchQuery && !ingredientFilter && categoryFilter === 'alle' && (
                             <Button size="sm" onClick={() => openModal()} className="mt-4 bg-status-warn/70 hover:bg-status-warn/70 text-white">
                                 <Plus className="w-4 h-4 mr-1.5" />Neues Rezept
                             </Button>
@@ -943,8 +943,8 @@ Antworte mit JSON: {"name":"...","category":"Cocktail","servings":1,"ingredients
                     <div className="space-y-3">
                         {filteredRecipes.map(recipe => (
                             <SlushyRecipeCard key={recipe.id} recipe={recipe}
-                                onEdit={permissions.isManager ? () => openModal(recipe) : undefined}
-                                onDelete={permissions.isManager ? () => setDeleteTarget(recipe.id) : undefined}
+                                onEdit={permissions.canEditRecipes ? () => openModal(recipe) : undefined}
+                                onDelete={permissions.canEditRecipes ? () => setDeleteTarget(recipe.id) : undefined}
                             />
                         ))}
                     </div>

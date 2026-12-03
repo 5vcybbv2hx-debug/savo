@@ -2,8 +2,9 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { PERMISSION_REGISTRY, STANDARD_ROLES, PERMISSION_LEVELS } from '@/lib/permissionRegistry';
-import { PERMISSION_MATRIX, EMPLOYEE_ROLES } from '@/components/auth/roleConfig';
+import { PERMISSION_MATRIX, EMPLOYEE_ROLES, ACTION_PERMISSIONS } from '@/components/auth/roleConfig';
 import PermToggle from '@/components/permissions/PermToggle';
+import ActionPermToggle from '@/components/permissions/ActionPermToggle';
 import RolePresetEditor from '@/components/permissions/RolePresetEditor';
 import { normalizePresetPermissions } from '@/components/permissions/rolePresetUtils';
 import { Button } from "@/components/ui/button";
@@ -459,6 +460,28 @@ export default function PermissionsNew() {
                           ))}
                       </SelectContent>
                     </Select>
+                  </div>
+                </div>
+
+                {/* ── Einzelaktionen (Ja/Nein) ───────────────────────────── */}
+                <div className="px-4 py-3 border-b border-border">
+                  <p className="text-[12px] font-medium text-muted-foreground mb-2">
+                    Aktionen
+                  </p>
+                  <div className="space-y-2">
+                    {ACTION_PERMISSIONS.map(action => (
+                      <div key={action.key} className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-xs text-foreground truncate">{action.label}</p>
+                          <p className="text-[10px] text-muted-foreground truncate">{action.description}</p>
+                        </div>
+                        <ActionPermToggle
+                          permKey={action.key}
+                          value={localPermissions[action.key]}
+                          onChange={handlePermissionChange}
+                        />
+                      </div>
+                    ))}
                   </div>
                 </div>
 

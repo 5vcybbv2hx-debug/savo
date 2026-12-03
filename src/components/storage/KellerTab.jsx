@@ -3,8 +3,10 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { STALE } from '@/lib/queryUtils';
 import { format } from 'date-fns';
-import { Inbox, Minus, Plus, Square, AlertTriangle } from 'lucide-react';
+import { Inbox, Minus, Plus, Square, AlertTriangle, Layers, ClipboardList } from 'lucide-react';
 import { loadRestockItemsForToday } from '@/lib/restockCarryover';
+import { QK } from '@/lib/queryKeys';
+import KellerRundgang from '@/components/storage/KellerRundgang';
 import { cn } from '@/lib/utils';
 import { sendPushNotification } from '@/lib/pushService';
 import { transferKellerToTheke, reduceCurrentStock } from '@/lib/stockSync';
@@ -16,9 +18,24 @@ import { haptics } from '@/components/utils/haptics';
  * führt completeArticleMutation mit transferKellerToTheke/reduceCurrentStock aus.
  * Wird eingebettet in Warehouse (keller-Tab) und Restock (Keller-Entnahme-Modus).
  */
-export default function KellerTab({ badgeCount }) {
+export default function KellerTab({ badgeCount, initialMode = 'liste' }) {
     const queryClient = useQueryClient();
     const [kellerQtys, setKellerQtys] = useState({});
+    // 'rundgang' = Fächer zählen · 'liste' = offene Auffüllposten (Kellerliste)
+    const [mode, setMode] = useState(initialMode === 'rundgang' ? 'rundgang' : 'liste');
+
+    // Tages-Rundgang (geteilt): die Kellerliste öffnet sich, sobald mindestens
+    // ein Fach eine IST-Eingabe hat — unabhängig davon, wer sie gemacht hat.
+    const today = format(new Date(), 'yyyy-MM-dd');
+    const { data: rundgangSession } = useQuery({
+        queryKey: QK.rundgangSessionToday(today),
+        queryFn: async () => {
+            const page = await base44.entities.RundgangSession.filter({ date: today }, { limit: 1 });
+            return page?.items?.[0] || null;
+        },
+        staleTime: STALE.FAST,
+    });
+    const rundgangStarted = (rundgangSession?.slots_changed ?? 0) > 0;
 
     // Auffüll-Items (offene Positionen der letzten Liste bleiben sichtbar)
     const { data: restockItems = [] } = useQuery({
@@ -109,6 +126,46 @@ export default function KellerTab({ badgeCount }) {
 
     return (
         <div className="space-y-4">
+            {/* Modus: Rundgang (Fächer zählen) oder Kellerliste (offene Posten) */}
+            <div className="flex gap-1 p-1 bg-secondary border border-border rounded-xl">
+                <button
+                    onClick={() => setMode('rundgang')}
+                    className={cn(
+                        'flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-sm font-semibold transition-all min-h-[40px]',
+                        mode === 'rundgang' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                    )}
+                >
+                    <Layers className="w-4 h-4" /> Rundgang
+                </button>
+                <button
+                    onClick={() => setMode('liste')}
+                    className={cn(
+                        'flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-sm font-semibold transition-all min-h-[40px]',
+                        mode === 'liste' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                    )}
+                >
+                    <ClipboardList className="w-4 h-4" /> Kellerliste
+                </button>
+            </div>
+
+            {mode === 'rundgang' && <KellerRundgang />}
+
+            {mode === 'liste' && (!rundgangStarted ? (
+                <div className="flex flex-col items-center justify-center py-14 text-center border border-dashed border-border rounded-xl bg-card px-4">
+                    <Layers className="w-12 h-12 text-muted-foreground/40 mb-3" />
+                    <p className="text-sm font-semibold text-foreground">Kellerliste noch geschlossen</p>
+                    <p className="text-xs text-muted-foreground mt-1 max-w-xs">
+                        Sie öffnet sich, sobald im Rundgang das erste Fach gezählt ist.
+                    </p>
+                    <button
+                        onClick={() => setMode('rundgang')}
+                        className="mt-4 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold min-h-[40px]"
+                    >
+                        Rundgang starten
+                    </button>
+                </div>
+            ) : (
+                <>
             {/* Info-Header */}
             <div className="flex items-center justify-between p-3 bg-muted/40 rounded-xl border border-border/50">
                 <div>
@@ -229,6 +286,8 @@ export default function KellerTab({ badgeCount }) {
                     })}
                 </div>
             )}
+                </>
+            ))}
         </div>
     );
 }
