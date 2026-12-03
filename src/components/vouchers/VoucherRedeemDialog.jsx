@@ -19,6 +19,7 @@ import {
     RECEIPT_HINT, RECEIPT_PLACEHOLDER, RECEIPT_INVALID_HINT, AMOUNT_HINT,
 } from '@/lib/vouchers';
 import Voucher62PrintDialog from '@/components/vouchers/Voucher62PrintDialog';
+import VoucherCashPayoutButton from '@/components/vouchers/VoucherCashPayoutButton';
 import {
     Euro, Loader2, AlertTriangle, CheckCircle2, History, Printer, Info, Ban,
 } from 'lucide-react';
@@ -241,6 +242,7 @@ export default function VoucherRedeemDialog({
                                     Erst in flatpay als Zahlart 'Gutschein' buchen, dann hier bestätigen.
                                 </p>
                             </div>
+                            <VoucherCashPayoutButton voucher={voucher} className="w-full" />
                             <DialogFooter className="flex gap-2">
                                 <Button type="button" variant="secondary" onClick={onClose} disabled={pending}>
                                     Abbrechen

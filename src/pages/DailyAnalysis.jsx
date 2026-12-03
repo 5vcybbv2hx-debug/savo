@@ -15,6 +15,7 @@ import BusynessBackfill from '@/components/dailyanalysis/BusynessBackfill';
 import { de } from 'date-fns/locale';
 import PDFUploadModal from '@/components/dailyanalysis/PDFUploadModal.jsx';
 import PosUmsatzVorbelegungCard from '@/components/dailyanalysis/PosUmsatzVorbelegungCard.jsx';
+import VoucherPayoutHint from '@/components/dailyanalysis/VoucherPayoutHint.jsx';
 import BestellberichtImport from '@/components/dailyanalysis/BestellberichtImport.jsx';
 import StaffDrinkInvoiceCard from '@/components/dailyanalysis/StaffDrinkInvoiceCard.jsx';
 import TipCalculator from '@/components/dailyanalysis/TipCalculator.jsx';
@@ -619,6 +620,9 @@ export default function DailyAnalysis() {
 
             {/* Vorbelegung aus flatpay-Bestellbericht (nur wenn Datensatz existiert) */}
             <PosUmsatzVorbelegungCard selectedDate={selectedDate} todayRevenue={todayRevenue} />
+
+            {/* Barauszahlungen von Gutscheinen am gewählten Tag (verlassen die Kasse) */}
+            <VoucherPayoutHint date={selectedDate} />
 
             {/* Empty State — kein Z-Abschlag */}
             {!todayRevenue && (

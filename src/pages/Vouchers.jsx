@@ -33,6 +33,7 @@ import VoucherReceipt from '@/components/vouchers/VoucherReceipt';
 import Voucher62PrintDialog from '@/components/vouchers/Voucher62PrintDialog';
 import VoucherRedeemView from '@/components/vouchers/VoucherRedeemView';
 import VoucherScanBar from '@/components/vouchers/VoucherScanBar';
+import VoucherCashPayoutButton from '@/components/vouchers/VoucherCashPayoutButton';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
     Ticket, Plus, Loader2, X, AlertTriangle, CheckCircle2,
@@ -111,6 +112,16 @@ export default function Vouchers() {
         const redeemedTotal = redemptions.reduce((s, r) => s + (r.amount || 0), 0);
         return { openCount, liability, redeemedTotal };
     }, [vouchers, redemptions]);
+
+    // ── Barauszahlungen des Tages ────────────────────────────────────────
+    const payoutsToday = useMemo(() => {
+        const today = new Date().toISOString().slice(0, 10);
+        const list = redemptions.filter(r =>
+            r.redemption_type === 'barauszahlung'
+            && String(r.redemption_date || '').slice(0, 10) === today
+        );
+        return { count: list.length, sum: list.reduce((s, r) => s + (r.amount || 0), 0) };
+    }, [redemptions]);
 
     // ── Gefilterte Liste ─────────────────────────────────────────────────
     const filtered = useMemo(() => {
@@ -343,6 +354,15 @@ export default function Vouchers() {
                     <p className="text-[11px] text-muted-foreground mt-0.5">offene Restwerte</p>
                 </Card>
             </div>
+
+            {/* ── Tageszeile: Barauszahlungen ── */}
+            <Card className="px-3.5 py-2.5 flex items-center justify-between gap-2">
+                <span className="text-[13.5px] font-medium text-foreground tracking-tight">Barauszahlungen heute</span>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                    {payoutsToday.count} {payoutsToday.count === 1 ? 'Vorgang' : 'Vorgänge'} ·{' '}
+                    <span className="font-semibold text-foreground">{fmtEUR(payoutsToday.sum)}</span>
+                </span>
+            </Card>
 
             {/* ── Filter + Suche ── */}
             <div className="flex flex-wrap items-center gap-2">
@@ -654,6 +674,7 @@ function RedeemModal({ voucher, currentUser, isPending, error, onClose, onSubmit
                             <span className="text-[11px] text-destructive block">{RECEIPT_INVALID_HINT}</span>
                         )}
                     </label>
+                    <VoucherCashPayoutButton voucher={voucher} className="w-full" />
                     {error && (
                         <p className="text-xs text-destructive flex items-center gap-1.5">
                             <AlertTriangle className="w-3.5 h-3.5" />{String(error.message || error)}

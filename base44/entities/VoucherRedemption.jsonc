@@ -22,6 +22,28 @@
     "reference": {
       "type": "string",
       "description": "Optional, z.B. Kassen-Rechnungsnummer"
+    },
+    "redemption_type": {
+      "type": "string",
+      "enum": [
+        "einloesung",
+        "barauszahlung"
+      ],
+      "enumColors": [
+        "gray",
+        "yellow"
+      ],
+      "default": "einloesung",
+      "description": "Art des Vorgangs: normale Einl\u00f6sung oder Barauszahlung des Restbetrags"
+    },
+    "paid_out_by_name": {
+      "type": "string",
+      "description": "Mitarbeiter, der den Restbetrag bar ausgezahlt hat (nur bei Barauszahlung)"
+    },
+    "cash_confirmed": {
+      "type": "boolean",
+      "default": false,
+      "description": "Bargeld wurde best\u00e4tigt ausgeh\u00e4ndigt (nur bei Barauszahlung)"
     }
   },
   "required": [
