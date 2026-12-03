@@ -66,9 +66,12 @@ export default function Layout({ children, currentPageName }) {
     const [optimisticTab, setOptimisticTab] = React.useState(null);
 
     // ── Pinned Nav (user-customizable bottom tabs) ────────────────────────────
-    const PINNED_KEY = 'bm_pinned_nav';
+    // v2: Pins aus der alten Version (vor der Rollenlogik) werden einmalig verworfen,
+    // damit überall die Rollen-Defaults greifen. Neue Pins speichern unter v2.
+    const PINNED_KEY = 'bm_pinned_nav_v2';
     const MAX_PINS = 4;
     const [pinnedPages, setPinnedPages] = React.useState(() => {
+        try { localStorage.removeItem('bm_pinned_nav'); } catch {}
         try { return JSON.parse(localStorage.getItem(PINNED_KEY) || 'null'); } catch { return null; }
     });
     const isPinned = (page) => {
