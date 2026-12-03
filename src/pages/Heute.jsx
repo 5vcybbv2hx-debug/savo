@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { format, subDays, parseISO } from 'date-fns';
 import { de } from 'date-fns/locale';
 import {
     Ticket, Users, Siren, ClipboardList, Megaphone, PenLine, RefreshCw,
     Sparkles, TrendingDown, Boxes, ReceiptText, Newspaper, MessageSquare,
-    BookOpen, Clock, Calendar, Euro,
+    BookOpen, Clock, Calendar, Euro, LayoutDashboard,
 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { usePermissions } from '@/components/auth/usePermissions';
@@ -210,6 +211,12 @@ export default function Heute() {
                     <p className="text-[12px] text-muted-foreground mt-0.5">
                         {format(new Date(), 'EEEE, d. MMMM', { locale: de })}
                     </p>
+                    {isManager && (
+                        <Link to="/Dashboard" className="ghost-link mt-1 text-[12px]">
+                            <LayoutDashboard className="w-3.5 h-3.5" />
+                            Manager-Ansicht
+                        </Link>
+                    )}
                 </div>
                 <StampButton currentEmployee={currentEmployee} />
             </div>

@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { STALE } from '@/lib/queryUtils';
 import { useErrorHandler } from '@/components/error/ErrorHandler';
 import { usePermissions } from '@/components/auth/usePermissions';
+import { Navigate } from 'react-router-dom';
 import SmartDashboard from '@/components/dashboard/SmartDashboard';
 import CalendarSyncBanner from '@/components/dashboard/CalendarSyncBanner';
 
@@ -43,6 +44,12 @@ export default function Dashboard() {
                 </div>
             </div>
         );
+    }
+
+    // "Übersicht" ist für Nicht-Manager derselbe Einstieg wie "Heute":
+    // Menüpunkt, Sidebar und alte Links landen auf dem Startbildschirm.
+    if (!permissions.isManager) {
+        return <Navigate to="/" replace />;
     }
 
     const currentEmployee = employees.find(e => e.email === user.email);
