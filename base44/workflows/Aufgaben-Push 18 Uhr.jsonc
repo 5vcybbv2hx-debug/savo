@@ -1,0 +1,45 @@
+{
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "0 18 * * *",
+      "one_time_date": null,
+      "timezone": "Europe/Berlin",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "name": "Aufgaben-Push 18 Uhr",
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "aufgaben_push_18_uhr",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "push_today_todos": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "pushTodayTodos",
+            "args": {}
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Aufgaben-Push an die Aushilfe",
+            "description": "Nur eingeteilte Aushilfe, kein Broadcast"
+          }
+        }
+      }
+    ]
+  },
+  "description": "T\u00e4glich 18:00 Uhr: Push mit den heutigen Zuverdienst-Aufgaben \u2014 ausschlie\u00dflich an die Aushilfe, die an dem Tag im Schichtplan steht."
+}
