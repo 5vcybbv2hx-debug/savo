@@ -25,7 +25,14 @@
       "enum": [
         "offen",
         "in_bearbeitung",
-        "erledigt"
+        "erledigt",
+        "abgelehnt"
+      ],
+      "enumColors": [
+        "gray",
+        "yellow",
+        "green",
+        "red"
       ],
       "default": "offen"
     },
@@ -177,7 +184,8 @@
     },
     "requires_approval": {
       "type": "boolean",
-      "default": false
+      "default": false,
+      "description": "Vorschlag einer Aushilfe, der noch von einem Manager angenommen werden muss. Solche Eintr\u00e4ge erscheinen nicht in der normalen Aufgabenliste."
     },
     "approved_by": {
       "type": "string"
@@ -212,6 +220,10 @@
     },
     "created_by": {
       "type": "string"
+    },
+    "created_by_name": {
+      "type": "string",
+      "description": "Name des Mitarbeiters, der die Aufgabe vorgeschlagen hat"
     },
     "created_at_time": {
       "type": "string",

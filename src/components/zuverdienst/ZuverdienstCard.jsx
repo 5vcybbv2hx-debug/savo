@@ -1,5 +1,5 @@
 import React from 'react';
-import { differenceInMinutes } from 'date-fns';
+import { differenceInMinutes, format, parseISO } from 'date-fns';
 import { Play, Square, Check, User2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -16,25 +16,43 @@ function Chip({ children, className }) {
     return <span className={cn('chip bg-surface text-muted-foreground', className)}>{children}</span>;
 }
 
-/** Eine Zuverdienst-Aufgabe: übernehmen, stempeln, Verdienst ablesen. */
+/** Eine Zuverdienst-Aufgabe: Termin ablesen, abhaken, übernehmen und stempeln. */
 export default function ZuverdienstCard({
-    todo, rate, isMine, runningEntry, lastEntry, isManager, employees, onTake, onAssign, onClockIn, onClockOut,
+    todo, rate, isMine, runningEntry, lastEntry, isManager, employees, onTake, onAssign, onClockIn, onClockOut, onComplete,
 }) {
     const runningMinutes = runningEntry ? differenceInMinutes(new Date(), new Date(runningEntry.clock_in)) : 0;
     const doneMinutes = lastEntry?.clock_out
         ? differenceInMinutes(new Date(lastEntry.clock_out), new Date(lastEntry.clock_in))
         : 0;
 
+    const todayStr = format(new Date(), 'yyyy-MM-dd');
+    const dueChip = todo.next_due
+        ? todo.next_due < todayStr
+            ? { label: `überfällig seit ${format(parseISO(todo.next_due), 'dd.MM.yyyy')}`, overdue: true }
+            : {
+                label: todo.next_due === todayStr
+                    ? 'heute geplant'
+                    : `geplant ${format(parseISO(todo.next_due), 'dd.MM.yyyy')}`,
+                overdue: false,
+            }
+        : null;
+
     return (
         <Card className="p-4 space-y-3">
             <div className="min-w-0">
                 <p className="text-sm font-semibold text-foreground leading-snug">{todo.title}</p>
                 <div className="flex flex-wrap gap-1.5 mt-2">
+                    {dueChip && (
+                        <Chip className={dueChip.label.startsWith('überfällig') ? 'bg-status-warn/15 text-status-warn' : 'bg-surface text-foreground'}>
+                            {dueChip.label}
+                        </Chip>
+                    )}
                     {todo.recurrence && RHYTHM_LABEL[todo.recurrence] && (
                         <Chip className="bg-primary/12 text-primary">{RHYTHM_LABEL[todo.recurrence]}</Chip>
                     )}
                     {todo.planned_duration > 0 && <Chip>~ {formatDuration(todo.planned_duration)}</Chip>}
                     <Chip>{formatEuro(rate)} / Std.</Chip>
+                    {todo.status === 'erledigt' && <Chip className="bg-status-ok/15 text-status-ok">erledigt</Chip>}
                 </div>
                 {todo.assigned_to && (
                     <p className="text-[11px] text-muted-foreground mt-2 flex items-center gap-1">
@@ -65,14 +83,17 @@ export default function ZuverdienstCard({
             )}
 
             <div className="flex flex-wrap gap-2">
+                <Button onClick={onComplete} className="h-10 flex-1">
+                    <Check className="w-4 h-4 mr-1.5" />
+                    Abhaken
+                </Button>
                 {!todo.assigned_to && (
-                    <Button onClick={onTake} className="h-10 flex-1">
-                        <Check className="w-4 h-4 mr-1.5" />
+                    <Button onClick={onTake} variant="outline" className="h-10 flex-1">
                         Übernehmen
                     </Button>
                 )}
                 {isMine && !runningEntry && (
-                    <Button onClick={onClockIn} className="h-10 flex-1">
+                    <Button onClick={onClockIn} variant="outline" className="h-10 flex-1">
                         <Play className="w-4 h-4 mr-1.5" />
                         Einstempeln
                     </Button>
@@ -83,10 +104,11 @@ export default function ZuverdienstCard({
                         Ausstempeln
                     </Button>
                 )}
-                {!isMine && todo.assigned_to && !isManager && (
-                    <p className="text-[11px] text-muted-foreground self-center">Nur die übernommene Person kann stempeln.</p>
-                )}
             </div>
+
+            {!isMine && todo.assigned_to && !isManager && (
+                <p className="text-[11px] text-muted-foreground">Nur die übernommene Person kann stempeln.</p>
+            )}
 
             {/* Manager: zuweisen */}
             {isManager && (

@@ -1,13 +1,16 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { differenceInMinutes, format } from 'date-fns';
-import { Coins, Clock } from 'lucide-react';
+import { differenceInMinutes, format, parseISO } from 'date-fns';
+import { Coins, Clock, Plus } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
+import { Button } from '@/components/ui/button';
 import { usePermissions } from '@/components/auth/usePermissions';
 import { useCurrentEmployee } from '@/hooks/useCurrentEmployee';
 import { STALE } from '@/lib/queryUtils';
-import { hourlyRateOf } from '@/lib/todoRecurrence';
+import { hourlyRateOf, computeNextDue, isRecurring } from '@/lib/todoRecurrence';
 import ZuverdienstCard from '@/components/zuverdienst/ZuverdienstCard';
+import ZuverdienstVorschlaege from '@/components/zuverdienst/ZuverdienstVorschlaege';
+import AufgabeVorschlagenDialog from '@/components/zuverdienst/AufgabeVorschlagenDialog';
 import { haptics } from '@/components/utils/haptics';
 import { toast } from 'sonner';
 
@@ -27,11 +30,18 @@ export default function Zuverdienst() {
     const permissions = usePermissions();
     const queryClient = useQueryClient();
     const { data: currentEmployee } = useCurrentEmployee();
+    const [proposalOpen, setProposalOpen] = useState(false);
 
     const { data: todos = [] } = useQuery({
         queryKey: ['zuverdienst-todos'],
         queryFn: () => base44.entities.TodoItem.filter({ zuverdienst: true, is_archived: false }, '-created_date', 200),
         staleTime: STALE.MEDIUM,
+    });
+
+    const { data: proposals = [] } = useQuery({
+        queryKey: ['zuverdienst-vorschlaege'],
+        queryFn: () => base44.entities.TodoItem.filter({ zuverdienst: true, requires_approval: true, is_archived: false }, '-created_date', 100),
+        staleTime: STALE.FAST,
     });
 
     const { data: employees = [] } = useQuery({
@@ -50,9 +60,19 @@ export default function Zuverdienst() {
         refetchInterval: 60000,
     });
 
+    const invalidateTodos = () => {
+        queryClient.invalidateQueries({ queryKey: ['zuverdienst-todos'] });
+        queryClient.invalidateQueries({ queryKey: ['zuverdienst-vorschlaege'] });
+    };
+
     const updateTodo = useMutation({
         mutationFn: ({ id, data }) => base44.entities.TodoItem.update(id, data),
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: ['zuverdienst-todos'] }),
+        onSuccess: invalidateTodos,
+    });
+
+    const createTodo = useMutation({
+        mutationFn: (data) => base44.entities.TodoItem.create(data),
+        onSuccess: invalidateTodos,
     });
 
     const createClockEntry = useMutation({
@@ -106,6 +126,25 @@ export default function Zuverdienst() {
         });
     };
 
+    // Abhaken ohne Übernahme: assigned_to bleibt unberührt.
+    const handleComplete = (todo) => {
+        haptics.light();
+        const data = {
+            status: 'erledigt',
+            completed_at: new Date().toISOString(),
+            completed_by: currentEmployee?.name || '',
+        };
+        if (isRecurring(todo)) {
+            data.next_due = computeNextDue(todo);
+            data.due_date = data.next_due;
+            data.status = 'offen';
+            toast.success(`Erledigt · nächster Termin ${format(parseISO(data.next_due), 'dd.MM.yyyy')}`);
+        } else {
+            toast.success('Erledigt');
+        }
+        updateTodo.mutate({ id: todo.id, data });
+    };
+
     const handleClockIn = (todo) => {
         if (!currentEmployee) return;
         haptics.light();
@@ -149,64 +188,107 @@ export default function Zuverdienst() {
         toast.success(`Gestempelt: ${minutes} Min · ${((minutes / 60) * rateOf(todo)).toFixed(2)} €`);
     };
 
-    const visibleTodos = todos.filter(t => t.sichtbar_fuer !== 'manager' || isManager);
-    const openTasks = visibleTodos.filter(t => !t.assigned_to);
-    const myTasks = visibleTodos.filter(t => isMine(t));
-    const otherTasks = isManager
-        ? visibleTodos.filter(t => t.assigned_to && !isMine(t))
-        : [];
+    const handlePropose = ({ title, description, recurrence }) => {
+        if (!currentEmployee) {
+            toast.error('Kein Mitarbeiterprofil gefunden.');
+            return;
+        }
+        createTodo.mutate({
+            title,
+            description,
+            recurrence,
+            zuverdienst: true,
+            requires_approval: true,
+            status: 'offen',
+            category: 'Sonstiges',
+            created_by_name: currentEmployee.name,
+        });
+        toast.success('Vorschlag gesendet — ein Manager prüft ihn.');
+    };
 
-    const card = (todo) => (
-        <ZuverdienstCard
-            key={todo.id}
-            todo={todo}
-            rate={rateOf(todo)}
-            isMine={isMine(todo)}
-            runningEntry={runningEntryOf(todo)}
-            lastEntry={lastEntryOf(todo)}
-            isManager={isManager}
-            employees={employees}
-            onTake={() => handleTake(todo)}
-            onAssign={(name) => handleAssign(todo, name)}
-            onClockIn={() => handleClockIn(todo)}
-            onClockOut={() => handleClockOut(todo, runningEntryOf(todo))}
-        />
-    );
+    const handleApprove = (todo) => {
+        const data = { requires_approval: false, approved_by: currentEmployee?.name || '', status: 'offen' };
+        if (isRecurring(todo) && !todo.next_due) {
+            data.next_due = computeNextDue(todo);
+            data.due_date = data.next_due;
+        }
+        updateTodo.mutate({ id: todo.id, data });
+        toast.success('Vorschlag angenommen');
+    };
+
+    const handleReject = (todo) => {
+        updateTodo.mutate({ id: todo.id, data: { status: 'abgelehnt', is_archived: true } });
+        toast.success('Vorschlag abgelehnt');
+    };
+
+    // Alle Zuverdienst-Aufgaben sind immer sichtbar — sortiert nach nächstem Termin.
+    const tasks = useMemo(() => todos
+        .filter(t => t.requires_approval !== true)
+        .filter(t => t.sichtbar_fuer !== 'manager' || isManager)
+        .sort((a, b) => {
+            const da = a.next_due || '9999-12-31';
+            const db = b.next_due || '9999-12-31';
+            if (da !== db) return da.localeCompare(db);
+            return (a.title || '').localeCompare(b.title || '');
+        }), [todos, isManager]);
 
     return (
         <div className="max-w-2xl mx-auto px-5 py-4 pb-28 md:pb-8 space-y-5">
-            <div>
-                <h1 className="page-title flex items-center gap-2">
-                    <Coins className="w-5 h-5 text-primary" />
-                    Zuverdienst
-                </h1>
-                <p className="page-subtitle">Bezahlte Aufgaben übernehmen und über die Stempeluhr erfassen</p>
+            <div className="page-header">
+                <div>
+                    <h1 className="page-title flex items-center gap-2">
+                        <Coins className="w-5 h-5 text-primary" />
+                        Zuverdienst
+                    </h1>
+                    <p className="page-subtitle">Bezahlte Aufgaben abhaken, übernehmen und über die Stempeluhr erfassen</p>
+                </div>
+                {!isManager && (
+                    <Button onClick={() => setProposalOpen(true)} variant="outline" className="h-9 shrink-0">
+                        <Plus className="w-4 h-4 mr-1.5" />
+                        Aufgabe vorschlagen
+                    </Button>
+                )}
             </div>
 
-            <Section label="Offene Aufgaben" hint="Übernehmen und direkt einstempeln">
-                {openTasks.length === 0 ? (
-                    <p className="text-sm text-muted-foreground px-1">Gerade nichts offen.</p>
-                ) : openTasks.map(card)}
-            </Section>
-
-            <Section label="Meine Aufgaben" hint="Nur du kannst hier stempeln">
-                {myTasks.length === 0 ? (
-                    <p className="text-sm text-muted-foreground px-1">Noch keine Aufgabe übernommen.</p>
-                ) : myTasks.map(card)}
-            </Section>
-
-            {isManager && otherTasks.length > 0 && (
-                <Section label="Zugewiesen an andere" hint="Als Manager siehst du alle Karten und kannst neu zuweisen">
-                    {otherTasks.map(card)}
-                </Section>
+            {isManager && proposals.length > 0 && (
+                <ZuverdienstVorschlaege proposals={proposals} onApprove={handleApprove} onReject={handleReject} />
             )}
 
-            {myTasks.some(t => runningEntryOf(t)) && (
+            <Section label="Aufgaben" hint="Sortiert nach nächstem Termin — abhaken oder übernehmen">
+                {tasks.length === 0 ? (
+                    <p className="text-sm text-muted-foreground px-1">Gerade nichts offen.</p>
+                ) : tasks.map(todo => (
+                    <ZuverdienstCard
+                        key={todo.id}
+                        todo={todo}
+                        rate={rateOf(todo)}
+                        isMine={isMine(todo)}
+                        runningEntry={runningEntryOf(todo)}
+                        lastEntry={lastEntryOf(todo)}
+                        isManager={isManager}
+                        employees={employees}
+                        onTake={() => handleTake(todo)}
+                        onAssign={(name) => handleAssign(todo, name)}
+                        onComplete={() => handleComplete(todo)}
+                        onClockIn={() => handleClockIn(todo)}
+                        onClockOut={() => handleClockOut(todo, runningEntryOf(todo))}
+                    />
+                ))}
+            </Section>
+
+            {tasks.some(t => runningEntryOf(t)) && (
                 <p className="text-[11px] text-muted-foreground flex items-center gap-1.5 px-1">
                     <Clock className="w-3.5 h-3.5" />
                     Laufende Stempelungen erscheinen auch in der Zeiterfassung.
                 </p>
             )}
+
+            <AufgabeVorschlagenDialog
+                open={proposalOpen}
+                onOpenChange={setProposalOpen}
+                onSubmit={handlePropose}
+                isSaving={createTodo.isPending}
+            />
         </div>
     );
 }

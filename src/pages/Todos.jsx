@@ -311,6 +311,7 @@ export default function Todos() {
 
     const visibleTodos = useMemo(() => todos.filter(todo => {
         if (todo.category === 'Wartung') return false; // Wartungs-Todos separat
+        if (todo.requires_approval === true) return false; // Vorschläge: nur in der Manager-Ansicht
 
         const assignees = todo.assigned_to_names?.length > 0
             ? todo.assigned_to_names
@@ -336,6 +337,7 @@ export default function Todos() {
     ), [todos]);
 
     const visibleArchivedTodos = useMemo(() => dbArchivedTodos.filter(todo => {
+        if (todo.requires_approval === true) return false; // Vorschläge: nur in der Manager-Ansicht
         const assignees = todo.assigned_to_names?.length > 0
             ? todo.assigned_to_names
             : todo.assigned_to ? [todo.assigned_to] : [];
