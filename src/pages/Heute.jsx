@@ -6,7 +6,7 @@ import { de } from 'date-fns/locale';
 import {
     Ticket, Users, Siren, ClipboardList, Megaphone, PenLine, RefreshCw,
     Sparkles, TrendingDown, Boxes, ReceiptText, Newspaper, MessageSquare,
-    BookOpen, Clock, Calendar, Euro, LayoutDashboard,
+    BookOpen, Clock, Calendar, Euro, LayoutDashboard, ArrowLeftRight,
 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { usePermissions } from '@/components/auth/usePermissions';
@@ -223,6 +223,16 @@ export default function Heute() {
 
             {/* Meine Schicht */}
             <ShiftCard shift={myShift} colleagues={colleagues} responsible={responsible} />
+
+            {/* Schicht tauschen — nur wenn heute eine eigene Schicht ansteht */}
+            {myShift && permissions.canRequestShiftSwap && (
+                <HeuteRow
+                    icon={ArrowLeftRight}
+                    title="Schicht tauschen"
+                    subtitle="Abgeben oder mit jemandem tauschen"
+                    to="/MyShifts?tausch=1"
+                />
+            )}
 
             {/* JETZT */}
             <Section label="Jetzt">

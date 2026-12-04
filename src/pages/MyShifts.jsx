@@ -3,7 +3,7 @@
  * 3 Tabs: Diese Woche · Monat · Team
  * Kalender-Sync im ··· Menü (kein eigener Tab)
  */
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { createPageUrl } from '@/utils';
 import { usePermissions } from '@/components/auth/usePermissions';
@@ -543,6 +543,32 @@ export default function MyShiftsPage() {
         staleTime: STALE.MEDIUM,
     });
     const wishWindowOpen = wishAccesses.some(a => a.start_date <= todayStr && a.end_date >= todayStr);
+
+    // ── Deep-Link ?tausch=1: Tausch-Dialog für den heutigen (sonst nächsten) Shift öffnen ──
+    const tauschHandled = useRef(false);
+    useEffect(() => {
+        if (tauschHandled.current || isLoading || !employee) return;
+        if (searchParams.get('tausch') !== '1') return;
+        tauschHandled.current = true;
+
+        // Parameter entfernen, damit ein Neuladen den Dialog nicht erneut öffnet
+        const rest = new URLSearchParams(searchParams);
+        rest.delete('tausch');
+        setSearchParams(rest, { replace: true });
+
+        const iso = format(new Date(), 'yyyy-MM-dd');
+        const todayShift = shifts.find(s => s.date === iso);
+        const nextShift = todayShift
+            || [...shifts]
+                .filter(s => s.date > iso)
+                .sort((a, b) => a.date.localeCompare(b.date) || (a.start_time || '').localeCompare(b.start_time || ''))[0]
+            || null;
+
+        if (nextShift) {
+            setSwapShift(nextShift);
+            setSwapModalOpen(true);
+        }
+    }, [isLoading, employee, shifts, searchParams, setSearchParams]);
 
     if (!employee) return (
         <div className="min-h-screen bg-background flex items-center justify-center">
