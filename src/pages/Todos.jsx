@@ -8,7 +8,7 @@ import { useErrorHandler } from '@/components/error/ErrorHandler';
 import {
     Plus, CheckSquare, Tag, Search, X, ListChecks, Wrench,
     Trash2, Archive, CheckCheck, Square, FolderInput, ChevronDown, ChevronRight,
-    Calendar, User2, CalendarDays, Send, Check, Edit2
+    Calendar, User2, CalendarDays, Send, Check, Edit2, Coins
 } from 'lucide-react';
 import { queueMutation, syncMutations } from '@/components/utils/offlineSync';
 import { toast } from 'sonner';
@@ -32,6 +32,7 @@ import SwipeRow from '@/components/ui/SwipeRow';
 import { useShake } from '@/hooks/useShake';
 import { haptics } from '@/components/utils/haptics';
 import { computeNextDue, isDueToday, isRecurring } from '@/lib/todoRecurrence';
+import { useZuverdienstAccess } from '@/hooks/useZuverdienstAccess';
 
 const PRIORITY_ORDER = { dringend: 0, hoch: 1, mittel: 2, niedrig: 3 };
 
@@ -54,6 +55,7 @@ export default function Todos() {
     const permissions  = usePermissions();
     const queryClient  = useQueryClient();
     const { handleError } = useErrorHandler();
+    const { hasAccess: hasZuverdienstAccess } = useZuverdienstAccess();
 
     // Offline sync
     useEffect(() => {
@@ -336,6 +338,18 @@ export default function Todos() {
         todo.category === 'Wartung' && !todo.is_archived
     ), [todos]);
 
+    // Zuverdienst-Aufgaben: unabhängig vom nächsten Termin (next_due), sortiert nach Termin
+    const zuverdienstTodos = useMemo(() => todos
+        .filter(todo => todo.zuverdienst === true && todo.requires_approval !== true && todo.category !== 'Wartung')
+        .sort((a, b) => {
+            const da = a.next_due || a.due_date || '9999-12-31';
+            const db = b.next_due || b.due_date || '9999-12-31';
+            if (da !== db) return da.localeCompare(db);
+            return (a.title || '').localeCompare(b.title || '');
+        }), [todos]);
+
+    const zuverdienstOpenCount = zuverdienstTodos.filter(t => t.status !== 'erledigt').length;
+
     const visibleArchivedTodos = useMemo(() => dbArchivedTodos.filter(todo => {
         if (todo.requires_approval === true) return false; // Vorschläge: nur in der Manager-Ansicht
         const assignees = todo.assigned_to_names?.length > 0
@@ -345,7 +359,9 @@ export default function Todos() {
         return assignees.includes(currentUserName);
     }), [dbArchivedTodos, currentUserName, isAdmin]);
 
-    const displayTodos = showArchived ? visibleArchivedTodos : visibleTodos;
+    const displayTodos = showArchived
+        ? visibleArchivedTodos
+        : statusFilter === 'zuverdienst' ? zuverdienstTodos : visibleTodos;
 
     const allCategories = Array.from(new Set(todos.map(t => t.category).filter(Boolean))).sort();
     const allAssignees  = Array.from(new Set(
@@ -355,6 +371,7 @@ export default function Todos() {
     const filteredTodos = useMemo(() => {
         let result = displayTodos.filter(todo => {
             const statusMatch =
+                statusFilter === 'zuverdienst' ||
                 statusFilter === 'alle' ||
                 (statusFilter === 'offen' && todo.status === 'offen') ||
                 todo.status === statusFilter;
@@ -376,7 +393,9 @@ export default function Todos() {
             return statusMatch && categoryMatch && priorityMatch && personMatch && searchMatch;
         });
 
-        if (sortBy === 'priority') {
+        if (statusFilter === 'zuverdienst') {
+            // Termin-Sortierung kommt bereits aus zuverdienstTodos
+        } else if (sortBy === 'priority') {
             result = [...result].sort((a, b) => {
                 const pa = PRIORITY_ORDER[a.priority] ?? 2;
                 const pb = PRIORITY_ORDER[b.priority] ?? 2;
@@ -444,10 +463,20 @@ export default function Todos() {
                     title="Aufgaben"
                     subtitle={`${openCount} offen · ${inProgressCount} aktiv · ${doneCount} erledigt`}
                     action={
-                        <Button size="sm" className="gap-1.5" onClick={() => { setSelectedTodo(null); setModalOpen(true); }}>
-                            <Plus className="w-4 h-4" />
-                            Neue Aufgabe
-                        </Button>
+                        <div className="flex items-center gap-2">
+                            {hasZuverdienstAccess && (
+                                <Button asChild size="sm" variant="outline" className="gap-1.5">
+                                    <Link to={createPageUrl('Zuverdienst')}>
+                                        <Coins className="w-4 h-4" />
+                                        Zuverdienst öffnen
+                                    </Link>
+                                </Button>
+                            )}
+                            <Button size="sm" className="gap-1.5" onClick={() => { setSelectedTodo(null); setModalOpen(true); }}>
+                                <Plus className="w-4 h-4" />
+                                Neue Aufgabe
+                            </Button>
+                        </div>
                     }
                     menu={permissions.canEditTodos ? [
                         { label: 'Kategorien verwalten', icon: Tag, onClick: () => setCategoryManagerOpen(true) },
@@ -631,6 +660,27 @@ export default function Todos() {
                                 </button>
                             );
                         })}
+                        {hasZuverdienstAccess && (
+                            <button
+                                onClick={() => setStatusFilter('zuverdienst')}
+                                className={cn(
+                                    'shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-full text-sm font-medium border transition-all',
+                                    statusFilter === 'zuverdienst'
+                                        ? 'bg-primary/70 border-primary/70 text-white'
+                                        : 'border-border text-muted-foreground hover:text-foreground bg-card'
+                                )}>
+                                <Coins className="w-3.5 h-3.5" />
+                                Zuverdienst
+                                {isAdmin && zuverdienstOpenCount > 0 && (
+                                    <span className={cn(
+                                        'text-xs px-1.5 py-0.5 rounded-full font-bold',
+                                        statusFilter === 'zuverdienst' ? 'bg-white/20 text-white' : 'bg-muted text-muted-foreground'
+                                    )}>
+                                        {zuverdienstOpenCount}
+                                    </span>
+                                )}
+                            </button>
+                        )}
                     </div>
                 )}
 
@@ -784,6 +834,23 @@ export default function Todos() {
                                 Filter zurücksetzen
                             </button>
                         )}
+                    </div>
+                ) : statusFilter === 'zuverdienst' ? (
+                    /* Zuverdienst: alle Aufgaben unabhängig vom nächsten Termin */
+                    <div className="space-y-2">
+                        {filteredTodos.map(todo => (
+                            <TodoCard
+                                key={todo.id}
+                                todo={{ ...todo, due_date: todo.due_date || todo.next_due }}
+                                employees={employees}
+                                onStatusChange={handleStatusChange}
+                                onEdit={handleEdit}
+                                onDelete={(id) => setDeleteConfirm(id)}
+                                onArchive={(id) => setArchiveConfirm(id)}
+                                onQuickUpdate={handleQuickUpdate}
+                                showArchiveButton={todo.status === 'erledigt'}
+                            />
+                        ))}
                     </div>
                 ) : !showArchived ? (
                     /* Aktive Todos — gruppiert nach Kategorie (Akkordeon) */
