@@ -54,8 +54,8 @@ Deno.serve(async (req) => {
       return Response.json({ success: true, sent: 0, date: today, reason: `Niemand im Schichtplan am ${today}` });
     }
 
-    // 3) Fällige Zuverdienst-Aufgaben von heute
-    const openTodos = await base44.asServiceRole.entities.TodoItem.filter({ status: 'offen', zuverdienst: true });
+    // 3) Fällige Aufgaben von heute — reguläre Aufgaben UND Zuverdienst-Aufgaben
+    const openTodos = await base44.asServiceRole.entities.TodoItem.filter({ status: 'offen' });
     const dueToday = openTodos
       .filter((t) => t.is_archived !== true)
       .filter((t) => {
