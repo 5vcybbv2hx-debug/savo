@@ -136,7 +136,7 @@
     },
     "branding_color": {
       "type": "string",
-      "description": "Prim\u00e4rfarbe als Hex-Code (#RRGGBB) f\u00fcr das App-Branding"
+      "description": "Prim\u00e4rfarbe als Hex-Code (#RRGGBB) f\u00fcr die App-Branding"
     },
     "calendar_feed_token": {
       "type": "string",
@@ -154,6 +154,10 @@
     "print_settings": {
       "type": "string",
       "description": "JSON-String mit Druckformat-Einstellungen pro Bereich"
+    },
+    "zuverdienst_employee_id": {
+      "type": "string",
+      "description": "Employee-ID der Person, die aktuell den Zuverdienst macht. Nur diese Person und Manager sehen die Zuverdienst-Seite."
     }
   },
   "required": [

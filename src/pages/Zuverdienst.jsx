@@ -1,14 +1,16 @@
 import React, { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { differenceInMinutes, format, parseISO } from 'date-fns';
-import { Coins, Clock, Plus } from 'lucide-react';
+import { Coins, Clock, Lock, Plus } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
-import { usePermissions } from '@/components/auth/usePermissions';
+import { Card } from '@/components/ui/card';
 import { useCurrentEmployee } from '@/hooks/useCurrentEmployee';
+import { useZuverdienstAccess } from '@/hooks/useZuverdienstAccess';
 import { STALE } from '@/lib/queryUtils';
 import { hourlyRateOf, computeNextDue, isRecurring } from '@/lib/todoRecurrence';
 import ZuverdienstCard from '@/components/zuverdienst/ZuverdienstCard';
+import ZuverdienstPersonPicker from '@/components/zuverdienst/ZuverdienstPersonPicker';
 import ZuverdienstVorschlaege from '@/components/zuverdienst/ZuverdienstVorschlaege';
 import AufgabeVorschlagenDialog from '@/components/zuverdienst/AufgabeVorschlagenDialog';
 import { haptics } from '@/components/utils/haptics';
@@ -27,8 +29,8 @@ function Section({ label, hint, children }) {
 }
 
 export default function Zuverdienst() {
-    const permissions = usePermissions();
     const queryClient = useQueryClient();
+    const { companyInfo, assignedEmployeeId, isManager, hasAccess, isLoading: accessLoading } = useZuverdienstAccess();
     const { data: currentEmployee } = useCurrentEmployee();
     const [proposalOpen, setProposalOpen] = useState(false);
 
@@ -36,18 +38,21 @@ export default function Zuverdienst() {
         queryKey: ['zuverdienst-todos'],
         queryFn: () => base44.entities.TodoItem.filter({ zuverdienst: true, is_archived: false }, '-created_date', 200),
         staleTime: STALE.MEDIUM,
+        enabled: hasAccess,
     });
 
     const { data: proposals = [] } = useQuery({
         queryKey: ['zuverdienst-vorschlaege'],
         queryFn: () => base44.entities.TodoItem.filter({ zuverdienst: true, requires_approval: true, is_archived: false }, '-created_date', 100),
         staleTime: STALE.FAST,
+        enabled: hasAccess,
     });
 
     const { data: employees = [] } = useQuery({
         queryKey: ['employees'],
         queryFn: () => base44.entities.Employee.filter({ is_active: true }, 'name', 200),
         staleTime: STALE.SLOW,
+        enabled: hasAccess,
     });
 
     const { data: clockEntries = [] } = useQuery({
@@ -58,6 +63,7 @@ export default function Zuverdienst() {
         },
         staleTime: STALE.FAST,
         refetchInterval: 60000,
+        enabled: hasAccess,
     });
 
     const invalidateTodos = () => {
@@ -85,7 +91,6 @@ export default function Zuverdienst() {
         onSuccess: () => queryClient.invalidateQueries({ queryKey: ['zuverdienst-clock-entries'] }),
     });
 
-    const isManager = permissions.isManager;
     const me = currentEmployee?.name;
 
     const entriesByTask = useMemo(() => {
@@ -232,6 +237,26 @@ export default function Zuverdienst() {
             return (a.title || '').localeCompare(b.title || '');
         }), [todos, isManager]);
 
+    if (accessLoading) {
+        return (
+            <div className="max-w-2xl mx-auto px-5 py-4 pb-28 md:pb-8">
+                <div className="h-24 rounded-2xl bg-card animate-pulse" />
+            </div>
+        );
+    }
+
+    if (!hasAccess) {
+        return (
+            <div className="max-w-2xl mx-auto px-5 py-10">
+                <Card className="p-6 text-center space-y-2">
+                    <Lock className="w-6 h-6 text-muted-foreground mx-auto" />
+                    <p className="text-sm font-semibold text-foreground">Kein Zugang</p>
+                    <p className="text-[12px] text-muted-foreground">Zuverdienst ist derzeit für eine andere Person freigegeben.</p>
+                </Card>
+            </div>
+        );
+    }
+
     return (
         <div className="max-w-2xl mx-auto px-5 py-4 pb-28 md:pb-8 space-y-5">
             <div className="page-header">
@@ -249,6 +274,14 @@ export default function Zuverdienst() {
                     </Button>
                 )}
             </div>
+
+            {isManager && (
+                <ZuverdienstPersonPicker
+                    companyInfo={companyInfo}
+                    employees={employees}
+                    assignedEmployeeId={assignedEmployeeId}
+                />
+            )}
 
             {isManager && proposals.length > 0 && (
                 <ZuverdienstVorschlaege proposals={proposals} onApprove={handleApprove} onReject={handleReject} />

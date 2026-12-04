@@ -5,6 +5,7 @@ import { usePermissions } from '@/components/auth/usePermissions';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { STALE } from '@/lib/queryUtils';
+import { useZuverdienstAccess } from '@/hooks/useZuverdienstAccess';
 import { cn } from '@/lib/utils';
 import { MapPin, CheckSquare, Brush, Star, Utensils, Truck, Wrench, Siren, Ticket, CalendarPlus, Coins } from 'lucide-react';
 import { format } from 'date-fns';
@@ -46,6 +47,7 @@ function NavCard({ icon: Icon, label, description, page, badge, badgeVariant, pe
 
 export default function BetriebHub() {
     const permissions = usePermissions();
+    const { hasAccess: hasZuverdienstAccess } = useZuverdienstAccess();
     const today = format(new Date(), 'yyyy-MM-dd');
 
     const { data: todos = [] } = useQuery({
@@ -99,7 +101,7 @@ export default function BetriebHub() {
                 <div className="space-y-2">
                     <NavCard icon={CheckSquare} label="Aufgaben"       description="Todos & offene Punkte"            page="Todos"       badge={todos.filter(t => t.status !== 'erledigt').length || undefined} permission="canViewTodos" />
                     <NavCard icon={Brush}       label="Putzliste"      description="Reinigungsaufgaben & Checkliste"  page="Cleaning"    badge={openCleaningCount || undefined} badgeVariant="warning" permission="canViewCleaning" />
-                    <NavCard icon={Coins}       label="Zuverdienst"    description="Bezahlte Aufgaben übernehmen & stempeln" page="Zuverdienst" permission="canViewTodos" />
+                    {hasZuverdienstAccess && <NavCard icon={Coins} label="Zuverdienst" description="Bezahlte Aufgaben übernehmen & stempeln" page="Zuverdienst" />}
                     <NavCard icon={Wrench}      label="Wartung & Reparaturen" description="Wartungs- & Reparaturaufträge"     page="Maintenance" permission="canViewTodos" />
                     <NavCard icon={Siren}       label="Vorfälle"       description="Medizinisch, Gewalt, Diebstahl, Arbeitsunfall" page="Incidents" permission="isManager" />
                 </div>

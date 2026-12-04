@@ -288,7 +288,8 @@ const AuthenticatedApp = () => {
       <Route path="/LieferscheinScanner" element={<LayoutWrapper currentPageName="LieferscheinScanner"><RoleGuard permission="canViewWarehouse"><LieferscheinScanner /></RoleGuard></LayoutWrapper>} />
       <Route path="/Storage" element={<LayoutWrapper currentPageName="Storage"><RoleGuard permission="canViewWarehouse"><Storage /></RoleGuard></LayoutWrapper>} />
       <Route path="/BetriebHub" element={<LayoutWrapper currentPageName="BetriebHub"><RoleGuard permission="canViewReservations"><BetriebHub /></RoleGuard></LayoutWrapper>} />
-      <Route path="/Zuverdienst" element={<LayoutWrapper currentPageName="Zuverdienst"><RoleGuard permission="canViewTodos"><Zuverdienst /></RoleGuard></LayoutWrapper>} />
+      {/* Zuverdienst: Zugang regelt die Seite selbst (Manager + CompanyInfo.zuverdienst_employee_id) */}
+      <Route path="/Zuverdienst" element={<LayoutWrapper currentPageName="Zuverdienst"><Zuverdienst /></LayoutWrapper>} />
       <Route path="/GuestHub" element={<LayoutWrapper currentPageName="GuestHub"><RoleGuard permission="canViewReservations"><GuestHub /></RoleGuard></LayoutWrapper>} />
       <Route path="/ReserviertSchilder" element={<LayoutWrapper currentPageName="GuestHub"><RoleGuard permission="canViewReservations"><ReserviertSchilder /></RoleGuard></LayoutWrapper>} />
       <Route path="/Display" element={<Display />} />
