@@ -105,6 +105,8 @@ export default function Layout({ children, currentPageName }) {
     // ── Hooks (all hooks before any early returns) ────────────────────────────
     const { isPageActive } = useActiveNavigation();
     const permissions = usePermissions();
+    // Aushilfen/Teilzeit: reduzierter "Mehr"-Drawer (nur Suche + Abmelden)
+    const leanNav = !permissions.isLoading && !permissions.isAdmin && !permissions.isManager && permissions.employeeRole !== 'Vollzeit';
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const { track } = useAnalytics();
@@ -511,8 +513,8 @@ export default function Layout({ children, currentPageName }) {
                     <DrawerContent className="bg-card border-border max-h-[85vh]">
                     <DrawerHeader className="border-b border-border pb-3">
                         <div className="flex items-center justify-between">
-                            <DrawerTitle className="text-foreground text-base">Alle Bereiche</DrawerTitle>
-                            {pinnedPages && pinnedPages.length > 0 && (
+                            <DrawerTitle className="text-foreground text-base">{leanNav ? 'Mehr' : 'Alle Bereiche'}</DrawerTitle>
+                            {!leanNav && pinnedPages && pinnedPages.length > 0 && (
                                 <button
                                     onClick={() => {
                                         setPinnedPages(null);
@@ -525,10 +527,12 @@ export default function Layout({ children, currentPageName }) {
                                 </button>
                             )}
                         </div>
-                        <p className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1">
-                            <Pin className="w-3 h-3" />
-                            {canPin ? 'Pin tippen, um einen Bereich unten in der Navigation anzuheften.' : 'Navigation voll (max. 4 Pins).'}
-                        </p>
+                        {!leanNav && (
+                            <p className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1">
+                                <Pin className="w-3 h-3" />
+                                {canPin ? 'Pin tippen, um einen Bereich unten in der Navigation anzuheften.' : 'Navigation voll (max. 4 Pins).'}
+                            </p>
+                        )}
                     </DrawerHeader>
 
                     {/* Suche über alle Seiten */}
@@ -539,7 +543,7 @@ export default function Layout({ children, currentPageName }) {
                                 type="text"
                                 value={menuSearch}
                                 onChange={(e) => setMenuSearch(e.target.value)}
-                                placeholder="Seite suchen…"
+                                placeholder={leanNav ? 'Direkt zu einer Seite…' : 'Seite suchen…'}
                                 className="w-full pl-9 pr-3 h-10 rounded-xl bg-secondary/50 border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary/50"
                             />
                         </div>
@@ -569,7 +573,7 @@ export default function Layout({ children, currentPageName }) {
                                     <p className="text-sm text-muted-foreground py-6 text-center">Keine Treffer für „{menuSearch.trim()}“</p>
                                 )}
                             </div>
-                        ) : (
+                        ) : leanNav ? null : (
                             <div className="space-y-1.5">
                                 {hubItems.map(item => {
                                     const pinned = isPinned(item.page);
