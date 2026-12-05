@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { format } from 'date-fns';
-import { LogIn } from 'lucide-react';
+import { LogIn, Check } from 'lucide-react';
+import { toast } from 'sonner';
 import { useClockInOut } from '@/hooks/useClockInOut';
 
 /**
@@ -9,7 +10,17 @@ import { useClockInOut } from '@/hooks/useClockInOut';
  * hier nur die kompakte Form: blauer Knopf zum Einstempeln, grüne Pille zum Ausstempeln.
  */
 export default function StampButton({ currentEmployee }) {
-    const { active, clockIn, clockOut, isClockingIn, isClockingOut } = useClockInOut(currentEmployee);
+    const { active, clockIn, clockOut, isClockingIn, isClockingOut, shiftSummary, setShiftSummary } = useClockInOut(currentEmployee);
+
+    // Rückmeldung nach dem Ausstempeln: kompakt als Toast, danach Summary zurücksetzen
+    useEffect(() => {
+        if (!shiftSummary) return;
+        const message = shiftSummary.earned
+            ? `Schicht beendet · ${shiftSummary.paidHours} h · ${shiftSummary.earned} €`
+            : `Schicht beendet · ${shiftSummary.paidHours} h`;
+        toast.success(message, { duration: 5000, icon: <Check className="w-4 h-4" /> });
+        setShiftSummary(null);
+    }, [shiftSummary, setShiftSummary]);
 
     if (!currentEmployee) return null;
 
