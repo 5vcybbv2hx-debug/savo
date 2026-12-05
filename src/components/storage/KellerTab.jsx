@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { STALE } from '@/lib/queryUtils';
@@ -22,7 +23,19 @@ export default function KellerTab({ badgeCount, initialMode = 'liste' }) {
     const queryClient = useQueryClient();
     const [kellerQtys, setKellerQtys] = useState({});
     // 'rundgang' = Fächer zählen · 'liste' = offene Auffüllposten (Kellerliste)
-    const [mode, setMode] = useState(initialMode === 'rundgang' ? 'rundgang' : 'liste');
+    // Der Modus hängt an der URL (?tab=keller&modus=…), damit ein Neuladen im Rundgang bleibt.
+    const [searchParams, setSearchParams] = useSearchParams();
+    const modeParam = searchParams.get('modus');
+    const mode = modeParam === 'rundgang' || modeParam === 'liste'
+        ? modeParam
+        : (initialMode === 'rundgang' ? 'rundgang' : 'liste');
+    const setMode = (next) => {
+        const params = new URLSearchParams(searchParams);
+        params.set('tab', 'keller');
+        params.set('modus', next);
+        params.delete('rundgang');
+        setSearchParams(params, { replace: true });
+    };
 
     // Tages-Rundgang (geteilt): die Kellerliste öffnet sich, sobald mindestens
     // ein Fach eine IST-Eingabe hat — unabhängig davon, wer sie gemacht hat.
@@ -68,16 +81,19 @@ export default function KellerTab({ badgeCount, initialMode = 'liste' }) {
             if (unreducedItems.length > 0) {
                 const totalUnreduced = unreducedItems.reduce((sum, item) =>
                     sum + (item.needed_quantity != null ? parseFloat(item.needed_quantity) : parseFloat(item.quantity) || 0), 0);
-                await reduceCurrentStock(itemsToComplete[0].article_id, totalUnreduced);
+                // Bestandssync darf das Abhaken nicht abbrechen
+                try { await reduceCurrentStock(itemsToComplete[0].article_id, totalUnreduced); } catch (e) { console.warn('[Keller] Bestandsreduktion fehlgeschlagen:', e); }
             }
 
             // 3. Keller → Theke Umbuchung (physische Übertragung)
             if (itemsToComplete[0]?.article_id && transferQty > 0) {
-                await transferKellerToTheke({
-                    articleId: itemsToComplete[0].article_id,
-                    transferQty,
-                    thekeAssignmentId: itemsToComplete[0].assignment_id || null,
-                });
+                try {
+                    await transferKellerToTheke({
+                        articleId: itemsToComplete[0].article_id,
+                        transferQty,
+                        thekeAssignmentId: itemsToComplete[0].assignment_id || null,
+                    });
+                } catch (e) { console.warn('[Keller] Umbuchung fehlgeschlagen:', e); }
             }
 
             // 4. "Zu wenig" automatisch: wenn geholte Menge < Bedarf → Manager benachrichtigen

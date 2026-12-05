@@ -38,14 +38,6 @@ const FURNITURE_ICONS = {
  * Sicherheitsregel: IST darf nie > min_stock (Soll) sein.
  */
 
-// Ist eine Assignment für heute schon erledigt?
-function isAssignmentSettled(assignment, { restockItems, today }) {
-    return restockItems.some(item =>
-        item.assignment_id === assignment.id &&
-        item.date === today
-    );
-}
-
 export default function RundgangMode({ restockItems, articles, createMutation, updateMutation, showToast }) {
     const today = format(new Date(), 'yyyy-MM-dd');
     const qc = useQueryClient();
@@ -149,30 +141,6 @@ export default function RundgangMode({ restockItems, articles, createMutation, u
         return map;
     }, [assignments]);
 
-    // ── Fortschritts-Logik ─────────────────────────────────────────────────────
-    const settledCtx = { restockItems, today };
-
-    const isSlotDone = (slotId) => {
-        const slotAssignments = assignmentsBySlot[slotId];
-        if (!slotAssignments?.length) return false;
-        return slotAssignments.every(a => isAssignmentSettled(a, settledCtx));
-    };
-
-    const overallProgress = useMemo(() => {
-        let total = 0, done = 0;
-        restockAreas.forEach(area => {
-            (furnitureByArea[area.id] || []).forEach(fur => {
-                (slotsByFurniture[fur.id] || [])
-                    .filter(s => (assignmentsBySlot[s.id] || []).length > 0)
-                    .forEach(slot => {
-                        total++;
-                        if (isSlotDone(slot.id)) done++;
-                    });
-            });
-        });
-        return { total, done };
-    }, [restockAreas, furnitureByArea, slotsByFurniture, assignmentsBySlot, restockItems]);
-
     // ── Live-Bestandsabgleich (identisch zur bestehenden Logik) ───────────────
     // IST-Erfassung: Theke auf IST-Wert setzen (Realität) + current_stock für Verbrauch reduzieren.
     // Keller → Theke Umbuchung erfolgt ERST beim Abhaken im Keller-Tab (physische Bestätigung).
@@ -214,6 +182,15 @@ export default function RundgangMode({ restockItems, articles, createMutation, u
             (furnitureByArea[area.id] || []).forEach(fur => {
                 (slotsByFurniture[fur.id] || [])
                     .filter(s => (assignmentsBySlot[s.id] || []).length > 0)
+                    .slice()
+                    // Innerhalb eines Möbelstücks spaltenweise: eine Spalte von oben
+                    // nach unten, dann ein Fach weiter nach rechts.
+                    .sort((a, b) =>
+                        ((a.grid_col ?? 999) - (b.grid_col ?? 999)) ||
+                        ((a.grid_row ?? 999) - (b.grid_row ?? 999)) ||
+                        ((a.sort_order ?? 0) - (b.sort_order ?? 0)) ||
+                        (a.name || '').localeCompare(b.name || '')
+                    )
                     .forEach(slot => list.push(slot));
             });
         });
@@ -222,6 +199,31 @@ export default function RundgangMode({ restockItems, articles, createMutation, u
 
     // ── Rundgang-Protokoll (rein additiv) ──────────────────────────────────────
     const { session, recordSlotChange, completeSession } = useRundgangSession(flatSlots.length);
+
+    // ── Fortschritts-Logik ─────────────────────────────────────────────────────
+    // Erledigt ist ein Fach ausschließlich, wenn es in counted_slots steht.
+    // RestockItems (Kellerliste, "zu wenig"-Meldungen) entscheiden NICHT mehr darüber.
+    const countedSlots = useMemo(() => new Set(session?.counted_slots || []), [session?.counted_slots]);
+
+    const isSlotDone = (slotId) => {
+        if (!(assignmentsBySlot[slotId] || []).length) return false;
+        return countedSlots.has(slotId);
+    };
+
+    const overallProgress = useMemo(() => {
+        let total = 0, done = 0;
+        restockAreas.forEach(area => {
+            (furnitureByArea[area.id] || []).forEach(fur => {
+                (slotsByFurniture[fur.id] || [])
+                    .filter(s => (assignmentsBySlot[s.id] || []).length > 0)
+                    .forEach(slot => {
+                        total++;
+                        if (countedSlots.has(slot.id)) done++;
+                    });
+            });
+        });
+        return { total, done };
+    }, [restockAreas, furnitureByArea, slotsByFurniture, assignmentsBySlot, countedSlots]);
 
     const handleCompleteRundgang = async () => {
         await completeSession();
@@ -305,9 +307,10 @@ export default function RundgangMode({ restockItems, articles, createMutation, u
                 anyRestock = true;
             }
 
-            // Stock sync — Theke auf IST setzen + current_stock für Verbrauch
+            // Stock sync — Theke auf IST setzen + current_stock für Verbrauch.
+            // Ein Fehler hier darf Speichern und Weiterspringen nicht abbrechen.
             if (article) {
-                await syncStockOnRestock(a, article, ist, a.quantity ?? 0);
+                try { await syncStockOnRestock(a, article, ist, a.quantity ?? 0); } catch {}
             }
         }
 
