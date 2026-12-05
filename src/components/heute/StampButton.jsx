@@ -18,7 +18,7 @@ export default function StampButton({ currentEmployee }) {
         const message = shiftSummary.earned
             ? `Schicht beendet · ${shiftSummary.paidHours} h · ${shiftSummary.earned} €`
             : `Schicht beendet · ${shiftSummary.paidHours} h`;
-        toast.success(message, { duration: 5000, icon: <Check className="w-4 h-4" /> });
+        toast.success(message, { duration: 12000, closeButton: true, icon: <Check className="w-4 h-4" /> });
         setShiftSummary(null);
     }, [shiftSummary, setShiftSummary]);
 
