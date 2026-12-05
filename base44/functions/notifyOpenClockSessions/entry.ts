@@ -67,20 +67,31 @@ function addDay(dateStr, n) {
     return d.toISOString().slice(0, 10);
 }
 
-// Berliner Wanduhr-Zeit (dateStr + timeStr) → Epoch ms
-function berlinDateTimeToEpoch(dateStr, timeStr) {
-    const [h, m] = timeStr.split(':').map(Number);
+// "3:00" / "03:00" → Minuten seit Mitternacht (numerisch, nie als String vergleichen)
+function toMinutes(timeStr) {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(timeStr ?? '').trim());
+    if (!m) return null;
+    const h = Number(m[1]);
+    const min = Number(m[2]);
+    if (h > 23 || min > 59) return null;
+    return h * 60 + min;
+}
+
+// Berliner Wanduhr-Zeit (dateStr + Minuten seit Mitternacht) → Epoch ms
+function berlinDateTimeToEpoch(dateStr, minutes) {
+    const h = Math.floor(minutes / 60);
+    const m = minutes % 60;
     const guess = Date.UTC(+dateStr.slice(0, 4), +dateStr.slice(5, 7) - 1, +dateStr.slice(8, 10), h, m, 0);
     return guess - berlinOffsetMs(guess);
 }
 
-// Schicht-Ende als Epoch; Mitternachts-Rollover: end_time <= start_time → Folgetag
+// Schicht-Ende als Epoch; Mitternachts-Rollover: endMinutes <= startMinutes → Folgetag
 function shiftEndEpoch(shift, baseDateStr) {
-    const start = shift.start_time;
-    const end = shift.end_time;
-    if (!end) return null;
-    const endDate = (start && end <= start) ? addDay(baseDateStr, 1) : baseDateStr;
-    return berlinDateTimeToEpoch(endDate, end);
+    const endMin = toMinutes(shift.end_time);
+    if (endMin === null) return null;
+    const startMin = toMinutes(shift.start_time);
+    const crossesMidnight = startMin !== null && endMin <= startMin;
+    return berlinDateTimeToEpoch(crossesMidnight ? addDay(baseDateStr, 1) : baseDateStr, endMin);
 }
 
 Deno.serve(async (req) => {
@@ -119,11 +130,11 @@ Deno.serve(async (req) => {
                 console.error('[notifyOpenClockSessions] Shift-Lookup fehlgeschlagen:', e.message);
             }
 
-            // Bei mehreren Schichten: zuletzt beginnende an diesem Tag
+            // Bei mehreren Schichten: zuletzt beginnende an diesem Tag (numerisch vergleichen)
             let shift = null;
             if (shifts.length > 0) {
                 shift = shifts.reduce((best, s) =>
-                    (!best || (s.start_time || '') > (best.start_time || '')) ? s : best, null);
+                    (!best || (toMinutes(s.start_time) ?? -1) > (toMinutes(best.start_time) ?? -1)) ? s : best, null);
             }
 
             let shouldPush = false;
