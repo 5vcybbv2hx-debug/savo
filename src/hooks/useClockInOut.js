@@ -5,7 +5,7 @@
  * Optimistic UI, Invalidierung von ['clock-entries'], WLAN-Aussetzer-Fehlerbehandlung,
  * Pausen-Vorschlag beim Ausstempeln.
  */
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { format, differenceInMinutes } from 'date-fns';
@@ -14,11 +14,14 @@ import { queueMutation } from '@/components/utils/offlineSync';
 import { isActiveEntry, formatDuration, calcWorkMinutes } from '@/lib/nightUtils';
 import { calcTotalBreakMinutes, calcLegalBreak } from '@/lib/timeTrackingHelpers';
 import { haptics } from '@/components/utils/haptics';
+import { startFlow } from '@/lib/frictionLog';
 
 export function useClockInOut(currentEmployee) {
     const queryClient = useQueryClient();
     const [elapsed, setElapsed] = useState('');
     const [shiftSummary, setShiftSummary] = useState(null);
+    // Reibungs-Log: Tap bis Bestätigung (fire-and-forget)
+    const clockFlowRef = useRef(null);
 
     const { data: clockEntries = [] } = useQuery({
         queryKey: ['clock-entries', currentEmployee?.id],
@@ -40,6 +43,7 @@ export function useClockInOut(currentEmployee) {
 
     const clockInMutation = useMutation({
         mutationFn: async () => {
+            clockFlowRef.current = startFlow('stempeluhr');
             // ⚠️ Frischer Check: aktive Session aus dem Cache prüfen VOR create()
             // (Marco-Doppelstempel-Fix — verhindert doppeltes Einstempeln bei schnellem Tippen).
             if (clockEntries.find(e => isActiveEntry(e))) return { skipped: true };
@@ -63,7 +67,8 @@ export function useClockInOut(currentEmployee) {
             }
         },
         onSuccess: (result) => {
-            if (!result || result.skipped) { haptics.error(); return; }
+            if (!result || result.skipped) { clockFlowRef.current?.abandon(); haptics.error(); return; }
+            clockFlowRef.current?.finish('done');
             haptics.success();
             if (result.offline) {
                 queryClient.setQueryData(['clock-entries', currentEmployee?.id], (old = []) => [...old, result.entry]);
@@ -72,11 +77,12 @@ export function useClockInOut(currentEmployee) {
                 queryClient.invalidateQueries({ queryKey: ['clock-entries'] });
             }
         },
-        onError: () => { haptics.error(); toast.error('Einstempeln fehlgeschlagen'); },
+        onError: () => { clockFlowRef.current?.error('unknown'); haptics.error(); toast.error('Einstempeln fehlgeschlagen'); },
     });
 
     const clockOutMutation = useMutation({
         mutationFn: async (entryId) => {
+            clockFlowRef.current = startFlow('stempeluhr');
             const entry = clockEntries.find(e => e.id === entryId);
             if (!entry) throw new Error('ClockEntry nicht gefunden');
             const now = new Date();
@@ -141,6 +147,7 @@ export function useClockInOut(currentEmployee) {
         },
         onSuccess: (result) => {
             if (!result) return;
+            clockFlowRef.current?.finish('done');
             const { entryId, clockEntryUpdate, offline, summary } = result;
             if (offline) {
                 queryClient.setQueryData(['clock-entries', currentEmployee?.id], (old = []) => old.map(e => e.id === entryId ? { ...e, ...clockEntryUpdate } : e));
@@ -153,7 +160,7 @@ export function useClockInOut(currentEmployee) {
             setShiftSummary(summary);
             haptics.success();
         },
-        onError: () => { haptics.error(); toast.error('Ausstempeln fehlgeschlagen'); },
+        onError: () => { clockFlowRef.current?.error('unknown'); haptics.error(); toast.error('Ausstempeln fehlgeschlagen'); },
     });
 
     return {

@@ -232,7 +232,7 @@ export default function Layout({ children, currentPageName }) {
         if (!q) return [];
         return allPages.filter(p => permissions[p.permission] && p.name.toLowerCase().includes(q));
     }, [menuSearch]);
-    const getPageName = (pageName) => allPages.find(p => p.page === pageName)?.name || 'BarManager';
+    const getPageName = (pageName) => [...allPages, ...tabPages].find(p => p.page === pageName)?.name || 'BarManager';
     const primaryPages = mainNavigation.flatMap(a => a.pages).map(p => p.page);
     const isRootPage = primaryPages.includes(currentPageName);
 

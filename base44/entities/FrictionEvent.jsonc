@@ -1,0 +1,93 @@
+{
+  "name": "FrictionEvent",
+  "type": "object",
+  "properties": {
+    "flow": {
+      "type": "string",
+      "description": "Name des Ablaufs, z. B. tagesabschluss, rundgang, gutschein_einloesen, schichttausch, stempeluhr"
+    },
+    "step": {
+      "type": "string",
+      "description": "Optionaler Teilschritt innerhalb des Ablaufs"
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "Aushilfe",
+        "Barkeeper",
+        "Manager"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "purple"
+      ],
+      "description": "Nur die Rolle \u2014 kein Name, keine Personen-ID"
+    },
+    "duration_ms": {
+      "type": "number",
+      "description": "Dauer des Ablaufs in Millisekunden"
+    },
+    "clicks": {
+      "type": "number",
+      "description": "Anzahl der Interaktionen im Ablauf"
+    },
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "done",
+        "abandoned",
+        "error"
+      ],
+      "enumColors": [
+        "green",
+        "gray",
+        "red"
+      ],
+      "description": "done = abgeschlossen, abandoned = verlassen, error = Fehler"
+    },
+    "error_kind": {
+      "type": "string",
+      "description": "Art des Fehlers, z. B. validation, auth, timeout"
+    },
+    "route": {
+      "type": "string",
+      "description": "Pfad der Seite beim Start des Ablaufs"
+    }
+  },
+  "required": [
+    "flow",
+    "outcome"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

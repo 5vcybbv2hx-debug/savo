@@ -23,6 +23,7 @@ import DailyRevenueList from '@/components/dailyanalysis/DailyRevenueList.jsx';
 import InsightsPanel from '@/components/dailyanalysis/InsightsPanel.jsx';
 import PeriodAnalysis from '@/components/dailyanalysis/PeriodAnalysis.jsx';
 import { cn } from '@/lib/utils';
+import { useFrictionFlow } from '@/lib/frictionLog';
 import { getSchoolVacation } from '@/lib/schoolVacations';
 import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger
@@ -68,6 +69,8 @@ export default function DailyAnalysis() {
     const [manualInput, setManualInput] = useState('');
     const [savingManual, setSavingManual] = useState(false);
     const queryClient = useQueryClient();
+    // Reibungs-Log: Tagesabschluss von Öffnen bis Speichern (Ins Kassenbuch)
+    const closingFlow = useFrictionFlow('tagesabschluss');
 
     const { data: dailyRevenues = [] } = useQuery({
         queryKey: ['daily-revenues'],
@@ -283,6 +286,7 @@ export default function DailyAnalysis() {
 
     const handleTransferToCashbook = async () => {
         if (!todayRevenue) return;
+        closingFlow.click();
         setTransferring(true);
         try {
             const entries = [];
@@ -353,7 +357,9 @@ export default function DailyAnalysis() {
 
             queryClient.invalidateQueries({ queryKey: ['cashbook-entries'] });
             setTransferred(dateStr);
+            closingFlow.finish('done');
         } catch (e) {
+            closingFlow.error('unknown');
             console.error(e);
         } finally {
             setTransferring(false);

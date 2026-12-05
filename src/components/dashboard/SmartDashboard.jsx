@@ -26,7 +26,7 @@ import {
     Users, Calendar, LogIn, LogOut, Wrench, TrendingDown,
     ShoppingCart, FileText, Package, RefreshCw, AlertTriangle,
     ChevronRight, ChevronDown, ChevronUp, Timer, ShoppingBasket, Pause, Play, Coffee,
-    Euro, Clock3, BarChart3, Ticket, QrCode, TrendingUp, Target
+    Euro, Clock3, BarChart3, Ticket, QrCode, TrendingUp, Target, Gauge
 } from 'lucide-react';
 import { format, differenceInMinutes } from 'date-fns';
 import { de } from 'date-fns/locale';
@@ -528,6 +528,7 @@ function TodayTab({ currentUser, currentEmployee, permissions, employees, todayE
                                         {[
                                             { page: 'RevenueHistory', icon: TrendingUp, label: 'Monatsanalyse', sub: 'Umsatz, Personal & Zahlarten' },
                                             { page: 'StaffingAnalysis', icon: Target, label: 'Personalplanung', sub: 'Personalquote & Bedarf' },
+                                            { page: 'Reibung', icon: Gauge, label: 'Reibung', sub: 'Abbrüche & Klicks' },
                                         ].map(item => (
                                             <Link key={item.page} to={createPageUrl(item.page)}>
                                                 <Card className="border bg-card border-border/50 card-pressable transition-colors h-full">

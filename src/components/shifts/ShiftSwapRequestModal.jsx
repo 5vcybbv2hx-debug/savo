@@ -12,10 +12,13 @@ import { de } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { queueMutation } from '@/components/utils/offlineSync';
 import { notifyEmployee, invalidateAllSwapQueries } from '@/lib/shiftSwapHelpers';
+import { useFrictionFlow } from '@/lib/frictionLog';
 
 const WHATSAPP_GROUP_LINK = 'https://chat.whatsapp.com/FrOmvmQFvvBJvqo4CJaBPA';
 
 export default function ShiftSwapRequestModal({ shift, open, onOpenChange, onSuccess }) {
+     // Reibungs-Log: Antrag starten bis Absenden
+     const swapFlow = useFrictionFlow('schichttausch', { enabled: !!open && !!shift });
      const queryClient = useQueryClient();
      const [formData, setFormData] = useState({
          reason: ''
@@ -88,6 +91,7 @@ export default function ShiftSwapRequestModal({ shift, open, onOpenChange, onSuc
              }
          },
          onSuccess: (result, variables) => {
+              swapFlow.finish('done');
               invalidateAllSwapQueries(queryClient);
               setFormData({ reason: '' });
               setTargetEmployeeId('');
@@ -112,12 +116,14 @@ export default function ShiftSwapRequestModal({ shift, open, onOpenChange, onSuc
               window.open(waUrl, '_blank');
          },
          onError: (error) => {
+             swapFlow.error('unknown');
              toast.error('Fehler beim Erstellen der Anfrage: ' + error.message);
          }
      });
 
      const handleSubmit = (e) => {
          e.preventDefault();
+         swapFlow.click();
 
          if (!formData.reason.trim()) {
              toast.error('Bitte einen Grund eingeben');

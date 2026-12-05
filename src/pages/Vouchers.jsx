@@ -11,6 +11,7 @@
 import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
+import { useFrictionFlow } from '@/lib/frictionLog';
 import { Card } from '@/components/ui/card';
 import PageHeader from '@/components/ui/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -576,6 +577,8 @@ export default function Vouchers() {
 // Einlösen-Modal
 // ═══════════════════════════════════════════════════════════════════════════
 function RedeemModal({ voucher, currentUser, isPending, error, onClose, onSubmit }) {
+    // Reibungs-Log: Dialog öffnen bis Einlösen
+    const redeemFlow = useFrictionFlow('gutschein_einloesen');
     const [amount, setAmount] = useState(String(voucher.remaining_value || 0));
     const [reference, setReference] = useState('');
     const [done, setDone] = useState(null);
@@ -590,10 +593,13 @@ function RedeemModal({ voucher, currentUser, isPending, error, onClose, onSubmit
     const handleSubmit = async (e) => {
         e.preventDefault();
         if (!valid) return;
+        redeemFlow.click();
         try {
             const res = await onSubmit(amt, reference.trim(), redeemedBy);
             setDone({ reference: reference.trim(), newRemaining: res?.newRemaining ?? 0 });
+            redeemFlow.finish('done');
         } catch {
+            redeemFlow.error('validation');
             // Fehler wird über die error-Prop angezeigt
         }
     };

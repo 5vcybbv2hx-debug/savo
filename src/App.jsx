@@ -48,6 +48,7 @@ import Storage from './pages/Storage';
 import ExternalJobs from './pages/ExternalJobs';
 import Vouchers from './pages/Vouchers';
 import ReserviertSchilder from './pages/ReserviertSchilder';
+import Reibung from './pages/Reibung';
 
 const { Pages, CorePages, SpecialPagesWithLayout, PublicPages, Layout, mainPage } = pagesConfig;
 const mainPageKey = mainPage ?? Object.keys(Pages)[0];
@@ -297,6 +298,8 @@ const AuthenticatedApp = () => {
       <Route path="/ShiftSwaps" element={<Navigate to="/MyShifts" replace />} />
       <Route path="/incidents" element={<LayoutWrapper currentPageName="Incidents"><RoleGuard permission="canViewDashboard"><Incidents /></RoleGuard></LayoutWrapper>} />
       <Route path="/incidents/:id" element={<LayoutWrapper currentPageName="IncidentDetail"><RoleGuard permission="isManager"><IncidentDetail /></RoleGuard></LayoutWrapper>} />
+      {/* Reibungs-Log — Auswertung nur für Manager (gleicher Guard wie Offene Posten) */}
+      <Route path="/Reibung" element={<LayoutWrapper currentPageName="Reibung"><RoleGuard permission="canViewAccountingCreditors"><Reibung /></RoleGuard></LayoutWrapper>} />
       <Route path="*" element={<PageNotFound />} />
     </Routes>
 

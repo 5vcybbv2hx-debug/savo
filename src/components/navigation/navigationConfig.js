@@ -10,7 +10,7 @@ import {
     CalendarDays, Clock, Plane, RefreshCw, Shield,
     MapPin, BarChart3, CreditCard, Scale, Trash2, ListChecks,
     LayoutGrid, Database, CalendarClock, Truck, MessageSquare, Target,
-    Banknote, BookCopy, Warehouse, Utensils, Siren, User, TrendingUp, Ticket,
+    Banknote, BookCopy, Warehouse, Utensils, Siren, User, TrendingUp, Ticket, Gauge,
 } from 'lucide-react';
 
 // ── SIDEBAR — aus sidebarConfig.js (Builder-sicher) ─────────────────────────
@@ -48,6 +48,8 @@ export const tabPages = [
     { page: 'MyShifts',       name: 'Meine Schichten',    icon: CalendarClock, permission: 'canViewShifts' },
     { page: 'PermissionsNew', name: 'Berechtigungen',     icon: Shield,        permission: 'canEditEmployeePermissions' },
     { page: 'TeamMeeting',    name: 'Teamsitzung',        icon: MessageSquare, permission: 'canAccessTeamMeeting' },
+    // Reibungs-Log: erreichbar über Dashboard → Auswertungen (kein eigener Drawer-Eintrag)
+    { page: 'Reibung',        name: 'Reibung',            icon: Gauge,         permission: 'canViewAccountingCreditors' },
 ];
 
 // ── KOMBINIERT ────────────────────────────────────────────────────────────────

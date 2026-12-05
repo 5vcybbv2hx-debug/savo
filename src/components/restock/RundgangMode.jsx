@@ -20,6 +20,7 @@ import VarietyOrderChecklist from '@/components/warehouse/VarietyOrderChecklist'
 import BaselineStatusCard from '@/components/warehouse/BaselineStatusCard';
 import RundgangCompleteButton from '@/components/restock/RundgangCompleteButton';
 import { useRundgangSession } from '@/hooks/useRundgangSession';
+import { useFrictionFlow } from '@/lib/frictionLog';
 
 const FURNITURE_ICONS = {
     'Kühlschrank': '🧊',
@@ -200,6 +201,10 @@ export default function RundgangMode({ restockItems, articles, createMutation, u
     // ── Rundgang-Protokoll (rein additiv) ──────────────────────────────────────
     const { session, recordSlotChange, completeSession } = useRundgangSession(flatSlots.length);
 
+    // Reibungs-Log: nur der Keller-Rundgang (Warehouse?tab=keller&modus=rundgang)
+    const isKellerRundgang = typeof window !== 'undefined' && window.location.pathname.startsWith('/Warehouse');
+    const rundgangFlow = useFrictionFlow('rundgang', { enabled: isKellerRundgang });
+
     // ── Fortschritts-Logik ─────────────────────────────────────────────────────
     // Erledigt ist ein Fach ausschließlich, wenn es in counted_slots steht.
     // RestockItems (Kellerliste, "zu wenig"-Meldungen) entscheiden NICHT mehr darüber.
@@ -226,7 +231,9 @@ export default function RundgangMode({ restockItems, articles, createMutation, u
     }, [restockAreas, furnitureByArea, slotsByFurniture, assignmentsBySlot, countedSlots]);
 
     const handleCompleteRundgang = async () => {
+        rundgangFlow.click();
         await completeSession();
+        rundgangFlow.finish('done');
         showToast('Rundgang abgeschlossen ✓', 'success');
     };
 
@@ -239,7 +246,7 @@ export default function RundgangMode({ restockItems, articles, createMutation, u
         if (!allDone || !session || session.is_completed === true || autoCompletedRef.current) return;
         autoCompletedRef.current = true;
         completeSession()
-            .then(() => showToast('Rundgang abgeschlossen ✓', 'success'))
+            .then(() => { rundgangFlow.finish('done'); showToast('Rundgang abgeschlossen ✓', 'success'); })
             .catch(() => { autoCompletedRef.current = false; });
     }, [allDone, session?.id, session?.is_completed]);
 
