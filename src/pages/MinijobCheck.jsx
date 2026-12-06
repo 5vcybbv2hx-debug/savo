@@ -11,6 +11,7 @@ import { ChevronLeft, ChevronRight, Wallet } from 'lucide-react';
 import { format } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { usePermissions } from '@/components/auth/usePermissions';
+import { getRateOnDate, rateForEntry } from '@/lib/rateHistory';
 
 const round2 = (value) => Math.round((Number(value) || 0) * 100) / 100;
 const euro = (value) => `${(Number(value) || 0).toFixed(2).replace('.', ',')} €`;
@@ -82,32 +83,46 @@ function MinijobCheckInner() {
         staleTime: 5 * 60 * 1000,
     });
 
+    const { data: salaryHistory = [] } = useQuery({
+        queryKey: ['minijob-salary-history'],
+        queryFn: () => base44.entities.SalaryHistory.list('-effective_date', 500),
+        staleTime: 5 * 60 * 1000,
+    });
+
     const rows = useMemo(() => {
         const minijobber = employees.filter((e) => e.contract_type === 'Minijob');
 
         const list = minijobber.map((employee) => {
-            const rate = Number(employee.hourly_rate) || 16;
+            const rate = getRateOnDate(employee, today, salaryHistory);
             const entries = timeEntries.filter((t) => t.employee_id === employee.id);
 
             const monthEntries = entries.filter((t) => t.date?.startsWith(month));
             const monthHours = monthEntries.reduce((sum, t) => sum + (Number(t.total_hours) || 0), 0);
-            const earnings = round2(monthEntries.reduce((sum, t) => sum + (Number(t.total_hours) || 0) * rate, 0));
+            const earnings = round2(monthEntries.reduce(
+                (sum, t) => sum + (Number(t.total_hours) || 0) * rateForEntry(employee, t, salaryHistory),
+                0
+            ));
 
             const earningsByMonth = {};
             entries.forEach((t) => {
                 const key = t.date?.slice(0, 7);
                 if (!key) return;
-                earningsByMonth[key] = (earningsByMonth[key] || 0) + (Number(t.total_hours) || 0) * rate;
+                earningsByMonth[key] =
+                    (earningsByMonth[key] || 0) + (Number(t.total_hours) || 0) * rateForEntry(employee, t, salaryHistory);
             });
             const yearEarnings = round2(Object.values(earningsByMonth).reduce((sum, v) => sum + v, 0));
             const monthsOver = Object.values(earningsByMonth).filter((v) => round2(v) > limit).length;
 
             let forecast = null;
             if (month === currentMonth) {
-                const plannedHours = shifts
+                const plannedEarnings = shifts
                     .filter((s) => s.employee_id === employee.id && s.date >= today && s.date <= monthEnd)
-                    .reduce((sum, s) => sum + shiftHours(s.start_time, s.end_time), 0);
-                forecast = round2(earnings + plannedHours * rate);
+                    .reduce(
+                        (sum, s) =>
+                            sum + shiftHours(s.start_time, s.end_time) * getRateOnDate(employee, s.date, salaryHistory),
+                        0
+                    );
+                forecast = round2(earnings + plannedEarnings);
             }
 
             return {
@@ -129,7 +144,7 @@ function MinijobCheckInner() {
             const bOver = b.earnings > limit ? 1 : 0;
             return bOver - aOver || b.ratio - a.ratio;
         });
-    }, [employees, timeEntries, shifts, month, currentMonth, limit, today, monthEnd]);
+    }, [employees, timeEntries, shifts, salaryHistory, month, currentMonth, limit, today, monthEnd]);
 
     const isLoading = employeesPending || entriesPending || shiftsPending;
 

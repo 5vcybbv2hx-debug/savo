@@ -6,12 +6,13 @@ import { de } from 'date-fns/locale';
 import { Search, SlidersHorizontal, ChevronDown, ChevronRight, FileText, Users, Gift, TrendingDown, X, Trash2 } from 'lucide-react';
 import DayDetailModal from './DayDetailModal';
 import { cn } from '@/lib/utils';
+import { rateForEntry } from '@/lib/rateHistory';
 
 const isDailyPaid = (emp) =>
     emp?.role === 'Aushilfe' || (emp?.hourly_rate > 0 && emp?.contract_type === 'Minijob');
 
 // ── Build enriched day data ────────────────────────────────────────────────
-function buildDayData(rev, timeEntries, tipDistributions, employeeMap) {
+function buildDayData(rev, timeEntries, tipDistributions, employeeMap, salaryHistory) {
     const dateStr = rev.date;
     const getOpDate = (te) => {
         const h = parseInt(te.start_time?.split(':')[0] || '12');
@@ -27,7 +28,7 @@ function buildDayData(rev, timeEntries, tipDistributions, employeeMap) {
     const laborCost = dayEntries.reduce((sum, te) => {
         const emp = employeeMap.get(te.employee_id);
         if (!isDailyPaid(emp)) return sum;
-        const rate = emp?.hourly_rate || te.hourly_rate || 0;
+        const rate = emp ? rateForEntry(emp, te, salaryHistory) : (te.hourly_rate || 0);
         // Pause wird bei SAVO bis 45 Min pro Schicht mitbezahlt
         const paidHours = (te.total_hours || 0) + Math.min(te.break_minutes || 0, 45) / 60;
         return sum + paidHours * rate;
@@ -185,7 +186,7 @@ function Chip({ label, active, onClick }) {
 }
 
 // ── Main component ─────────────────────────────────────────────────────────
-export default function DailyRevenueList({ revenues, timeEntries, tipDistributions, employees = [], onSelectDate, selectedDate, onDelete }) {
+export default function DailyRevenueList({ revenues, timeEntries, tipDistributions, employees = [], salaryHistory = [], onSelectDate, selectedDate, onDelete }) {
     const [detailRevenue, setDetailRevenue] = useState(null);
     const [confirmDelete, setConfirmDelete] = useState(null);
     const [search, setSearch] = useState('');
@@ -198,8 +199,8 @@ export default function DailyRevenueList({ revenues, timeEntries, tipDistributio
 
     // Build all day data (all revenues, not just last 30)
     const allDays = useMemo(() =>
-        revenues.map(rev => buildDayData(rev, timeEntries, tipDistributions, employeeMap))
-    , [revenues, timeEntries, tipDistributions, employeeMap]);
+        revenues.map(rev => buildDayData(rev, timeEntries, tipDistributions, employeeMap, salaryHistory))
+    , [revenues, timeEntries, tipDistributions, employeeMap, salaryHistory]);
 
     // Apply search + filter
     const filtered = useMemo(() => {

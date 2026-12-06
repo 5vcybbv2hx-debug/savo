@@ -25,6 +25,7 @@ import PeriodAnalysis from '@/components/dailyanalysis/PeriodAnalysis.jsx';
 import { cn } from '@/lib/utils';
 import { useFrictionFlow } from '@/lib/frictionLog';
 import { getSchoolVacation } from '@/lib/schoolVacations';
+import { rateForEntry } from '@/lib/rateHistory';
 import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
@@ -138,6 +139,12 @@ export default function DailyAnalysis() {
         staleTime: 5 * 60 * 1000,
     });
 
+    const { data: salaryHistory = [] } = useQuery({
+        queryKey: ['salary-history'],
+        queryFn: () => base44.entities.SalaryHistory.list('-effective_date', 500),
+        staleTime: 5 * 60 * 1000,
+    });
+
     const { data: salesReports = [] } = useQuery({
         queryKey: ['sales-reports'],
         queryFn: () => base44.entities.SalesReport.list('-report_date', 100),
@@ -226,7 +233,7 @@ export default function DailyAnalysis() {
 
         return dayEntries.map(te => {
             const emp = employeeMap.get(te.employee_id);
-            const hourlyRate = emp?.hourly_rate || 0;
+            const hourlyRate = emp ? rateForEntry(emp, te, salaryHistory) : 0;
             // Pause wird bei SAVO bis 45 Min pro Schicht mitbezahlt
             const paidHours = (te.total_hours || 0) + Math.min(te.break_minutes || 0, 45) / 60;
             return {
@@ -238,7 +245,7 @@ export default function DailyAnalysis() {
                 _role: emp?.role || '',
             };
         });
-    }, [timeEntries, selectedDate, todaySalesReport, employees, employeeMap]);
+    }, [timeEntries, selectedDate, todaySalesReport, employees, employeeMap, salaryHistory]);
 
     // Split into daily-paid vs full-time
     const dailyPaidEntries = todayTimeEntriesWithRates.filter(e => e._isDaily);
@@ -588,6 +595,7 @@ export default function DailyAnalysis() {
                     timeEntries={timeEntries}
                     tipDistributions={tipDistributions}
                     employees={employees}
+                    salaryHistory={salaryHistory}
                 />
             )}
 
@@ -1027,7 +1035,7 @@ export default function DailyAnalysis() {
                                             <p className="text-xs text-muted-foreground">
                                                 {te.start_time && te.end_time ? `${te.start_time} – ${te.end_time} · ` : ''}
                                                 {((te.total_hours || 0) + Math.min(te.break_minutes || 0, 45) / 60).toFixed(2)}h{te.break_minutes ? ` (inkl. ${te.break_minutes}m Pause)` : ''}
-                                                {emp?.hourly_rate ? ` · ${(((te.total_hours || 0) + Math.min(te.break_minutes || 0, 45) / 60) * emp.hourly_rate).toFixed(2)} €` : ''}
+                                                {emp ? ` · ${(((te.total_hours || 0) + Math.min(te.break_minutes || 0, 45) / 60) * rateForEntry(emp, te, salaryHistory)).toFixed(2)} €` : ''}
                                             </p>
                                         </div>
                                         {isApproved ? (
@@ -1127,6 +1135,7 @@ export default function DailyAnalysis() {
                 timeEntries={timeEntries}
                 tipDistributions={tipDistributions}
                 employees={employees}
+                salaryHistory={salaryHistory}
                 onSelectDate={(d) => { setSelectedDate(d); setViewMode('tag'); }}
                 selectedDate={selectedDate}
                 onDelete={handleDeleteRevenue}

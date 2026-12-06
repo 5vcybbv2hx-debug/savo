@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import { TrendingUp, TrendingDown, DollarSign, Users, Gift, CalendarDays, BarChart2, Award, AlertTriangle } from 'lucide-react';
 import { format, parseISO, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfQuarter, endOfQuarter, startOfYear, endOfYear, eachDayOfInterval, subWeeks, subMonths, subQuarters, subYears, isWithinInterval } from 'date-fns';
 import { de } from 'date-fns/locale';
+import { rateForEntry } from '@/lib/rateHistory';
 
 const isDailyPaid = (emp) => emp?.role === 'Aushilfe' || (emp?.hourly_rate > 0 && emp?.contract_type === 'Minijob');
 
@@ -77,7 +78,7 @@ function periodLabel(key, refDate) {
     }
 }
 
-export default function PeriodAnalysis({ period, selectedDate, dailyRevenues, timeEntries, tipDistributions, employees }) {
+export default function PeriodAnalysis({ period, selectedDate, dailyRevenues, timeEntries, tipDistributions, employees, salaryHistory = [] }) {
     const [showDayBreakdown, setShowDayBreakdown] = useState(false);
 
     const employeeMap = useMemo(() => new Map(employees.map(e => [e.id, e])), [employees]);
@@ -112,11 +113,11 @@ export default function PeriodAnalysis({ period, selectedDate, dailyRevenues, ti
     // Labor aggregates
     const enrichedEntries = useMemo(() => periodEntries.map(te => {
         const emp = employeeMap.get(te.employee_id);
-        const rate = emp?.hourly_rate || 0;
+        const rate = rateForEntry(emp, te, salaryHistory);
         // Pause wird bei SAVO bis 45 Min pro Schicht mitbezahlt
         const paidHours = (te.total_hours || 0) + Math.min(te.break_minutes || 0, 45) / 60;
         return { ...te, _isDaily: emp ? isDailyPaid(emp) : false, cost: paidHours * rate };
-    }), [periodEntries, employeeMap]);
+    }), [periodEntries, employeeMap, salaryHistory]);
 
     const dailyStaffEntries = enrichedEntries.filter(e => e._isDaily);
     const fullTimeEntries = enrichedEntries.filter(e => !e._isDaily);
