@@ -1,5 +1,19 @@
 import { format } from 'date-fns';
 import { base44 } from '@/api/base44Client';
+import { getBusinessDay } from '@/lib/businessDay';
+
+/**
+ * Kellerliste: alle offenen Positionen ab dem aktuellen Geschäftstag.
+ * Der Geschäftstag läuft 05:00–05:00, deshalb bleibt ein Posten, der um 02:20
+ * entsteht, zusammen mit dem Vortag sichtbar. Es wird nichts umdatiert.
+ */
+export async function loadOpenRestockItems(limit = 300) {
+    const page = await base44.entities.RestockItem.filter(
+        { is_completed: false, date: { $gte: getBusinessDay() } },
+        { sort: '-created_date', limit }
+    );
+    return page?.items || [];
+}
 
 /**
  * Die Auffüllliste ist eine offene Aufgabe: was am letzten Rundgang-Tag nicht

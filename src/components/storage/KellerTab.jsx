@@ -5,8 +5,7 @@ import { base44 } from '@/api/base44Client';
 import { STALE } from '@/lib/queryUtils';
 import { format } from 'date-fns';
 import { Inbox, Minus, Plus, Square, AlertTriangle, Layers, ClipboardList } from 'lucide-react';
-import { loadRestockItemsForToday } from '@/lib/restockCarryover';
-import { QK } from '@/lib/queryKeys';
+import { loadOpenRestockItems } from '@/lib/restockCarryover';
 import KellerRundgang from '@/components/storage/KellerRundgang';
 import { cn } from '@/lib/utils';
 import { sendPushNotification } from '@/lib/pushService';
@@ -37,24 +36,13 @@ export default function KellerTab({ badgeCount, initialMode = 'liste' }) {
         setSearchParams(params, { replace: true });
     };
 
-    // Tages-Rundgang (geteilt): die Kellerliste öffnet sich, sobald mindestens
-    // ein Fach eine IST-Eingabe hat — unabhängig davon, wer sie gemacht hat.
-    const today = format(new Date(), 'yyyy-MM-dd');
-    const { data: rundgangSession } = useQuery({
-        queryKey: QK.rundgangSessionToday(today),
-        queryFn: async () => {
-            const page = await base44.entities.RundgangSession.filter({ date: today }, { limit: 1 });
-            return page?.items?.[0] || null;
-        },
-        staleTime: STALE.FAST,
-    });
-    const rundgangStarted = (rundgangSession?.slots_changed ?? 0) > 0;
-
-    // Auffüll-Items (offene Positionen der letzten Liste bleiben sichtbar)
+    // Kellerliste: alle offenen Auffüllposten ab dem aktuellen Geschäftstag.
+    // Der Geschäftstag läuft 05:00–05:00 — Posten, die nach Mitternacht
+    // entstehen, bleiben damit sichtbar.
     const { data: restockItems = [] } = useQuery({
         queryKey: ['restock-open'],
-        queryFn: () => loadRestockItemsForToday(200),
-        staleTime: STALE.SHORT,
+        queryFn: () => loadOpenRestockItems(300),
+        staleTime: STALE.FAST,
     });
 
     // Abhaken aller Items eines Artikels im Keller (mit tatsächlicher Menge)
@@ -167,27 +155,14 @@ export default function KellerTab({ badgeCount, initialMode = 'liste' }) {
 
             {mode === 'rundgang' && <KellerRundgang />}
 
-            {mode === 'liste' && (!rundgangStarted ? (
-                <div className="flex flex-col items-center justify-center py-14 text-center border border-dashed border-border rounded-xl bg-card px-4">
-                    <Layers className="w-12 h-12 text-muted-foreground/40 mb-3" />
-                    <p className="text-sm font-semibold text-foreground">Kellerliste noch geschlossen</p>
-                    <p className="text-xs text-muted-foreground mt-1 max-w-xs">
-                        Sie öffnet sich, sobald im Rundgang das erste Fach gezählt ist.
-                    </p>
-                    <button
-                        onClick={() => setMode('rundgang')}
-                        className="mt-4 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold min-h-[40px]"
-                    >
-                        Rundgang starten
-                    </button>
-                </div>
-            ) : (
+            {/* Kellerliste: zeigt alle offenen Auffüllposten, unabhängig von Rundgang/Session */}
+            {mode === 'liste' && ((
                 <>
             {/* Info-Header */}
             <div className="flex items-center justify-between p-3 bg-muted/40 rounded-xl border border-border/50">
                 <div>
-                    <p className="text-[11.5px] font-medium text-muted-foreground">Heute</p>
-                    <p className="text-sm font-bold text-foreground">{format(new Date(), 'dd.MM.yyyy')}</p>
+                    <p className="text-[11.5px] font-medium text-muted-foreground">Auffüllliste</p>
+                    <p className="text-sm font-bold text-foreground">Stand {format(new Date(), 'HH:mm')}</p>
                 </div>
                 <div className="text-right">
                     <p className="text-[11.5px] font-medium text-muted-foreground">Offene Artikel</p>
@@ -207,8 +182,8 @@ export default function KellerTab({ badgeCount, initialMode = 'liste' }) {
             {kellerGroups.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-16 text-center border border-dashed border-border rounded-xl bg-card">
                     <Inbox className="w-12 h-12 text-muted-foreground/40 mb-3" />
-                    <p className="text-sm font-semibold text-foreground">Keine offenen Bestellungen</p>
-                    <p className="text-xs text-muted-foreground mt-1">Für heute ist alles vorbereitet.</p>
+                    <p className="text-sm font-semibold text-foreground">Keine offenen Auffüllposten</p>
+                    <p className="text-xs text-muted-foreground mt-1">Alles aus dem Keller geholt.</p>
                 </div>
             ) : (
                 <div className="divide-y divide-border/60 border border-border/50 rounded-xl bg-card overflow-hidden">

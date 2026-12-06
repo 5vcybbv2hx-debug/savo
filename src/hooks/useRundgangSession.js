@@ -1,31 +1,60 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { format } from 'date-fns';
 import { base44 } from '@/api/base44Client';
 import { QK } from '@/lib/queryKeys';
 import { STALE } from '@/lib/queryUtils';
 import { usePermissions } from '@/components/auth/usePermissions';
+import { getBusinessDay } from '@/lib/businessDay';
 
 /**
- * Protokoll eines Rundgang-Tages.
- * Genau ein RundgangSession-Datensatz pro Tag: beim ersten Öffnen wird er angelegt,
- * danach wird derselbe Datensatz fortgesetzt.
+ * Protokoll eines Rundgang-Geschäftstags (05:00–05:00).
+ * Genau ein RundgangSession-Datensatz pro Geschäftstag: er wird beim Start des
+ * Rundgangs angelegt und beim Abschluss auf is_completed=true gesetzt.
+ *
+ * Die Abfrage liest nur — angelegt wird über ensureSession(). So kann kein
+ * zwischengespeicherter Lese-Wert (z. B. aus der Kellerliste) das Anlegen
+ * verhindern.
  */
 export function useRundgangSession(slotsTotal = 0) {
-    const today = format(new Date(), 'yyyy-MM-dd');
+    const businessDay = getBusinessDay();
     const qc = useQueryClient();
     const { employeeId } = usePermissions();
 
     const { data: session, isLoading } = useQuery({
-        queryKey: QK.rundgangSessionToday(today),
+        queryKey: QK.rundgangSessionToday(businessDay),
         queryFn: async () => {
-            const page = await base44.entities.RundgangSession.filter({ date: today }, { limit: 1 });
-            const existing = page?.items?.[0];
-            if (existing) return existing;
+            const page = await base44.entities.RundgangSession.filter({ date: businessDay }, { limit: 1 });
+            return page?.items?.[0] || null;
+        },
+        staleTime: STALE.FAST,
+    });
 
+    const sessionRef = useRef(null);
+    const ensureRef = useRef(null);
+
+    useEffect(() => { sessionRef.current = session || null; }, [session]);
+
+    const invalidate = useCallback(() => {
+        qc.invalidateQueries({ queryKey: QK.rundgangSessionToday(businessDay) });
+        qc.invalidateQueries({ queryKey: QK.rundgangSessions(14) });
+    }, [qc, businessDay]);
+
+    // Session des Geschäftstags anlegen, falls sie fehlt — idempotent,
+    // auch wenn mehrere Aufrufe gleichzeitig starten.
+    const ensureSession = useCallback(async () => {
+        if (sessionRef.current?.id) return sessionRef.current;
+        if (ensureRef.current) return ensureRef.current;
+
+        const promise = (async () => {
+            const page = await base44.entities.RundgangSession.filter({ date: businessDay }, { limit: 1 });
+            const existing = page?.items?.[0];
+            if (existing) {
+                sessionRef.current = existing;
+                return existing;
+            }
             const user = await base44.auth.me().catch(() => null);
-            return base44.entities.RundgangSession.create({
-                date: today,
+            const created = await base44.entities.RundgangSession.create({
+                date: businessDay,
                 started_by_name: user?.full_name || user?.email || 'Unbekannt',
                 started_by_email: user?.email || '',
                 employee_id: employeeId || '',
@@ -38,17 +67,31 @@ export function useRundgangSession(slotsTotal = 0) {
                 counted_slots: [],
                 notes: '',
             });
-        },
-        staleTime: STALE.FAST,
-    });
+            sessionRef.current = created;
+            invalidate();
+            return created;
+        })();
+
+        ensureRef.current = promise;
+        try {
+            return await promise;
+        } finally {
+            ensureRef.current = null;
+        }
+    }, [businessDay, employeeId, slotsTotal, invalidate]);
+
+    // Session beim Start des Rundgangs anlegen
+    useEffect(() => { ensureSession().catch(() => {}); }, [ensureSession]);
 
     // Fächer-Anzahl nachziehen, sobald die Lagerstruktur geladen ist
     useEffect(() => {
-        if (!session?.id || slotsTotal <= 0) return;
+        const id = session?.id;
+        if (!id || slotsTotal <= 0) return;
         if ((session.slots_total ?? 0) === slotsTotal) return;
-        base44.entities.RundgangSession.update(session.id, { slots_total: slotsTotal })
-            .then(() => qc.invalidateQueries({ queryKey: QK.rundgangSessionToday(today) }));
-    }, [session?.id, session?.slots_total, slotsTotal, today, qc]);
+        base44.entities.RundgangSession.update(id, { slots_total: slotsTotal })
+            .then(invalidate)
+            .catch(() => {});
+    }, [session?.id, session?.slots_total, slotsTotal, invalidate]);
 
     const countedRef = useRef(new Set());   // Slot-IDs, die heute schon gezählt wurden
     const statsRef = useRef(null);          // { changed, areas } — lokal fortgeschrieben
@@ -68,36 +111,38 @@ export function useRundgangSession(slotsTotal = 0) {
     }, [session]);
 
     const recordSlotChange = async (slotId, areaName) => {
-        if (!session?.id || !slotId || countedRef.current.has(slotId)) return;
-        countedRef.current.add(slotId);
-
-        const counted = Array.from(countedRef.current);
-        const stats = statsRef.current || { changed: 0, areas: [] };
-        if (areaName && !stats.areas.includes(areaName)) stats.areas = [...stats.areas, areaName];
-        // Zähler wird aus der Liste abgeleitet, nicht hochaddiert.
-        stats.changed = counted.length;
-        statsRef.current = stats;
+        if (!slotId || countedRef.current.has(slotId)) return;
 
         // Protokoll ist additiv — ein Fehler hier darf das Speichern der IST-Menge nie blockieren
         try {
-            await base44.entities.RundgangSession.update(session.id, {
+            const current = await ensureSession();
+            if (!current?.id) return;
+
+            countedRef.current.add(slotId);
+            const counted = Array.from(countedRef.current);
+            const stats = statsRef.current || { changed: 0, areas: [] };
+            if (areaName && !stats.areas.includes(areaName)) stats.areas = [...stats.areas, areaName];
+            // Zähler wird aus der Liste abgeleitet, nicht hochaddiert.
+            stats.changed = counted.length;
+            statsRef.current = stats;
+
+            await base44.entities.RundgangSession.update(current.id, {
                 counted_slots: counted,
                 slots_changed: counted.length,
                 areas_touched: stats.areas,
             });
-            qc.invalidateQueries({ queryKey: QK.rundgangSessionToday(today) });
-            qc.invalidateQueries({ queryKey: QK.rundgangSessions(14) });
+            invalidate();
         } catch {}
     };
 
     const completeSession = async () => {
-        if (!session?.id) return;
-        await base44.entities.RundgangSession.update(session.id, {
+        const current = await ensureSession();
+        if (!current?.id) return;
+        await base44.entities.RundgangSession.update(current.id, {
             is_completed: true,
             completed_at: new Date().toISOString(),
         });
-        qc.invalidateQueries({ queryKey: QK.rundgangSessionToday(today) });
-        qc.invalidateQueries({ queryKey: QK.rundgangSessions(14) });
+        invalidate();
     };
 
     return { session, isLoading, recordSlotChange, completeSession };
