@@ -87,6 +87,28 @@ export function useClockInOut(currentEmployee) {
             if (!entry) throw new Error('ClockEntry nicht gefunden');
             const now = new Date();
             const totalMinutes = calcWorkMinutes(entry.clock_in, now);
+
+            // Doppeltipp beim Stempeln: unter 2 Minuten entsteht kein Zeiteintrag.
+            // Die ClockEntry wird nur geschlossen — kein Fehler, keine Exception.
+            const elapsedMs = now.getTime() - new Date(entry.clock_in).getTime();
+            if (elapsedMs < 2 * 60 * 1000) {
+                const shortUpdate = {
+                    clock_out: now.toISOString(), total_hours: 0, status: 'clocked_out',
+                };
+                let offline = !navigator.onLine;
+                if (!offline) {
+                    try {
+                        await base44.entities.ClockEntry.update(entryId, shortUpdate);
+                    } catch (err) {
+                        offline = true;
+                    }
+                }
+                if (offline) {
+                    await queueMutation({ entityName: 'ClockEntry', type: 'update', id: entryId, data: shortUpdate });
+                }
+                return { entryId, clockEntryUpdate: shortUpdate, offline, skippedTimeEntry: true };
+            }
+
             const actualBreakMinutes = calcTotalBreakMinutes(entry?.breaks || []);
             const legalBreak = calcLegalBreak(totalMinutes);
             const breakMinutes = Math.max(actualBreakMinutes, legalBreak);
@@ -149,6 +171,17 @@ export function useClockInOut(currentEmployee) {
             if (!result) return;
             clockFlowRef.current?.finish('done');
             const { entryId, clockEntryUpdate, offline, summary } = result;
+            // Zu kurz: ClockEntry ist geschlossen, es wurde nichts gebucht.
+            if (result.skippedTimeEntry) {
+                if (offline) {
+                    queryClient.setQueryData(['clock-entries', currentEmployee?.id], (old = []) => old.map(e => e.id === entryId ? { ...e, ...clockEntryUpdate } : e));
+                } else {
+                    queryClient.invalidateQueries({ queryKey: ['clock-entries'] });
+                }
+                haptics.light();
+                toast('Zu kurz für einen Zeiteintrag, nichts gebucht.');
+                return;
+            }
             if (offline) {
                 queryClient.setQueryData(['clock-entries', currentEmployee?.id], (old = []) => old.map(e => e.id === entryId ? { ...e, ...clockEntryUpdate } : e));
                 toast.success('Ausgestempelt (offline) ⚡ — wird synchronisiert sobald wieder online');
