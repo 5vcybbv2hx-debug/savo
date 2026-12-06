@@ -44,7 +44,6 @@ export default function RoleGuard({ permission, children }) {
  */
 export function getAllowedLandingUrl(permissions) {
     if (permissions.canViewDashboard) return '/';
-    if (permissions.canViewMeinTag)   return createPageUrl('MeinTag');
     if (permissions.canViewShifts)    return createPageUrl('Calendar');
 
     for (const page of allPages) {

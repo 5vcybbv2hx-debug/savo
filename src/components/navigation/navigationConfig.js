@@ -47,7 +47,7 @@ export const tabPages = [
     { page: 'MyArea',         name: 'Mein Bereich',       icon: User,          permission: 'canViewDashboard' },
     { page: 'MyShifts',       name: 'Meine Schichten',    icon: CalendarClock, permission: 'canViewShifts' },
     { page: 'PermissionsNew', name: 'Berechtigungen',     icon: Shield,        permission: 'canEditEmployeePermissions' },
-    { page: 'TeamMeeting',    name: 'Teamsitzung',        icon: MessageSquare, permission: 'canAccessTeamMeeting' },
+    { page: 'TeamMeeting',    name: 'Teamsitzung',        icon: MessageSquare, permission: 'canViewTeamMeeting' },
     // Reibungs-Log: erreichbar über Dashboard → Auswertungen (kein eigener Drawer-Eintrag)
     { page: 'Reibung',        name: 'Reibung',            icon: Gauge,         permission: 'canViewAccountingCreditors' },
 ];

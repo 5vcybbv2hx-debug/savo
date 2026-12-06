@@ -12,6 +12,7 @@ import { base44 } from '@/api/base44Client';
 import { usePermissions } from '@/components/auth/usePermissions';
 import { useCurrentEmployee } from '@/hooks/useCurrentEmployee';
 import { isTaskDueToday } from '@/lib/cleaningSchedule';
+import { getBusinessDay } from '@/lib/businessDay';
 import { STALE } from '@/lib/queryUtils';
 import StampButton from '@/components/heute/StampButton';
 import ShiftCard from '@/components/heute/ShiftCard';
@@ -44,9 +45,11 @@ export default function Heute() {
     const { data: currentEmployee } = useCurrentEmployee();
     const [noteOpen, setNoteOpen] = useState(false);
 
-    const today = format(new Date(), 'yyyy-MM-dd');
-    const yesterday = format(subDays(new Date(), 1), 'yyyy-MM-dd');
-    const weekAgo = format(subDays(new Date(), 7), 'yyyy-MM-dd');
+    // Geschäftstag der Bar (05:00–05:00): nach Mitternacht gehört die Schicht
+    // vom Abend davor noch zu "heute".
+    const today = getBusinessDay();
+    const yesterday = getBusinessDay(subDays(new Date(), 1));
+    const weekAgo = format(subDays(parseISO(today), 7), 'yyyy-MM-dd');
     const isManager = permissions.isManager;
 
     const { data: user } = useQuery({
@@ -113,7 +116,7 @@ export default function Heute() {
     // ── AM ENDE DER SCHICHT ──────────────────────────────────────────────────
     const { data: openRestock = [] } = useQuery({
         queryKey: ['dashboard-restock', today],
-        queryFn: () => base44.entities.RestockItem.filter({ date: today, is_completed: false }),
+        queryFn: () => base44.entities.RestockItem.filter({ date: { $gte: today }, is_completed: false }),
         staleTime: STALE.MEDIUM,
         refetchInterval: false,
         enabled: permissions.canViewRestock,
@@ -185,7 +188,7 @@ export default function Heute() {
             { key: 'rezepte', label: 'Rezepte', icon: BookOpen, to: '/Recipes', permission: 'canViewRecipes' },
             { key: 'stunden', label: 'Stunden', icon: Clock, to: '/TimeTracking', permission: 'canViewOwnTimeEntries' },
             { key: 'plan', label: 'Plan', icon: Calendar, to: '/Calendar', permission: 'canViewShifts' },
-            { key: 'sitzung', label: 'Teamsitzung', icon: MessageSquare, to: '/TeamMeeting', permission: 'canAccessTeamMeeting' },
+            { key: 'sitzung', label: 'Teamsitzung', icon: MessageSquare, to: '/TeamMeeting', permission: 'canViewTeamMeeting' },
         ]
     ).filter(t => permissions[t.permission]);
 
@@ -209,7 +212,7 @@ export default function Heute() {
                 <div className="min-w-0">
                     <h1 className="text-[20px] font-semibold leading-[1.2] tracking-tight text-foreground">Heute</h1>
                     <p className="text-[12px] text-muted-foreground mt-0.5">
-                        {format(new Date(), 'EEEE, d. MMMM', { locale: de })}
+                        {format(parseISO(today), 'EEEE, d. MMMM', { locale: de })}
                     </p>
                     {isManager && (
                         <Link to="/Dashboard" className="ghost-link mt-1 text-[12px]">

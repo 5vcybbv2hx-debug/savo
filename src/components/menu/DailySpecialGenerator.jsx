@@ -3,7 +3,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Sparkles, ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
-import { createPageUrl } from '@/utils';
 
 // Nutzt MenuItem.purchase_price direkt (wird zentral & korrekt im Getränkekarte-Modal
 // gepflegt — egal ob EK aus Rezept, Artikel-Vorschlag oder manuell). Keine eigene
@@ -75,7 +74,7 @@ export default function DailySpecialGenerator({ menuItems = [] }) {
                         <Button
                             size="sm"
                             variant="outline"
-                            onClick={() => window.open(createPageUrl('DailySpecialsDisplay'), '_blank')}
+                            onClick={() => window.open('/Display', '_blank')}
                             className="border-status-warn/70 text-status-warn hover:bg-status-warn/10"
                         >
                             <ExternalLink className="w-4 h-4 mr-2" />
