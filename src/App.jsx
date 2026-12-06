@@ -296,7 +296,7 @@ const AuthenticatedApp = () => {
       <Route path="/Display" element={<Display />} />
       <Route path="/DisplayManager" element={<Navigate to="/Events" replace />} />
       <Route path="/ShiftSwaps" element={<Navigate to="/MyShifts" replace />} />
-      <Route path="/incidents" element={<LayoutWrapper currentPageName="Incidents"><RoleGuard permission="canViewDashboard"><Incidents /></RoleGuard></LayoutWrapper>} />
+      <Route path="/incidents" element={<LayoutWrapper currentPageName="Incidents"><RoleGuard permission="canReportIncident"><Incidents /></RoleGuard></LayoutWrapper>} />
       <Route path="/incidents/:id" element={<LayoutWrapper currentPageName="IncidentDetail"><RoleGuard permission="isManager"><IncidentDetail /></RoleGuard></LayoutWrapper>} />
       {/* Reibungs-Log — Auswertung nur für Manager (gleicher Guard wie Offene Posten) */}
       <Route path="/Reibung" element={<LayoutWrapper currentPageName="Reibung"><RoleGuard permission="canViewAccountingCreditors"><Reibung /></RoleGuard></LayoutWrapper>} />

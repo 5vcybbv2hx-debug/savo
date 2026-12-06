@@ -68,7 +68,7 @@ export const PAGE_PERMISSIONS = {
     // ── Analytik ───────────────────────────────────────────────────────────────
     DailyAnalysis:           'canViewAnalytics',
     RevenueHistory:          'isManager',
-    Vouchers:                'isManager',
+    Vouchers:                'canRedeemVouchers',
     Reports:                 'canViewAnalytics',
     LazyReports:             'canViewAnalytics',
     SalesAnalysis:           'canViewAnalytics',
@@ -81,7 +81,7 @@ export const PAGE_PERMISSIONS = {
     Maintenance:             'canViewSettings',
     ModuleCenter:            'canViewSettings',
     DataQuality:             'isManager',
-    Incidents:               'isManager',
+    Incidents:               'canReportIncident',
     DataExport:              'canViewSettings',
     Onboarding:              'canViewOnboarding',
     AuditLog:                'canViewAuditLog',

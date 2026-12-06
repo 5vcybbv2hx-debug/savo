@@ -14,6 +14,7 @@ import { useCurrentEmployee } from '@/hooks/useCurrentEmployee';
 import { isTaskDueToday } from '@/lib/cleaningSchedule';
 import { getBusinessDay } from '@/lib/businessDay';
 import { STALE } from '@/lib/queryUtils';
+import { createPageUrl } from '@/utils';
 import StampButton from '@/components/heute/StampButton';
 import ShiftCard from '@/components/heute/ShiftCard';
 import HeuteRow from '@/components/heute/HeuteRow';
@@ -240,7 +241,7 @@ export default function Heute() {
             {/* JETZT */}
             <Section label="Jetzt">
                 {permissions.canRedeemVouchers && (
-                    <HeuteRow icon={Ticket} title="Gutschein einlösen" to="/Vouchers?redeem=1" />
+                    <HeuteRow icon={Ticket} title="Gutschein einlösen" to={`${createPageUrl('Vouchers')}?redeem=1`} />
                 )}
                 {permissions.canViewReservations && (
                     <HeuteRow
@@ -251,7 +252,7 @@ export default function Heute() {
                     />
                 )}
                 {permissions.canReportIncident && (
-                    <HeuteRow icon={Siren} title="Vorfall melden" to="/Incidents" />
+                    <HeuteRow icon={Siren} title="Vorfall melden" to={createPageUrl('Incidents')} />
                 )}
                 {permissions.canViewTodos && (
                     <HeuteRow
