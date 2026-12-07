@@ -73,20 +73,28 @@ export default function ReservationModal({ open, onClose, reservation, onSave, o
         [allTables]
     );
 
+    // Zum gewählten Zeitpunkt belegte Tische (±2h)
+    const takenTables = useMemo(() => {
+        const taken = new Set();
+        if (!formData.date) return taken;
+        allReservations.forEach(r => {
+            if (r.id === reservation?.id) return;
+            if (r.status === 'storniert' || r.is_archived) return;
+            if (r.date !== formData.date) return;
+            if (!timesOverlap(r.time, formData.time)) return;
+            getReservationTables(r).forEach(tn => taken.add(tn));
+        });
+        return taken;
+    }, [allReservations, formData.date, formData.time, reservation?.id]);
+
     // Tischvorschlag nach Personenanzahl (freie Tische am gewählten Tag/Zeitpunkt)
     const suggestions = useMemo(() => {
         if (!formData.date) return [];
         return sortedTables
             .filter(t => (t.capacity || 0) >= (Number(formData.guests) || 1))
-            .filter(t => !allReservations.some(r => {
-                if (r.id === reservation?.id) return false;
-                if (r.status === 'storniert' || r.is_archived) return false;
-                if (r.date !== formData.date) return false;
-                if (!timesOverlap(r.time, formData.time)) return false;
-                return getReservationTables(r).includes(t.table_number);
-            }))
+            .filter(t => !takenTables.has(t.table_number))
             .slice(0, 3);
-    }, [sortedTables, allReservations, formData.date, formData.time, formData.guests, reservation?.id]);
+    }, [sortedTables, takenTables, formData.date, formData.guests]);
 
     const hasEventOnDate = formData.date && events.some(e =>
         isSameDay(new Date(e.date), new Date(formData.date)) && e.status !== 'abgesagt'
@@ -101,16 +109,34 @@ export default function ReservationModal({ open, onClose, reservation, onSave, o
     // Kollisionswarnung: Ein gewählter Tisch ist am gleichen Tag ±2h bereits belegt
     const collisionWarnings = useMemo(() => {
         if (!formData.date || !formData.time || formData.tables.length === 0) return [];
-        return formData.tables.filter(tn => {
-            return allReservations.some(r => {
-                if (r.id === reservation?.id) return false;
-                if (r.status === 'storniert' || r.is_archived) return false;
-                if (r.date !== formData.date) return false;
-                if (!timesOverlap(r.time, formData.time)) return false;
-                return getReservationTables(r).includes(tn);
-            });
+        return formData.tables.filter(tn => takenTables.has(tn));
+    }, [formData.tables, takenTables]);
+
+    // Tische nach Räumen gruppieren (Räume alphabetisch, "Ohne Raum" ans Ende)
+    const roomGroups = useMemo(() => {
+        const groups = new Map();
+        sortedTables.forEach(t => {
+            const room = (t.room || '').trim();
+            if (!groups.has(room)) groups.set(room, []);
+            groups.get(room).push(t);
         });
-    }, [formData.tables, formData.date, formData.time, allReservations, reservation?.id]);
+        return [...groups.entries()]
+            .map(([room, tables]) => ({
+                room,
+                label: room || 'Ohne Raum',
+                tables: [...tables].sort((a, b) => {
+                    // belegte Tische nach oben, sonst nach Tischnummer
+                    const busyDiff = (takenTables.has(a.table_number) ? 0 : 1) - (takenTables.has(b.table_number) ? 0 : 1);
+                    if (busyDiff !== 0) return busyDiff;
+                    return String(a.table_number).localeCompare(String(b.table_number), undefined, { numeric: true });
+                })
+            }))
+            .sort((a, b) => {
+                if (!a.room) return 1;
+                if (!b.room) return -1;
+                return a.room.localeCompare(b.room, 'de');
+            });
+    }, [sortedTables, takenTables]);
 
     useEffect(() => {
         if (reservation) {
@@ -286,14 +312,33 @@ export default function ReservationModal({ open, onClose, reservation, onSave, o
 
                     {/* Multi-Select Tische */}
                     <div className="space-y-2">
-                        <Label>
-                            Tisch
-                            {formData.tables.length > 0 && (
-                                <span className="ml-2 text-xs text-muted-foreground font-normal">
-                                    {formData.tables.length} gewählt · {totalCapacity > 0 ? `${totalCapacity} Pl.` : ''}
-                                </span>
-                            )}
-                        </Label>
+                        <Label>Tisch</Label>
+
+                        {/* Zusammenfassung der Auswahl */}
+                        <p className={cn(
+                            'text-[13.5px] leading-snug',
+                            capacityWarning
+                                ? 'font-medium text-status-warn'
+                                : formData.tables.length > 0 ? 'text-foreground' : 'text-muted-foreground'
+                        )}>
+                            {formData.tables.length > 0
+                                ? `Ausgewählt: ${formData.tables
+                                    .map(tn => sortedTables.find(t => t.table_number === tn))
+                                    .filter(Boolean)
+                                    .map(t => t.name || t.table_number)
+                                    .join(', ')}${totalCapacity > 0 ? ` · ${totalCapacity} Plätze` : ''}`
+                                : 'Noch kein Tisch gewählt'}
+                        </p>
+
+                        {formData.tables.length > 0 && (
+                            <button
+                                type="button"
+                                onClick={() => setFormData(prev => ({ ...prev, tables: [], table: '' }))}
+                                className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground min-h-[40px]"
+                            >
+                                <X className="w-3 h-3" /> Alle abwählen
+                            </button>
+                        )}
 
                         {/* Vorschlag nach Personenanzahl */}
                         {suggestions.length > 0 && (
@@ -319,41 +364,49 @@ export default function ReservationModal({ open, onClose, reservation, onSave, o
                             </div>
                         )}
 
-                        <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto p-1">
-                            {sortedTables.map(t => {
-                                const isSelected = formData.tables.includes(t.table_number);
-                                const hasCollision = collisionWarnings.includes(t.table_number);
-                                return (
-                                    <button
-                                        key={t.id}
-                                        type="button"
-                                        onClick={() => toggleTable(t.table_number)}
-                                        className={cn(
-                                            'flex items-center gap-1.5 px-3 py-2 rounded-xl border text-sm font-medium transition-all min-h-[40px]',
-                                            isSelected
-                                                ? hasCollision
-                                                    ? 'bg-status-warn/20 border-status-warn/60 text-status-warn/25'
-                                                    : 'bg-primary/20 border-primary/60 text-primary'
-                                                : 'bg-secondary/40 border-border text-muted-foreground hover:text-foreground hover:border-foreground/40'
-                                        )}
-                                    >
-                                        {isSelected && <Check className="w-3 h-3" />}
-                                        <span>{t.table_number}</span>
-                                        {t.capacity && <span className="opacity-60 text-xs">·{t.capacity}</span>}
-                                        {t.room && <span className="opacity-50 text-xs hidden sm:inline">·{t.room}</span>}
-                                    </button>
-                                );
-                            })}
-                            {formData.tables.length > 0 && (
-                                <button
-                                    type="button"
-                                    onClick={() => setFormData(prev => ({ ...prev, tables: [], table: '' }))}
-                                    className="flex items-center gap-1 px-3 py-2 rounded-xl border border-border text-xs text-muted-foreground hover:text-foreground min-h-[40px]"
-                                >
-                                    <X className="w-3 h-3" /> Alle abwählen
-                                </button>
-                            )}
+                        <div className="space-y-3 rounded-2xl border border-border bg-card p-3 max-h-[24rem] overflow-y-auto">
+                            {roomGroups.map(group => (
+                                <div key={group.room || 'ohne-raum'} className="space-y-2">
+                                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{group.label}</p>
+                                    <div className="grid grid-cols-4 gap-2">
+                                        {group.tables.map(t => {
+                                            const isSelected = formData.tables.includes(t.table_number);
+                                            const isTaken = takenTables.has(t.table_number);
+                                            return (
+                                                <button
+                                                    key={t.id}
+                                                    type="button"
+                                                    onClick={() => toggleTable(t.table_number)}
+                                                    title={t.name || undefined}
+                                                    className={cn(
+                                                        'relative flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-xl border px-1 py-2 text-[13.5px] font-medium leading-none transition-colors',
+                                                        isSelected
+                                                            ? 'bg-primary border-primary text-primary-foreground'
+                                                            : isTaken
+                                                                ? 'bg-card border-status-warn/70 text-foreground hover:border-status-warn'
+                                                                : 'bg-secondary/40 border-border text-muted-foreground hover:text-foreground hover:border-foreground/40'
+                                                    )}
+                                                >
+                                                    {isTaken && (
+                                                        <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-status-warn" />
+                                                    )}
+                                                    <span className="flex items-center gap-1">
+                                                        {isSelected && <Check className="h-3 w-3" />}
+                                                        {t.table_number}
+                                                    </span>
+                                                    {t.capacity ? (
+                                                        <span className={cn('text-[10px]', isSelected ? 'opacity-80' : 'opacity-60')}>
+                                                            {t.capacity} Pl.
+                                                        </span>
+                                                    ) : null}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            ))}
                         </div>
+
                     </div>
 
                     {/* Weitere Angaben — eingeklappt */}
