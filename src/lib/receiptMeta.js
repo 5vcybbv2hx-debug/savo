@@ -70,18 +70,38 @@ export const isExpenseReceipt = receipt => parseReceiptMeta(receipt).kind !== 'l
 const normalize = s => String(s || '').toLowerCase().replace(/[^0-9a-zäöü]+/g, ' ').trim();
 const compact = s => normalize(s).replace(/\s+/g, '');
 
+/**
+ * Artikelnummern eines Lieferanten als Einzelnummern.
+ * Bei Mebold steht z. B. "03147,03335" — die erste Nummer ist die Hauptnummer,
+ * alle weiteren sind Alternativen.
+ */
+const splitNumbers = value => (Array.isArray(value) ? value : [value])
+    .flatMap(v => String(v || '').split(','))
+    .map(compact)
+    .filter(Boolean);
+
 function supplierNumbers(article, supplierName) {
     const map = article.supplier_article_numbers || {};
     const wanted = normalize(supplierName);
-    const own = Object.entries(map).find(([key]) => normalize(key) === wanted)?.[1];
-    return [own, ...Object.values(map)].filter(Boolean).map(compact);
+    const ownKey = Object.keys(map).find(key => normalize(key) === wanted);
+    const out = [];
+    Object.entries(map).forEach(([key, value]) => {
+        splitNumbers(value).forEach((num, index) => {
+            out.push({ number: num, primary: key === ownKey && index === 0 });
+        });
+    });
+    // Hauptnummern zuerst, damit ein Haupttreffer einen Alternativtreffer schlägt
+    return out.sort((a, b) => Number(b.primary) - Number(a.primary));
 }
 
 export function matchArticleForLine(line, articles, supplierName) {
     const number = compact(line?.supplier_article_number);
     if (number) {
-        const byNumber = articles.find(a => supplierNumbers(a, supplierName).includes(number));
-        if (byNumber) return { article: byNumber, source: 'artikelnummer' };
+        const byNumber = articles.find(a => supplierNumbers(a, supplierName).some(n => n.number === number));
+        if (byNumber) {
+            const hit = supplierNumbers(byNumber, supplierName).find(n => n.number === number);
+            return { article: byNumber, source: hit?.primary ? 'artikelnummer' : 'artikelnummer_alternativ' };
+        }
     }
     const name = normalize(line?.description);
     if (name.length >= 3) {
@@ -118,13 +138,15 @@ export function buildLineDecisions(lines, articles, supplierName) {
         const match = eligible ? matchArticleForLine(line, articles, supplierName) : null;
         const unitPrice = eligible ? lineUnitPriceNet(line) : 0;
         const current = match ? toNum(match.article?.purchase_price) : null;
+        // Ein Alternativartikel überschreibt den Hauptpreis nicht automatisch.
+        const isAlternative = match?.source === 'artikelnummer_alternativ';
         return {
             line,
             eligible,
             article_id: match?.article?.id || '',
             match_source: match?.source || '',
             unit_price_net: unitPrice,
-            checked: eligible && !!match && unitPrice > 0 && (current == null || Math.abs(current - unitPrice) > 0.001),
+            checked: eligible && !!match && !isAlternative && unitPrice > 0 && (current == null || Math.abs(current - unitPrice) > 0.001),
         };
     });
 }

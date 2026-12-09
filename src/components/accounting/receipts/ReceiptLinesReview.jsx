@@ -2,6 +2,7 @@ import React from 'react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { UNIT_LABELS, lineUnitsPerPack } from '@/lib/receiptMeta';
+import { cn } from '@/lib/utils';
 
 const fmt = n => (n || 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fmtQty = n => (n || 0).toLocaleString('de-DE', { maximumFractionDigits: 2 });
@@ -52,10 +53,14 @@ export default function ReceiptLinesReview({ decisions = [], articles = [], onCh
                                     {line.supplier_article_number ? ` · Nr. ${line.supplier_article_number}` : ''}
                                 </p>
                             </div>
-                            <span className="text-[11px] text-muted-foreground shrink-0">
+                            <span className={cn(
+                                'text-[11px] shrink-0',
+                                d.match_source === 'artikelnummer_alternativ' ? 'text-status-warn' : 'text-muted-foreground'
+                            )}>
                                 {d.match_source === 'artikelnummer'
                                     ? 'Nr.-Treffer'
-                                    : d.match_source === 'name' ? 'Namens-Treffer' : 'kein Artikel'}
+                                    : d.match_source === 'artikelnummer_alternativ' ? 'Alternativartikel'
+                                        : d.match_source === 'name' ? 'Namens-Treffer' : 'kein Artikel'}
                             </span>
                         </div>
 
