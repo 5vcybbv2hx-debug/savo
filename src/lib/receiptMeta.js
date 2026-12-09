@@ -1,0 +1,130 @@
+/**
+ * Zusatzangaben zu Lieferantenbelegen.
+ *
+ * AccountingReceipt hat keine Felder für Belegart-Details, Positionen, Pfand,
+ * Fracht, Energiepauschale oder Rabatt. Damit das Schema unverändert bleibt,
+ * liegen diese Angaben als kompakter Marker im Feld `notes` und werden hier
+ * geschrieben und gelesen.
+ */
+const MARKER = '[[savo]]';
+
+export const RECEIPT_KINDS = {
+    rechnung:     { label: 'Rechnung',     receipt_type: 'Eingangsrechnung' },
+    lieferschein: { label: 'Lieferschein', receipt_type: 'Sonstiges' },
+    gutschrift:   { label: 'Gutschrift',   receipt_type: 'Sonstiges' },
+};
+
+export const UNIT_LABELS = {
+    Ka: 'Kasten', Fl: 'Flasche', Do: 'Dose', Fa: 'Fass', Ba: 'Bag in Box', St: 'Stück',
+};
+
+export const NON_ARTICLE_KINDS = ['pfand', 'fracht', 'energie', 'rabatt'];
+
+export function toNum(value) {
+    if (value == null || value === '') return null;
+    const n = Number(value);
+    return isNaN(n) ? null : n;
+}
+
+export const kindLabel = kind => (RECEIPT_KINDS[kind] || RECEIPT_KINDS.rechnung).label;
+
+export const receiptTypeForKind = kind => (RECEIPT_KINDS[kind] || RECEIPT_KINDS.rechnung).receipt_type;
+
+export function withReceiptMeta(notes, meta) {
+    const m = meta || {};
+    const text = String(notes || '').split(MARKER)[0].trim();
+    const payload = {
+        kind: RECEIPT_KINDS[m.kind] ? m.kind : 'rechnung',
+        deposit_total: toNum(m.deposit_total) || 0,
+        freight: toNum(m.freight) || 0,
+        energy_fee: toNum(m.energy_fee) || 0,
+        discount_total: toNum(m.discount_total) || 0,
+    };
+    return `${text}${text ? ' ' : ''}${MARKER}${JSON.stringify(payload)}`;
+}
+
+export function parseReceiptMeta(receipt) {
+    const notes = String(receipt?.notes || '');
+    const idx = notes.indexOf(MARKER);
+    const base = { kind: 'rechnung', deposit_total: 0, freight: 0, energy_fee: 0, discount_total: 0, text: notes };
+    if (idx === -1) return base;
+    try {
+        const parsed = JSON.parse(notes.slice(idx + MARKER.length)) || {};
+        return {
+            kind: RECEIPT_KINDS[parsed.kind] ? parsed.kind : 'rechnung',
+            deposit_total: toNum(parsed.deposit_total) || 0,
+            freight: toNum(parsed.freight) || 0,
+            energy_fee: toNum(parsed.energy_fee) || 0,
+            discount_total: toNum(parsed.discount_total) || 0,
+            text: notes.slice(0, idx).trim(),
+        };
+    } catch {
+        return base;
+    }
+}
+
+/** Lieferscheine werden gespeichert, aber nie als Ausgabe gebucht. */
+export const isExpenseReceipt = receipt => parseReceiptMeta(receipt).kind !== 'lieferschein';
+
+// ── Artikelabgleich ────────────────────────────────────────────────────────────
+const normalize = s => String(s || '').toLowerCase().replace(/[^0-9a-zäöü]+/g, ' ').trim();
+const compact = s => normalize(s).replace(/\s+/g, '');
+
+function supplierNumbers(article, supplierName) {
+    const map = article.supplier_article_numbers || {};
+    const wanted = normalize(supplierName);
+    const own = Object.entries(map).find(([key]) => normalize(key) === wanted)?.[1];
+    return [own, ...Object.values(map)].filter(Boolean).map(compact);
+}
+
+export function matchArticleForLine(line, articles, supplierName) {
+    const number = compact(line?.supplier_article_number);
+    if (number) {
+        const byNumber = articles.find(a => supplierNumbers(a, supplierName).includes(number));
+        if (byNumber) return { article: byNumber, source: 'artikelnummer' };
+    }
+    const name = normalize(line?.description);
+    if (name.length >= 3) {
+        const exact = articles.find(a => normalize(a.name) === name);
+        if (exact) return { article: exact, source: 'name' };
+        const loose = articles.find(a => {
+            const articleName = normalize(a.name);
+            return articleName.length >= 5 && (name.includes(articleName) || articleName.includes(name));
+        });
+        if (loose) return { article: loose, source: 'name' };
+    }
+    return null;
+}
+
+export function lineUnitsPerPack(line) {
+    const units = Number(line?.units_per_pack);
+    return units > 0 ? units : 1;
+}
+
+/** Netto-Einkaufspreis je Einzeleinheit. */
+export function lineUnitPriceNet(line) {
+    const units = lineUnitsPerPack(line);
+    const qty = Number(line?.quantity) || 0;
+    const total = toNum(line?.line_total_net);
+    if (qty > 0 && total != null && total > 0) return total / (qty * units);
+    return toNum(line?.unit_price_net) || 0;
+}
+
+/** Prüfliste je Belegzeile — Grundlage für den Dialog. */
+export function buildLineDecisions(lines, articles, supplierName) {
+    return (lines || []).map(line => {
+        const kind = NON_ARTICLE_KINDS.includes(line?.line_kind) ? line.line_kind : 'artikel';
+        const eligible = kind === 'artikel';
+        const match = eligible ? matchArticleForLine(line, articles, supplierName) : null;
+        const unitPrice = eligible ? lineUnitPriceNet(line) : 0;
+        const current = match ? toNum(match.article?.purchase_price) : null;
+        return {
+            line,
+            eligible,
+            article_id: match?.article?.id || '',
+            match_source: match?.source || '',
+            unit_price_net: unitPrice,
+            checked: eligible && !!match && unitPrice > 0 && (current == null || Math.abs(current - unitPrice) > 0.001),
+        };
+    });
+}

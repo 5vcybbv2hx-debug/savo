@@ -25,6 +25,7 @@ import { de } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import AtlasExportSection from '@/components/accounting/AtlasExport';
+import { isExpenseReceipt } from '@/lib/receiptMeta';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const fmt = n => (n ?? 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -180,8 +181,9 @@ export default function AccountingExport() {
     });
 
     // ── Filter auf gewählten Monat ────────────────────────────────────────────
+    // Lieferscheine werden gespeichert, aber nie als Ausgabe gebucht
     const monthReceipts = useMemo(() =>
-        receipts.filter(r => r.receipt_date?.startsWith(selectedMonth)),
+        receipts.filter(r => r.receipt_date?.startsWith(selectedMonth) && isExpenseReceipt(r)),
         [receipts, selectedMonth]
     );
 

@@ -23,12 +23,19 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
     Camera, Upload, Sparkles, Receipt, Trash2, ExternalLink,
-    Plus, Search, X, ChevronLeft, ChevronRight, ImageOff, Pencil
+    Plus, Search, X, ChevronLeft, ChevronRight, ImageOff, Pencil, AlertCircle
 } from 'lucide-react';
 import { format, subMonths, addMonths } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { recordPriceChange } from '@/lib/priceHistoryUtils';
+import ReceiptLinesReview from '@/components/accounting/receipts/ReceiptLinesReview';
+import ReceiptStats from '@/components/accounting/receipts/ReceiptStats';
+import {
+    buildLineDecisions, isExpenseReceipt, kindLabel, lineUnitsPerPack,
+    parseReceiptMeta, receiptTypeForKind, withReceiptMeta,
+} from '@/lib/receiptMeta';
 
 // ── Konstanten ────────────────────────────────────────────────────────────────
 const TAX_RATES = ['0', '7', '19'];
@@ -66,14 +73,26 @@ function MonthNav({ value, onChange }) {
 }
 
 // ── Beleg-Formular ────────────────────────────────────────────────────────────
-function ReceiptForm({ data, onChange }) {
+function ReceiptForm({ data, onChange, duplicate }) {
     return (
         <div className="space-y-3">
+            {duplicate && (
+                <div className="flex items-start gap-2 rounded-xl border border-status-warn/30 bg-status-warn/10 px-3 py-2 text-xs text-status-warn">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                    Belegnummer {duplicate.receipt_number} gibt es bei diesem Lieferanten schon.
+                </div>
+            )}
             <div className="space-y-1.5">
                 <Label className="text-xs text-muted-foreground">Lieferant / Absender *</Label>
                 <Input value={data.supplier_name || ''}
                     onChange={e => onChange({ ...data, supplier_name: e.target.value })}
                     placeholder="z.B. Metro, Edeka, Stadtwerke…" className="h-10" />
+            </div>
+            <div className="space-y-1.5">
+                <Label className="text-xs text-muted-foreground">Belegnummer</Label>
+                <Input value={data.receipt_number || ''}
+                    onChange={e => onChange({ ...data, receipt_number: e.target.value })}
+                    placeholder="z.B. RE-4711" className="h-10" />
             </div>
             <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
@@ -81,6 +100,25 @@ function ReceiptForm({ data, onChange }) {
                     <Input type="date" value={data.receipt_date || ''}
                         onChange={e => onChange({ ...data, receipt_date: e.target.value })}
                         className="h-10" />
+                </div>
+                <div className="space-y-1.5">
+                    <Label className="text-xs text-muted-foreground">Belegart</Label>
+                    <Select value={data.kind || 'rechnung'} onValueChange={v => onChange({ ...data, kind: v })}>
+                        <SelectTrigger className="h-10"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="rechnung">Rechnung</SelectItem>
+                            <SelectItem value="lieferschein">Lieferschein</SelectItem>
+                            <SelectItem value="gutschrift">Gutschrift</SelectItem>
+                        </SelectContent>
+                    </Select>
+                </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                    <Label className="text-xs text-muted-foreground">Netto (€)</Label>
+                    <Input type="number" step="0.01" value={data.amount_net ?? ''}
+                        onChange={e => onChange({ ...data, amount_net: parseFloat(e.target.value) || '' })}
+                        placeholder="0,00" className="h-10" />
                 </div>
                 <div className="space-y-1.5">
                     <Label className="text-xs text-muted-foreground">Brutto (€) *</Label>
@@ -145,6 +183,7 @@ function ReceiptCard({ receipt, onEdit, onDelete }) {
                 <p className="text-[11px] text-muted-foreground mt-0.5">
                     {receipt.receipt_date ? format(new Date(receipt.receipt_date), 'dd.MM.yyyy') : '—'}
                     {receipt.category && ` · ${receipt.category}`}
+                    {parseReceiptMeta(receipt).kind !== 'rechnung' && ` · ${kindLabel(parseReceiptMeta(receipt).kind)}`}
                     {!hasImage && (
                         <span className="ml-1.5 text-status-warn/80 font-medium">· kein Bild</span>
                     )}
@@ -254,6 +293,7 @@ export default function AccountingReceipts() {
     const [uploading,     setUploading]     = useState(false);
     const [aiProcessing,  setAiProcessing]  = useState(false);
     const [previewUrl,    setPreviewUrl]    = useState(null);
+    const [lineDecisions, setLineDecisions] = useState([]);
 
     // ── Query ─────────────────────────────────────────────────────────────────
     const { data: receipts = [] } = useQuery({
@@ -262,14 +302,125 @@ export default function AccountingReceipts() {
         staleTime: STALE.MEDIUM,
     });
 
+    const { data: articles = [] } = useQuery({
+        queryKey: ['articles'],
+        queryFn:  () => base44.entities.Article.list(),
+        staleTime: STALE.SLOW,
+    });
+
+    const { data: priceHistory = [] } = useQuery({
+        queryKey: ['price-history', 'recent'],
+        queryFn:  () => base44.entities.PriceHistory.list('-created_date', 10),
+        staleTime: STALE.MEDIUM,
+    });
+
+    // ── Beleg-Payload ────────────────────────────────────────────────────────
+    const buildReceiptPayload = d => ({
+        supplier_name:  d.supplier_name,
+        receipt_number: d.receipt_number || undefined,
+        receipt_date:   d.receipt_date,
+        due_date:       d.due_date || undefined,
+        receipt_type:   receiptTypeForKind(d.kind),
+        amount_gross:   d.amount_gross,
+        amount_net:     d.amount_net,
+        tax_rate:       d.tax_rate,
+        tax_amount:     d.tax_amount,
+        category:       d.category,
+        payment_method: d.payment_method || undefined,
+        file_url:       d.file_url || undefined,
+        ai_extracted:   !!d.ai_extracted,
+        ai_confidence:  d.ai_confidence,
+        status:         'freigegeben',
+        datev_account:  CATEGORY_ACCOUNT[d.category] || '4990',
+        notes:          withReceiptMeta(d.notes, d),
+    });
+
+    // Gleiche Belegnummer beim gleichen Lieferanten?
+    const duplicateReceipt = useMemo(() => {
+        const number = (editData.receipt_number || '').trim().toLowerCase();
+        const supplier = (editData.supplier_name || '').trim().toLowerCase();
+        if (!number || !supplier) return null;
+        return receipts.find(r =>
+            r.id !== selected?.id &&
+            (r.receipt_number || '').trim().toLowerCase() === number &&
+            (r.supplier_name || '').trim().toLowerCase() === supplier
+        ) || null;
+    }, [editData.receipt_number, editData.supplier_name, receipts, selected?.id]);
+
+    const updateDecision = (index, patch) => {
+        setLineDecisions(prev => prev.map((d, i) => (i === index ? { ...d, ...patch } : d)));
+    };
+
+    // ── Mutations ─────────────────────────────────────────────────────────────
+    // Übernimmt geprüfte Einkaufspreise in Artikel, Gebinde und Preishistorie
+    const applyPriceUpdates = async (decisions, receipt) => {
+        const chosen = (decisions || []).filter(d => d.checked && d.article_id && d.unit_price_net > 0);
+        if (chosen.length === 0) return;
+
+        const user = await base44.auth.me().catch(() => null);
+        const supplier = (receipt.supplier_name || '').trim();
+
+        for (const d of chosen) {
+            const article = articles.find(a => a.id === d.article_id);
+            if (!article) continue;
+
+            const units = lineUnitsPerPack(d.line);
+            const unitPrice = Math.round(d.unit_price_net * 1000) / 1000;
+            const packPrice = Math.round(unitPrice * units * 100) / 100;
+
+            const details = [...(article.supplier_details || [])];
+            let entryIdx = details.findIndex(s => (s.supplier_name || '').trim().toLowerCase() === supplier.toLowerCase());
+            if (entryIdx === -1) {
+                details.push({ supplier_name: supplier, packaging_options: [] });
+                entryIdx = details.length - 1;
+            }
+            const options = [...(details[entryIdx].packaging_options || [])];
+            const optIdx = options.findIndex(o => Number(o.units_per_pack) === units);
+            const base = optIdx >= 0
+                ? options[optIdx]
+                : { id: Math.random().toString(36).slice(2, 10), packaging_type: 'Gebinde', is_default: options.length === 0 };
+            const option = {
+                ...base,
+                units_per_pack: units,
+                price_per_pack: packPrice,
+                price_per_unit: unitPrice,
+                deposit_per_unit: d.line.deposit_per_unit ?? base.deposit_per_unit ?? '',
+            };
+            if (optIdx >= 0) options[optIdx] = option;
+            else options.push(option);
+            details[entryIdx] = { ...details[entryIdx], supplier_name: supplier, packaging_options: options, purchase_price: unitPrice };
+
+            await base44.entities.Article.update(article.id, {
+                purchase_price: unitPrice,
+                supplier_details: details,
+            });
+            await recordPriceChange({
+                articleId: article.id,
+                articleName: article.name,
+                oldPrice: article.purchase_price,
+                newPrice: unitPrice,
+                user,
+                supplierName: supplier,
+                note: `Beleg ${receipt.receipt_number || ''}`.trim(),
+            });
+        }
+    };
+
     // ── Mutations ─────────────────────────────────────────────────────────────
     const createMutation = useMutation({
-        mutationFn: d => base44.entities.AccountingReceipt.create(d),
+        mutationFn: async ({ receipt, decisions }) => {
+            const created = await base44.entities.AccountingReceipt.create(receipt);
+            await applyPriceUpdates(decisions, receipt);
+            return created;
+        },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['accounting-receipts'] });
+            queryClient.invalidateQueries({ queryKey: ['articles'] });
+            queryClient.invalidateQueries({ queryKey: ['price-history', 'recent'] });
             setUploadOpen(false);
             setEditData({});
             setPreviewUrl(null);
+            setLineDecisions([]);
             toast.success('Beleg gespeichert');
         },
         onError: () => toast.error('Fehler beim Speichern'),
@@ -318,7 +469,7 @@ export default function AccountingReceipts() {
         return list;
     }, [monthReceipts, catFilter, search]);
 
-    const totalGross = filtered.reduce((s, r) => s + (r.amount_gross || 0), 0);
+    const totalGross = filtered.filter(isExpenseReceipt).reduce((s, r) => s + (r.amount_gross || 0), 0);
     const missingImages = monthReceipts.filter(r => !r.file_url).length;
 
     // Kategorien die diesen Monat vorkommen
@@ -341,29 +492,92 @@ export default function AccountingReceipts() {
             setAiProcessing(true);
 
             const result = await base44.integrations.Core.InvokeLLM({
-                prompt: `Du bist ein Buchhalter. Analysiere diesen Beleg und extrahiere:
+                prompt: `Du bist ein Buchhalter. Lies diesen Lieferantenbeleg vollständig aus und antworte NUR mit validem JSON.
+
+Kopf:
 - supplier_name: Firmenname des Ausstellers
+- receipt_number: Belegnummer
 - receipt_date: Datum im Format YYYY-MM-DD
+- due_date: Fälligkeitsdatum YYYY-MM-DD (leer bei Lieferschein)
+- receipt_type: "rechnung", "lieferschein" oder "gutschrift"
 - amount_gross: Bruttobetrag als Zahl
+- amount_net: Nettobetrag als Zahl
+- tax_amount: Steuerbetrag als Zahl
 - tax_rate: Steuersatz (0, 7 oder 19)
 - category: Eine aus: ${CATEGORIES.join(', ')}
-Antworte NUR mit validem JSON.`,
+- payment_method: "Bar", "EC", "Überweisung", "Kreditkarte" oder "Sonstiges"
+- deposit_total: Summe Pfand in Euro
+- freight: Fracht/Transport in Euro
+- energy_fee: Energiekostenpauschale in Euro
+- discount_total: Rabatte in Euro
+- ai_confidence: Konfidenz der Erkennung 0-100
+
+Positionen (lines): jede Belegzeile in Belegreihenfolge
+- description: Bezeichnung wie auf dem Beleg
+- supplier_article_number: Artikelnummer des Lieferanten
+- quantity: Menge als Zahl
+- unit: Kürzel Ka, Fl, Do, Fa, Ba oder St
+- units_per_pack: Einheiten je Gebinde (ohne Angabe 1)
+- unit_price_net: Netto-Preis je Einzeleinheit (Zeilensumme ÷ (Menge × Einheiten je Gebinde))
+- line_total_net: Zeilensumme netto
+- tax_rate: Steuersatz der Zeile (0, 7 oder 19)
+- deposit_per_unit: Pfand je Einzeleinheit in Euro
+- line_kind: "artikel" für Warenzeilen, sonst "pfand", "fracht", "energie" oder "rabatt"
+Bei Lieferscheinen (receipt_type "lieferschein") alle Preisfelder leer lassen.`,
                 image_urls: [file_url],
                 response_json_schema: {
                     type: 'object',
                     properties: {
-                        supplier_name: { type: 'string' },
-                        receipt_date:  { type: 'string' },
-                        amount_gross:  { type: 'number' },
-                        tax_rate:      { type: 'number' },
-                        category:      { type: 'string' },
+                        supplier_name:          { type: 'string' },
+                        receipt_number:         { type: 'string' },
+                        receipt_date:           { type: 'string' },
+                        due_date:               { type: 'string' },
+                        receipt_type:           { type: 'string' },
+                        amount_gross:           { type: 'number' },
+                        amount_net:             { type: 'number' },
+                        tax_amount:             { type: 'number' },
+                        tax_rate:               { type: 'number' },
+                        category:               { type: 'string' },
+                        payment_method:         { type: 'string' },
+                        deposit_total:          { type: 'number' },
+                        freight:                { type: 'number' },
+                        energy_fee:             { type: 'number' },
+                        discount_total:         { type: 'number' },
+                        ai_confidence:          { type: 'number' },
+                        lines: {
+                            type: 'array',
+                            items: {
+                                type: 'object',
+                                properties: {
+                                    description:             { type: 'string' },
+                                    supplier_article_number: { type: 'string' },
+                                    quantity:                { type: 'number' },
+                                    unit:                    { type: 'string' },
+                                    units_per_pack:          { type: 'number' },
+                                    unit_price_net:          { type: 'number' },
+                                    line_total_net:          { type: 'number' },
+                                    tax_rate:                { type: 'number' },
+                                    deposit_per_unit:        { type: 'number' },
+                                    line_kind:               { type: 'string' },
+                                }
+                            }
+                        },
                     }
                 }
             });
 
-            setEditData({ ...result, file_url, status: 'freigegeben', datev_account: CATEGORY_ACCOUNT[result.category] || '4990' });
+            setEditData({
+                ...result,
+                file_url,
+                kind: result.receipt_type || 'rechnung',
+                status: 'freigegeben',
+                ai_extracted: true,
+                datev_account: CATEGORY_ACCOUNT[result.category] || '4990',
+            });
+            setLineDecisions(buildLineDecisions(result.lines, articles, result.supplier_name));
         } catch {
             toast.error('KI-Analyse fehlgeschlagen — bitte manuell ausfüllen');
+            setLineDecisions([]);
             setEditData({ file_url: previewUrl, status: 'freigegeben' });
         } finally {
             setUploading(false);
@@ -378,8 +592,16 @@ Antworte NUR mit validem JSON.`,
     };
 
     const openEdit = receipt => {
+        const meta = parseReceiptMeta(receipt);
         setSelected(receipt);
-        setEditData({ ...receipt });
+        setEditData({
+            ...receipt,
+            kind: meta.kind,
+            deposit_total: meta.deposit_total,
+            freight: meta.freight,
+            energy_fee: meta.energy_fee,
+            discount_total: meta.discount_total,
+        });
         setEditOpen(true);
     };
 
@@ -388,18 +610,21 @@ Antworte NUR mit validem JSON.`,
             toast.error('Lieferant, Datum und Betrag sind Pflichtfelder');
             return;
         }
-        createMutation.mutate({
-            ...editData,
-            datev_account: CATEGORY_ACCOUNT[editData.category] || '4990',
-            status: 'freigegeben',
-        });
+        if (duplicateReceipt) {
+            toast.warning(`Belegnummer ${duplicateReceipt.receipt_number} gibt es bei diesem Lieferanten schon`);
+        }
+        createMutation.mutate({ receipt: buildReceiptPayload(editData), decisions: lineDecisions });
     };
 
     const handleSaveEdit = () => {
         if (!selected) return;
         updateMutation.mutate({
             id: selected.id,
-            data: { ...editData, datev_account: CATEGORY_ACCOUNT[editData.category] || '4990' }
+            data: {
+                ...editData,
+                datev_account: CATEGORY_ACCOUNT[editData.category] || '4990',
+                notes: withReceiptMeta(editData.notes, editData),
+            }
         });
     };
 
@@ -515,6 +740,11 @@ Antworte NUR mit validem JSON.`,
                         ))}
                     </div>
                 )}
+
+                {/* ── Statistik ────────────────────────────────────────────── */}
+                <div className="pt-2">
+                    <ReceiptStats receipts={receipts} priceHistory={priceHistory} month={selectedMonth} />
+                </div>
             </div>
 
             {/* ── Upload-Auswahl Sheet ─────────────────────────────────────── */}
@@ -526,7 +756,7 @@ Antworte NUR mit validem JSON.`,
             />
 
             {/* ── Upload / KI / Neu-Beleg Dialog ──────────────────────────── */}
-            <Dialog open={uploadOpen} onOpenChange={o => { if (!o) { setUploadOpen(false); setPreviewUrl(null); setEditData({}); } }}>
+            <Dialog open={uploadOpen} onOpenChange={o => { if (!o) { setUploadOpen(false); setPreviewUrl(null); setEditData({}); setLineDecisions([]); } }}>
                 <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle>Neuer Beleg</DialogTitle>
@@ -565,13 +795,14 @@ Antworte NUR mit validem JSON.`,
                                     KI hat Daten erkannt — bitte prüfen und ggf. korrigieren
                                 </div>
                             )}
-                            <ReceiptForm data={editData} onChange={setEditData} />
+                            <ReceiptForm data={editData} onChange={setEditData} duplicate={duplicateReceipt} />
+                            <ReceiptLinesReview decisions={lineDecisions} articles={articles} onChange={updateDecision} />
                         </div>
                     )}
 
                     {!uploading && !aiProcessing && (
                         <DialogFooter>
-                            <Button variant="outline" onClick={() => { setUploadOpen(false); setPreviewUrl(null); setEditData({}); }}>
+                            <Button variant="outline" onClick={() => { setUploadOpen(false); setPreviewUrl(null); setEditData({}); setLineDecisions([]); }}>
                                 Abbrechen
                             </Button>
                             <Button onClick={handleSaveNew}
@@ -605,7 +836,7 @@ Antworte NUR mit validem JSON.`,
                                 )}
                             </div>
                         )}
-                        <ReceiptForm data={editData} onChange={setEditData} />
+                        <ReceiptForm data={editData} onChange={setEditData} duplicate={duplicateReceipt} />
                     </div>
                     <DialogFooter className="gap-2 flex-row">
                         <Button variant="outline" size="sm"
