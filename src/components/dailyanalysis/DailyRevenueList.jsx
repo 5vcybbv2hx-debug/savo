@@ -52,7 +52,7 @@ function buildDayData(rev, timeEntries, tipDistributions, employeeMap, salaryHis
         ratio,
         hasWarning,
         hasPDF: !!rev.pdf_url,
-        tips: tips?.total_tips || 0,
+        tips: rev.revenue_tips || 0,
         tipPercentage: tips?.tip_percentage || 0,
         tipDistribution: tips || null,
         _searchText: [

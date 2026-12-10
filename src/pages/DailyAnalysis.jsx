@@ -9,7 +9,7 @@ import { usePermissions } from '@/components/auth/usePermissions';
 import PermissionDenied from '@/components/auth/PermissionDenied';
 import { Input } from '@/components/ui/input';
 import { Upload, DollarSign, Users, Gift, Loader2, ChevronLeft, ChevronRight, CalendarDays, RefreshCw, CheckCircle2, TrendingDown, Info, Pencil, Check, X, ChevronDown, ChevronUp, ArrowDownToLine, MoreHorizontal, BookOpen } from 'lucide-react';
-import { format, parseISO, addDays, subDays, isToday, getDay } from 'date-fns';
+import { format, parseISO, addDays, subDays, subMonths, isToday, getDay } from 'date-fns';
 import { Activity, History } from 'lucide-react';
 import BusynessBackfill from '@/components/dailyanalysis/BusynessBackfill';
 import { de } from 'date-fns/locale';
@@ -19,6 +19,8 @@ import VoucherPayoutHint from '@/components/dailyanalysis/VoucherPayoutHint.jsx'
 import BestellberichtImport from '@/components/dailyanalysis/BestellberichtImport.jsx';
 import StaffDrinkInvoiceCard from '@/components/dailyanalysis/StaffDrinkInvoiceCard.jsx';
 import TipCalculator from '@/components/dailyanalysis/TipCalculator.jsx';
+import { fetchUntilDateCovered } from '@/lib/adaptiveFetch';
+import { splitEvenly, tipsOf } from '@/lib/tips';
 import DailyRevenueList from '@/components/dailyanalysis/DailyRevenueList.jsx';
 import InsightsPanel from '@/components/dailyanalysis/InsightsPanel.jsx';
 import PeriodAnalysis from '@/components/dailyanalysis/PeriodAnalysis.jsx';
@@ -73,9 +75,24 @@ export default function DailyAnalysis() {
     // Reibungs-Log: Tagesabschluss von Öffnen bis Speichern (Ins Kassenbuch)
     const closingFlow = useFrictionFlow('tagesabschluss');
 
+    // Z-Abschläge: kein festes Limit mehr — das Fenster wächst selbstständig mit
+    // (fetchUntilDateCovered), damit auch ältere Tage geladen werden.
+    const revenueHistoryFrom = useMemo(() => format(subMonths(new Date(), 24), 'yyyy-MM-dd'), []);
     const { data: dailyRevenues = [] } = useQuery({
         queryKey: ['daily-revenues'],
-        queryFn: () => base44.entities.DailyRevenue.list('-date', 180),
+        queryFn: () => fetchUntilDateCovered(
+            (limit) => base44.entities.DailyRevenue.list('-date', limit),
+            revenueHistoryFrom,
+            format(new Date(), 'yyyy-MM-dd')
+        ),
+        staleTime: 2 * 60 * 1000,
+    });
+
+    // Gewählter Tag zusätzlich direkt abrufen — der Datensatz ist damit auch dann da,
+    // wenn er außerhalb des geladenen Fensters liegt.
+    const { data: selectedDayRevenues = [] } = useQuery({
+        queryKey: ['daily-revenues', 'day', selectedDate],
+        queryFn: () => base44.entities.DailyRevenue.filter({ date: selectedDate }),
         staleTime: 2 * 60 * 1000,
     });
 
@@ -129,7 +146,17 @@ export default function DailyAnalysis() {
 
     const { data: tipDistributions = [] } = useQuery({
         queryKey: ['tip-distributions'],
-        queryFn: () => base44.entities.TipDistribution.list('-date', 180),
+        queryFn: () => fetchUntilDateCovered(
+            (limit) => base44.entities.TipDistribution.list('-date', limit),
+            revenueHistoryFrom,
+            format(new Date(), 'yyyy-MM-dd')
+        ),
+        staleTime: 2 * 60 * 1000,
+    });
+
+    const { data: selectedDayTipDistributions = [] } = useQuery({
+        queryKey: ['tip-distributions', 'day', selectedDate],
+        queryFn: () => base44.entities.TipDistribution.filter({ date: selectedDate }),
         staleTime: 2 * 60 * 1000,
     });
 
@@ -167,7 +194,7 @@ export default function DailyAnalysis() {
         return timeEntry.date;
     };
 
-    const todayRevenue = dailyRevenues.find(dr => dr.date === selectedDate);
+    const todayRevenue = selectedDayRevenues[0] || dailyRevenues.find(dr => dr.date === selectedDate);
 
     // Smart-Engine-Empfehlung für dieses Datum (kosmetisch — gleiche historische
     // Basis wie SmartStaffingSuggestions: gleicher Wochentag ±14 Tage Vorjahr).
@@ -203,7 +230,7 @@ export default function DailyAnalysis() {
         return Math.round(avg);
     }, [dailyRevenues, shifts, selectedDate]);
 
-    const todayTipDistribution = tipDistributions.find(td => td.date === selectedDate);
+    const todayTipDistribution = selectedDayTipDistributions[0] || tipDistributions.find(td => td.date === selectedDate);
     const todaySalesReport = salesReports.find(sr => sr.report_date === selectedDate && sr.processing_status === 'completed');
     const employeeMap = useMemo(() => new Map(employees.map(emp => [emp.id, emp])), [employees]);
 
@@ -380,6 +407,19 @@ export default function DailyAnalysis() {
     const dailyRatio = revenue > 0 ? (dailyLaborCost / revenue) * 100 : null;
 
     const staffCount = new Set(todayTimeEntriesWithRates.map(te => te.employee_id)).size;
+
+    // Trinkgeld ausschließlich aus dem echten Kassenbericht (DailyRevenue.revenue_tips).
+    // Fehlt der Wert, wird nichts geschätzt.
+    const todayTips = tipsOf(todayRevenue);
+    const tipPeople = useMemo(() => {
+        const map = new Map();
+        todayTimeEntriesWithRates.forEach(te => {
+            if (te.employee_id) map.set(te.employee_id, te.employee_name || te.employee_id);
+        });
+        return [...map.entries()].map(([employee_id, employee_name]) => ({ employee_id, employee_name }));
+    }, [todayTimeEntriesWithRates]);
+    const tipPeopleCount = tipPeople.length || staffCount;
+    const tipPerPerson = todayTips && tipPeopleCount > 0 ? todayTips / tipPeopleCount : null;
 
     // ── Auto-Vorausfüllen von is_vacation aus BW-Schulferien ──────────────────────
     // Beim Öffnen eines Tages: wenn eine Schulferienspanne vorliegt und die
@@ -662,21 +702,38 @@ export default function DailyAnalysis() {
             {/* KPI Grid */}
             <div className="grid grid-cols-2 gap-3">
                 {/* Revenue */}
-                <KpiCard icon={DollarSign} label="Tagesumsatz" value={revenue > 0 ? `${revenue.toFixed(2)} €` : '–'} color="text-status-ok"
-                    sub={todayRevenue?.revenue_cash ? `Bar: ${todayRevenue.revenue_cash.toFixed(2)} €` : undefined}>
+                <KpiCard icon={DollarSign} label="Tagesumsatz" value={`${revenue.toFixed(2)} €`} color="text-status-ok"
+                    sub={todayRevenue ? undefined : 'Z-Abschlag nicht erfasst'}>
+                    {todayRevenue && (
+                        <div className="mt-2 grid grid-cols-3 gap-1 text-center">
+                            <div>
+                                <p className="text-[10px] text-muted-foreground">Bar</p>
+                                <p className="text-[11.5px] font-semibold text-foreground">{(todayRevenue.revenue_cash || 0).toFixed(2)} €</p>
+                            </div>
+                            <div>
+                                <p className="text-[10px] text-muted-foreground">Karte</p>
+                                <p className="text-[11.5px] font-semibold text-foreground">{(todayRevenue.revenue_ec || 0).toFixed(2)} €</p>
+                            </div>
+                            <div>
+                                <p className="text-[10px] text-muted-foreground">Eigenbedarf</p>
+                                <p className="text-[11.5px] font-semibold text-foreground">{(todayRevenue.own_consumption || 0).toFixed(2)} €</p>
+                            </div>
+                        </div>
+                    )}
                     <Button size="sm" variant="outline" className="mt-2 w-full h-8 text-xs" onClick={() => setUploadModalOpen(true)}>
                         <Upload className="w-3 h-3 mr-1" /> Z-Abschlag
                     </Button>
-
                 </KpiCard>
 
                 {/* Tip */}
-                <KpiCard icon={Gift} label="Trinkgeld" value={todayTipDistribution ? `${todayTipDistribution.total_tips.toFixed(2)} €` : '–'} color="text-primary"
-                    sub={todayTipDistribution ? `${todayTipDistribution.tip_per_person.toFixed(2)} € / Person` : undefined}>
+                <KpiCard icon={Gift} label="Trinkgeld" value={todayTips ? `${todayTips.toFixed(2)} €` : '–'} color="text-primary"
+                    sub={todayTips
+                        ? (tipPerPerson ? `${tipPerPerson.toFixed(2)} € / Person` : 'Keine Personen erfasst')
+                        : 'Trinkgeld nicht erfasst'}>
                     <Button size="sm" variant="outline" className="mt-2 w-full h-8 text-xs"
                         onClick={() => setTipCalculatorOpen(true)}
-                        disabled={!todayRevenue || todayTimeEntriesWithRates.length === 0}>
-                        <Gift className="w-3 h-3 mr-1" /> Berechnen
+                        disabled={!todayRevenue}>
+                        <Gift className="w-3 h-3 mr-1" /> Verteilen
                     </Button>
                 </KpiCard>
 
@@ -929,7 +986,7 @@ export default function DailyAnalysis() {
             )}
 
             {/* Revenue breakdown */}
-            {todayRevenue && (todayRevenue.revenue_cash || todayRevenue.revenue_ec || todayRevenue.vat || todayRevenue.own_consumption || todayRevenue.revenue_voucher || todayRevenue.revenue_external || todayRevenue.revenue_tips) && (
+            {todayRevenue && (
                 <Card className="bg-card border-border">
                     <CardHeader className="pb-2 pt-4 px-4">
                         <CardTitle className="text-[12px] font-medium text-muted-foreground">Umsatz Aufschlüsselung</CardTitle>
@@ -1102,7 +1159,7 @@ export default function DailyAnalysis() {
             )}
 
             {/* Tip distribution */}
-            {todayTipDistribution && (
+            {todayTips != null && (
                 <Card className="bg-card border-border">
                     <CardHeader className="pb-2 pt-4 px-4">
                         <CardTitle className="text-[12px] font-medium text-muted-foreground flex items-center gap-1.5">
@@ -1112,16 +1169,19 @@ export default function DailyAnalysis() {
                     <CardContent className="px-4 pb-4 space-y-2">
                         <Alert className="bg-primary/20 border-primary py-2">
                             <AlertDescription className="text-primary text-xs">
-                                {todayTipDistribution.tip_percentage}% von {todayTipDistribution.total_revenue.toFixed(2)} €
-                                = {todayTipDistribution.total_tips.toFixed(2)} € für {todayTipDistribution.employee_count} Personen
+                                {todayTips.toFixed(2)} € Trinkgeld aus dem Kassenbericht für {tipPeopleCount} {tipPeopleCount === 1 ? 'Person' : 'Personen'}
+                                {tipPerPerson ? ` · ${tipPerPerson.toFixed(2)} € / Person` : ''}
                             </AlertDescription>
                         </Alert>
-                        {todayTipDistribution.distribution_details?.map((detail, idx) => (
-                            <div key={idx} className="flex items-center justify-between py-2 border-b border-border/40 last:border-0">
+                        {splitEvenly(todayTips, tipPeople).map(detail => (
+                            <div key={detail.employee_id} className="flex items-center justify-between py-2 border-b border-border/40 last:border-0">
                                 <span className="text-sm font-medium text-foreground">{detail.employee_name}</span>
                                 <span className="font-bold text-primary">{detail.tip_amount.toFixed(2)} €</span>
                             </div>
                         ))}
+                        {tipPeople.length === 0 && (
+                            <p className="text-xs text-muted-foreground">Keine gestempelten Personen für diesen Tag erfasst.</p>
+                        )}
                     </CardContent>
                 </Card>
             )}
@@ -1152,9 +1212,11 @@ export default function DailyAnalysis() {
                 open={tipCalculatorOpen}
                 onOpenChange={setTipCalculatorOpen}
                 date={selectedDate}
-                revenue={todayRevenue?.revenue || 0}
+                revenue={revenue}
+                revenueTips={todayTips}
                 staffCount={staffCount}
-                timeEntries={todayTimeEntriesWithRates}
+                people={tipPeople}
+                existing={todayTipDistribution}
                 onSuccess={() => queryClient.invalidateQueries({ queryKey: ['tip-distributions'] })}
             />
 
