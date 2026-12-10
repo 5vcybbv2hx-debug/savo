@@ -23,7 +23,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
     Camera, Upload, Sparkles, Receipt, Trash2, ExternalLink,
-    Plus, Search, X, ChevronLeft, ChevronRight, ImageOff, Pencil, AlertCircle
+    Plus, Search, X, ChevronLeft, ChevronRight, ImageOff, Pencil, AlertCircle, Files
 } from 'lucide-react';
 import { format, subMonths, addMonths } from 'date-fns';
 import { de } from 'date-fns/locale';
@@ -32,6 +32,8 @@ import { cn } from '@/lib/utils';
 import { recordPriceChange } from '@/lib/priceHistoryUtils';
 import ReceiptLinesReview from '@/components/accounting/receipts/ReceiptLinesReview';
 import ReceiptStats from '@/components/accounting/receipts/ReceiptStats';
+import ReceiptPages from '@/components/accounting/receipts/ReceiptPages';
+import ReceiptPagesDialog from '@/components/accounting/receipts/ReceiptPagesDialog';
 import {
     buildLineDecisions, isExpenseReceipt, kindLabel, lineUnitsPerPack,
     parseReceiptMeta, receiptTypeForKind, withReceiptMeta,
@@ -154,7 +156,7 @@ function ReceiptForm({ data, onChange, duplicate }) {
 }
 
 // ── Beleg-Karte ───────────────────────────────────────────────────────────────
-function ReceiptCard({ receipt, onEdit, onDelete }) {
+function ReceiptCard({ receipt, onEdit, onDelete, extraPages = [], onOpenPages }) {
     const hasImage = !!receipt.file_url;
     const isImage  = hasImage && !receipt.file_url.endsWith('.pdf');
 
@@ -188,6 +190,12 @@ function ReceiptCard({ receipt, onEdit, onDelete }) {
                         <span className="ml-1.5 text-status-warn/80 font-medium">· kein Bild</span>
                     )}
                 </p>
+                {extraPages.length > 0 && (
+                    <button onClick={e => { e.stopPropagation(); onOpenPages(); }}
+                        className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline">
+                        <Files className="w-3 h-3" /> {extraPages.length + 1} Seiten
+                    </button>
+                )}
             </div>
 
             {/* Externer Link bei PDF */}
@@ -215,7 +223,7 @@ function ReceiptCard({ receipt, onEdit, onDelete }) {
 }
 
 // ── Upload-Auswahl Sheet ──────────────────────────────────────────────────────
-function UploadSheet({ open, onClose, onFile, onManual }) {
+function UploadSheet({ open, onClose, onFile, onManual, pageOnly = false }) {
     const cameraRef = useRef();
     const fileRef   = useRef();
 
@@ -238,7 +246,7 @@ function UploadSheet({ open, onClose, onFile, onManual }) {
                             </div>
                         </div>
                         <input ref={cameraRef} type="file" accept="image/*" capture="environment"
-                            onChange={e => { onClose(); onFile(e.target.files?.[0]); }}
+                            onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; onClose(); onFile(f); }}
                             className="hidden" />
                     </label>
 
@@ -254,21 +262,23 @@ function UploadSheet({ open, onClose, onFile, onManual }) {
                             </div>
                         </div>
                         <input ref={fileRef} type="file" accept="image/*,application/pdf"
-                            onChange={e => { onClose(); onFile(e.target.files?.[0]); }}
+                            onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; onClose(); onFile(f); }}
                             className="hidden" />
                     </label>
 
-                    {/* Manuell */}
-                    <button onClick={() => { onClose(); onManual(); }}
-                        className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl border border-border hover:bg-accent/30 transition-all min-h-[56px]">
-                        <div className="w-9 h-9 rounded-xl bg-secondary flex items-center justify-center shrink-0">
-                            <Pencil className="w-4 h-4 text-muted-foreground" />
-                        </div>
-                        <div className="text-left">
-                            <p className="text-sm font-semibold text-foreground">Manuell eingeben</p>
-                            <p className="text-xs text-muted-foreground">Ohne Bild — Daten direkt eintippen</p>
-                        </div>
-                    </button>
+                    {/* Manuell — nur beim Start eines neuen Belegs */}
+                    {!pageOnly && (
+                        <button onClick={() => { onClose(); onManual(); }}
+                            className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl border border-border hover:bg-accent/30 transition-all min-h-[56px]">
+                            <div className="w-9 h-9 rounded-xl bg-secondary flex items-center justify-center shrink-0">
+                                <Pencil className="w-4 h-4 text-muted-foreground" />
+                            </div>
+                            <div className="text-left">
+                                <p className="text-sm font-semibold text-foreground">Manuell eingeben</p>
+                                <p className="text-xs text-muted-foreground">Ohne Bild — Daten direkt eintippen</p>
+                            </div>
+                        </button>
+                    )}
                 </div>
             </DialogContent>
         </Dialog>
@@ -292,8 +302,12 @@ export default function AccountingReceipts() {
     const [editData,      setEditData]      = useState({});
     const [uploading,     setUploading]     = useState(false);
     const [aiProcessing,  setAiProcessing]  = useState(false);
-    const [previewUrl,    setPreviewUrl]    = useState(null);
     const [lineDecisions, setLineDecisions] = useState([]);
+    // Mehrseitige Belege: gesammelte Seiten vor dem Auslesen
+    const [pages,         setPages]         = useState([]);
+    const [step,          setStep]          = useState('form'); // 'pages' | 'form'
+    const [addingPage,    setAddingPage]    = useState(false);
+    const [pagesTarget,   setPagesTarget]   = useState(null);
 
     // ── Query ─────────────────────────────────────────────────────────────────
     const { data: receipts = [] } = useQuery({
@@ -313,6 +327,27 @@ export default function AccountingReceipts() {
         queryFn:  () => base44.entities.PriceHistory.list('-created_date', 10),
         staleTime: STALE.MEDIUM,
     });
+
+    // Weitere Seiten gespeicherter Belege (als Dokument am Beleg verknüpft)
+    const { data: receiptDocuments = [] } = useQuery({
+        queryKey: ['accounting-receipt-documents'],
+        queryFn:  () => base44.entities.Document
+            .filter({ category: 'beleg', linked_entity_type: 'AccountingReceipt' }, { limit: 500 })
+            .then(res => res?.items ?? res ?? []),
+        staleTime: STALE.MEDIUM,
+    });
+
+    const extraPagesByReceipt = useMemo(() => {
+        const map = {};
+        receiptDocuments.forEach(doc => {
+            if (!doc.linked_entity_id) return;
+            (map[doc.linked_entity_id] ||= []).push(doc);
+        });
+        Object.values(map).forEach(list =>
+            list.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'de', { numeric: true }))
+        );
+        return map;
+    }, [receiptDocuments]);
 
     // ── Beleg-Payload ────────────────────────────────────────────────────────
     const buildReceiptPayload = d => ({
@@ -407,19 +442,37 @@ export default function AccountingReceipts() {
     };
 
     // ── Mutations ─────────────────────────────────────────────────────────────
+    // Weitere Seiten als Dokumente an den gespeicherten Beleg hängen
+    const createPageDocuments = async (receiptRecord, pageList) => {
+        const extra = (pageList || []).slice(1);
+        if (extra.length === 0) return;
+        const label = receiptRecord.receipt_number || receiptRecord.receipt_date || format(new Date(), 'yyyy-MM-dd');
+        await Promise.all(extra.map((page, index) => base44.entities.Document.create({
+            name: `Beleg ${label} Seite ${index + 2}`,
+            file_url: page.url,
+            category: 'beleg',
+            linked_entity_type: 'AccountingReceipt',
+            linked_entity_id: receiptRecord.id,
+            linked_entity_name: label,
+        })));
+    };
+
     const createMutation = useMutation({
-        mutationFn: async ({ receipt, decisions }) => {
+        mutationFn: async ({ receipt, decisions, pageList }) => {
             const created = await base44.entities.AccountingReceipt.create(receipt);
+            await createPageDocuments(created, pageList);
             await applyPriceUpdates(decisions, receipt);
             return created;
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['accounting-receipts'] });
+            queryClient.invalidateQueries({ queryKey: ['accounting-receipt-documents'] });
             queryClient.invalidateQueries({ queryKey: ['articles'] });
             queryClient.invalidateQueries({ queryKey: ['price-history', 'recent'] });
             setUploadOpen(false);
             setEditData({});
-            setPreviewUrl(null);
+            setPages([]);
+            setStep('form');
             setLineDecisions([]);
             toast.success('Beleg gespeichert');
         },
@@ -478,21 +531,42 @@ export default function AccountingReceipts() {
         return cats.sort();
     }, [monthReceipts]);
 
-    // ── Datei-Upload + KI ─────────────────────────────────────────────────────
-    const handleFileUpload = async file => {
+    // ── Seiten sammeln ────────────────────────────────────────────────────────
+    const handleFileUpload = async (file, append = false) => {
         if (!file) return;
+        setAddingPage(false);
         setUploading(true);
         setUploadOpen(true);
-        setEditData({ receipt_date: format(new Date(), 'yyyy-MM-dd'), tax_rate: 19 });
+        setStep('pages');
+        if (!append) {
+            setPages([]);
+            setLineDecisions([]);
+            setEditData({ receipt_date: format(new Date(), 'yyyy-MM-dd'), tax_rate: 19 });
+        }
 
         try {
             const { file_url } = await base44.integrations.Core.UploadFile({ file });
-            setPreviewUrl(file_url);
+            setPages(prev => [...prev, { url: file_url }]);
+        } catch {
+            toast.error('Upload fehlgeschlagen');
+        } finally {
             setUploading(false);
-            setAiProcessing(true);
+        }
+    };
 
+    const removePage = index => setPages(prev => prev.filter((_, i) => i !== index));
+
+    // ── Alle Seiten gemeinsam auslesen ────────────────────────────────────────
+    const handleExtract = async () => {
+        if (pages.length === 0) return;
+        const file_url = pages[0].url;
+        setAiProcessing(true);
+
+        try {
             const result = await base44.integrations.Core.InvokeLLM({
                 prompt: `Du bist ein Buchhalter. Lies diesen Lieferantenbeleg vollständig aus und antworte NUR mit validem JSON.
+
+Du bekommst alle Seiten EINES einzigen Belegs in der richtigen Reihenfolge. Behandle sie als einen Beleg: Die Kopfdaten (Lieferant, Belegnummer, Datum, Summen) stehen nur einmal, auch wenn sie auf weiteren Seiten als Übertrag oder Zwischensumme wiederholt werden. Positionen gehören über Seitengrenzen zusammen und werden in Seitenreihenfolge zu einer einzigen Liste (lines) zusammengeführt — keine Übertrag-Zeilen, keine Zwischensummen.
 
 Kopf:
 - supplier_name: Firmenname des Ausstellers
@@ -524,7 +598,7 @@ Positionen (lines): jede Belegzeile in Belegreihenfolge
 - deposit_per_unit: Pfand je Einzeleinheit in Euro
 - line_kind: "artikel" für Warenzeilen, sonst "pfand", "fracht", "energie" oder "rabatt"
 Bei Lieferscheinen (receipt_type "lieferschein") alle Preisfelder leer lassen.`,
-                image_urls: [file_url],
+                image_urls: pages.map(p => p.url),
                 response_json_schema: {
                     type: 'object',
                     properties: {
@@ -575,20 +649,30 @@ Bei Lieferscheinen (receipt_type "lieferschein") alle Preisfelder leer lassen.`,
                 datev_account: CATEGORY_ACCOUNT[result.category] || '4990',
             });
             setLineDecisions(buildLineDecisions(result.lines, articles, result.supplier_name));
+            setStep('form');
         } catch {
             toast.error('KI-Analyse fehlgeschlagen — bitte manuell ausfüllen');
             setLineDecisions([]);
-            setEditData({ file_url: previewUrl, status: 'freigegeben' });
+            setEditData(prev => ({ ...prev, file_url, status: 'freigegeben' }));
+            setStep('form');
         } finally {
-            setUploading(false);
             setAiProcessing(false);
         }
     };
 
     const handleManual = () => {
-        setPreviewUrl(null);
+        setPages([]);
+        setStep('form');
         setEditData({ receipt_date: format(new Date(), 'yyyy-MM-dd'), tax_rate: 19, status: 'freigegeben' });
         setUploadOpen(true);
+    };
+
+    const resetNewReceipt = () => {
+        setUploadOpen(false);
+        setPages([]);
+        setStep('form');
+        setEditData({});
+        setLineDecisions([]);
     };
 
     const openEdit = receipt => {
@@ -613,7 +697,11 @@ Bei Lieferscheinen (receipt_type "lieferschein") alle Preisfelder leer lassen.`,
         if (duplicateReceipt) {
             toast.warning(`Belegnummer ${duplicateReceipt.receipt_number} gibt es bei diesem Lieferanten schon`);
         }
-        createMutation.mutate({ receipt: buildReceiptPayload(editData), decisions: lineDecisions });
+        createMutation.mutate({
+            receipt: buildReceiptPayload({ ...editData, file_url: pages[0]?.url || editData.file_url }),
+            decisions: lineDecisions,
+            pageList: pages,
+        });
     };
 
     const handleSaveEdit = () => {
@@ -734,6 +822,8 @@ Bei Lieferscheinen (receipt_type "lieferschein") alle Preisfelder leer lassen.`,
                             <ReceiptCard
                                 key={r.id}
                                 receipt={r}
+                                extraPages={extraPagesByReceipt[r.id] || []}
+                                onOpenPages={() => setPagesTarget(r)}
                                 onEdit={() => openEdit(r)}
                                 onDelete={() => setDeleteTarget(r.id)}
                             />
@@ -750,13 +840,14 @@ Bei Lieferscheinen (receipt_type "lieferschein") alle Preisfelder leer lassen.`,
             {/* ── Upload-Auswahl Sheet ─────────────────────────────────────── */}
             <UploadSheet
                 open={sheetOpen}
-                onClose={() => setSheetOpen(false)}
-                onFile={handleFileUpload}
+                pageOnly={addingPage}
+                onClose={() => { setSheetOpen(false); setAddingPage(false); }}
+                onFile={file => handleFileUpload(file, addingPage)}
                 onManual={handleManual}
             />
 
-            {/* ── Upload / KI / Neu-Beleg Dialog ──────────────────────────── */}
-            <Dialog open={uploadOpen} onOpenChange={o => { if (!o) { setUploadOpen(false); setPreviewUrl(null); setEditData({}); setLineDecisions([]); } }}>
+            {/* ── Seiten sammeln / KI / Neu-Beleg Dialog ──────────────────── */}
+            <Dialog open={uploadOpen} onOpenChange={o => { if (!o) resetNewReceipt(); }}>
                 <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle>Neuer Beleg</DialogTitle>
@@ -776,17 +867,30 @@ Bei Lieferscheinen (receipt_type "lieferschein") alle Preisfelder leer lassen.`,
                                 </p>
                             </div>
                         </div>
+                    ) : step === 'pages' ? (
+                        <ReceiptPages
+                            pages={pages}
+                            onAdd={() => { setAddingPage(true); setSheetOpen(true); }}
+                            onRemove={removePage}
+                            onExtract={handleExtract}
+                            busy={uploading || aiProcessing}
+                        />
                     ) : (
                         <div className="space-y-4 py-1">
-                            {/* Bild-Vorschau */}
-                            {previewUrl && (
-                                <div className="relative">
-                                    <img src={previewUrl} alt="Beleg"
-                                        className="w-full h-40 object-contain rounded-xl border border-border/50 bg-secondary/20" />
-                                    <a href={previewUrl} target="_blank" rel="noopener noreferrer"
-                                        className="absolute top-2 right-2 bg-background/80 backdrop-blur px-2 py-1 rounded-lg text-xs text-primary flex items-center gap-1">
-                                        <ExternalLink className="w-3 h-3" />
-                                    </a>
+                            {/* Seiten-Vorschau */}
+                            {pages.length > 0 && (
+                                <div className="flex gap-1.5 overflow-x-auto scrollbar-hide">
+                                    {pages.map((page, index) => (
+                                        <a key={`${page.url}-${index}`} href={page.url} target="_blank" rel="noopener noreferrer"
+                                            className="relative shrink-0 w-14 h-16 rounded-lg border border-border/50 bg-secondary/20 overflow-hidden flex items-center justify-center">
+                                            {page.url.toLowerCase().endsWith('.pdf')
+                                                ? <Receipt className="w-4 h-4 text-primary" />
+                                                : <img src={page.url} alt={`Seite ${index + 1}`} className="w-full h-full object-cover" />}
+                                            <span className="absolute bottom-0 left-0 right-0 bg-background/85 backdrop-blur text-[9px] font-semibold text-center text-foreground">
+                                                {index + 1}
+                                            </span>
+                                        </a>
+                                    ))}
                                 </div>
                             )}
                             {editData.supplier_name && (
@@ -800,9 +904,9 @@ Bei Lieferscheinen (receipt_type "lieferschein") alle Preisfelder leer lassen.`,
                         </div>
                     )}
 
-                    {!uploading && !aiProcessing && (
+                    {!uploading && !aiProcessing && step === 'form' && (
                         <DialogFooter>
-                            <Button variant="outline" onClick={() => { setUploadOpen(false); setPreviewUrl(null); setEditData({}); setLineDecisions([]); }}>
+                            <Button variant="outline" onClick={resetNewReceipt}>
                                 Abbrechen
                             </Button>
                             <Button onClick={handleSaveNew}
@@ -852,6 +956,14 @@ Bei Lieferscheinen (receipt_type "lieferschein") alle Preisfelder leer lassen.`,
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+
+            {/* ── Seiten eines Belegs ──────────────────────────────────────── */}
+            <ReceiptPagesDialog
+                open={!!pagesTarget}
+                onClose={() => setPagesTarget(null)}
+                receipt={pagesTarget}
+                extraPages={pagesTarget ? (extraPagesByReceipt[pagesTarget.id] || []) : []}
+            />
 
             {/* ── Delete Confirm ───────────────────────────────────────────── */}
             <AlertDialog open={!!deleteTarget} onOpenChange={o => !o && setDeleteTarget(null)}>
