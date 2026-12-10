@@ -4,11 +4,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AlertTriangle } from 'lucide-react';
+import { conflictTitle, describeDuplicate, findSaveConflicts, isHardBlock } from '@/lib/timeEntryDuplicates';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { haptics } from "@/components/utils/haptics";
 
-export default function TimeEntryModal({ open, onClose, entry, currentEmployee, allEmployees, isManager, onSave }) {
+export default function TimeEntryModal({ open, onClose, entry, currentEmployee, allEmployees, isManager, onSave, existingEntries = [] }) {
+    // Dubletten-Warnung vor dem Speichern
+    const [conflicts, setConflicts] = useState(null);
+    const [pendingData, setPendingData] = useState(null);
     const [formData, setFormData] = useState({
         employee_id: '',
         employee_name: '',
@@ -84,9 +89,36 @@ export default function TimeEntryModal({ open, onClose, entry, currentEmployee, 
             total_hours: totalHours
         };
         
+        const found = findSaveConflicts(
+            { ...dataToSave, source_clock_entry_id: entry?.source_clock_entry_id },
+            existingEntries,
+            entry?.id
+        );
+        if (found.length > 0) {
+            setConflicts(found);
+            setPendingData(dataToSave);
+            return;
+        }
+
         haptics.light();
         onSave(dataToSave, entry?.id);
     };
+
+    const closeConflict = () => {
+        setConflicts(null);
+        setPendingData(null);
+    };
+
+    const forceSave = () => {
+        if (!pendingData) return;
+        const data = pendingData;
+        closeConflict();
+        haptics.light();
+        onSave(data, entry?.id);
+    };
+
+    const hardBlocked = isHardBlock(conflicts || []);
+    const canForceSave = isManager && !hardBlocked;
 
     const handleEmployeeChange = (employeeId) => {
         const employee = allEmployees.find(e => e.id === employeeId);
@@ -102,7 +134,8 @@ export default function TimeEntryModal({ open, onClose, entry, currentEmployee, 
     const totalHours = calculateHours();
 
     return (
-        <Dialog open={open} onOpenChange={onClose}>
+        <>
+        <Dialog open={open} onOpenChange={() => { closeConflict(); onClose(); }}>
             <DialogContent className="sm:max-w-md">
                 <DialogHeader>
                     <DialogTitle>{entry?.id ? 'Zeiteintrag bearbeiten' : 'Neuer Zeiteintrag'}</DialogTitle>
@@ -241,5 +274,44 @@ export default function TimeEntryModal({ open, onClose, entry, currentEmployee, 
                 </form>
             </DialogContent>
         </Dialog>
+
+        {/* ── Dubletten-Warnung ─────────────────────────────────────────── */}
+        <Dialog open={!!conflicts} onOpenChange={(o) => { if (!o) closeConflict(); }}>
+            <DialogContent className="sm:max-w-sm">
+                <DialogHeader>
+                    <DialogTitle className="flex items-start gap-2 text-[15px] leading-snug">
+                        <AlertTriangle className="w-4 h-4 text-status-warn shrink-0 mt-0.5" />
+                        {conflicts?.[0] ? conflictTitle(conflicts[0]) : 'Dublette'}
+                    </DialogTitle>
+                </DialogHeader>
+
+                <div className="space-y-2 text-[13.5px]">
+                    {conflicts?.slice(1).map((c, i) => (
+                        <p key={i} className="rounded-xl bg-status-warn/10 px-3 py-2 text-status-warn">
+                            {describeDuplicate(c.reason, c.other)}
+                        </p>
+                    ))}
+                    {!canForceSave && (
+                        <p className="text-[12px] text-muted-foreground">
+                            {hardBlocked
+                                ? 'Dieser Eintrag ist eine Dublette und kann nicht gespeichert werden.'
+                                : 'Nur Manager können den Eintrag trotzdem speichern.'}
+                        </p>
+                    )}
+                </div>
+
+                <DialogFooter className="gap-2">
+                    <Button variant="outline" onClick={closeConflict} className="flex-1">
+                        Abbrechen
+                    </Button>
+                    {canForceSave && (
+                        <Button onClick={forceSave} className="flex-1">
+                            Trotzdem speichern
+                        </Button>
+                    )}
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+        </>
     );
 }

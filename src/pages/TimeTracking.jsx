@@ -28,6 +28,7 @@ import { toast } from 'sonner';
 import { useCurrentEmployee } from '@/hooks/useCurrentEmployee';
 import { createNotification } from '@/utils/createNotification';
 import TimeEntryModal from '@/components/timetracking/TimeEntryModal';
+import { findDuplicates, describeDuplicate } from '@/lib/timeEntryDuplicates';
 import MonthlyReportExport from '@/components/timetracking/MonthlyReportExport';
 import { MinijobTeamSummary } from '@/components/timetracking/MinijobLimitCards';
 import PayrollReportSender from '@/components/reports/PayrollReportSender';
@@ -60,6 +61,9 @@ export default function TimeTracking() {
     const [filterEmployee, setFilterEmployee] = useState('');
     const [filterStatus, setFilterStatus] = useState('');
     const [filterDate, setFilterDate] = useState('');
+    // Dubletten: Zähler-Filter und Info-Hinweis
+    const [showDuplicatesOnly, setShowDuplicatesOnly] = useState(false);
+    const [duplicateInfo, setDuplicateInfo] = useState(null);
     const [shiftSummary, setShiftSummary] = useState(null);
     // Bestätigungs-Dialog statt confirm()
     const [clockOutAllDialog, setClockOutAllDialog] = useState(false);
@@ -559,6 +563,10 @@ export default function TimeTracking() {
         ? timeEntries
         : timeEntries.filter(e => e.employee_id === currentEmployee?.id);
 
+    // Mögliche Dubletten (Überschneidung, gleiche Zeiten, gleicher Stempel-Vorgang)
+    const duplicateCheck = useMemo(() => findDuplicates(visibleEntries), [visibleEntries]);
+    const duplicateIds = useMemo(() => new Set(Object.keys(duplicateCheck.byEntry)), [duplicateCheck]);
+
     // Pause wird bei SAVO bis 45 Min pro Schicht mitbezahlt → angezeigte/bezahlte Stunden inkl. gedeckelter Pause.
     // total_hours in der DB bleibt netto (ArbZG); hier wird break_minutes/60 wieder addiert.
     const paidHoursOf = (e) => (e.total_hours || 0) + Math.min(e.break_minutes || 0, 45) / 60;
@@ -584,10 +592,11 @@ export default function TimeTracking() {
     }).reduce((s, e) => s + paidHoursOf(e), 0);
 
     const filteredEntries = visibleEntries.filter(e => {
-        const matchEmployee = !filterEmployee || e.employee_name === filterEmployee;
-        const matchStatus   = !filterStatus   || e.status === filterStatus;
-        const matchDate     = !filterDate     || e.date === filterDate;
-        return matchEmployee && matchStatus && matchDate;
+        const matchEmployee  = !filterEmployee || e.employee_name === filterEmployee;
+        const matchStatus    = !filterStatus   || e.status === filterStatus;
+        const matchDate      = !filterDate     || e.date === filterDate;
+        const matchDuplicate = !showDuplicatesOnly || duplicateIds.has(e.id);
+        return matchEmployee && matchStatus && matchDate && matchDuplicate;
     });
 
     // Fehlende Namen dürfen die Liste nicht sprengen — sie landen unter „—".
@@ -922,6 +931,27 @@ export default function TimeTracking() {
                     </div>
                 )}
 
+                {/* ── DUBLETTEN-ZÄHLER ───────────────────────────────────────── */}
+                {duplicateCheck.pairCount > 0 && (
+                    <button
+                        onClick={() => setShowDuplicatesOnly(v => !v)}
+                        className={cn(
+                            'w-full flex items-center justify-between gap-2 rounded-2xl border px-3 mb-3 min-h-[44px] text-[13.5px] transition-colors',
+                            showDuplicatesOnly
+                                ? 'bg-status-warn/15 border-status-warn/40 text-status-warn'
+                                : 'bg-card border-border text-muted-foreground hover:text-foreground'
+                        )}
+                    >
+                        <span className="flex items-center gap-2 font-medium text-left">
+                            <AlertTriangle className="w-4 h-4 shrink-0" />
+                            {duplicateCheck.pairCount} mögliche Dublette{duplicateCheck.pairCount === 1 ? '' : 'n'} in diesem Monat
+                        </span>
+                        <span className="text-[12px] font-medium shrink-0">
+                            {showDuplicatesOnly ? 'Alle anzeigen' : 'Nur diese'}
+                        </span>
+                    </button>
+                )}
+
                 {/* ── EINTRÄGE nach Mitarbeiter ──────────────────────────────── */}
                 <div className="space-y-5">
                     {Object.entries(entriesByEmployee).map(([employeeName, entries]) => {
@@ -969,6 +999,16 @@ export default function TimeTracking() {
                                                                 )}
                                                                 {entry.status === 'genehmigt' && (
                                                                     <Badge className="bg-secondary text-foreground/70 text-[10px]">🔒</Badge>
+                                                                )}
+                                                                {duplicateCheck.byEntry[entry.id] && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => setDuplicateInfo(entry)}
+                                                                        className="chip -my-2 min-h-[44px] border border-status-warn/40 bg-status-warn/15 px-2 text-status-warn"
+                                                                    >
+                                                                        <AlertTriangle className="w-3 h-3" />
+                                                                        Dublette?
+                                                                    </button>
                                                                 )}
                                                             </div>
                                                             <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
@@ -1085,6 +1125,29 @@ export default function TimeTracking() {
                 </DialogContent>
             </Dialog>
 
+            {/* ── Dubletten-Hinweis ──────────────────────────────────────────── */}
+            <Dialog open={!!duplicateInfo} onOpenChange={open => { if (!open) setDuplicateInfo(null); }}>
+                <DialogContent className="sm:max-w-sm">
+                    <DialogHeader>
+                        <DialogTitle className="text-[15px]">Mögliche Dublette</DialogTitle>
+                    </DialogHeader>
+                    <div className="space-y-2 text-[13.5px]">
+                        <p className="text-muted-foreground">
+                            {duplicateInfo?.date ? format(parseISO(duplicateInfo.date), 'dd.MM.yyyy', { locale: de }) : '—'}
+                            {' · '}{duplicateInfo?.start_time || '—'}–{duplicateInfo?.end_time || '—'}
+                        </p>
+                        {(duplicateCheck.byEntry[duplicateInfo?.id] || []).map((c, i) => (
+                            <p key={i} className="rounded-xl bg-status-warn/10 px-3 py-2 text-status-warn">
+                                {describeDuplicate(c.reason, c.other)}
+                            </p>
+                        ))}
+                    </div>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setDuplicateInfo(null)}>Schließen</Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
             {/* ── TimeEntry Modal ─────────────────────────────────────────────── */}
             <TimeEntryModal
                 open={modalOpen}
@@ -1094,6 +1157,7 @@ export default function TimeTracking() {
                 allEmployees={allEmployees}
                 isManager={permissions.isManager}
                 onSave={handleSave}
+                existingEntries={visibleEntries}
             />
 
             {/* ── Schicht-Zusammenfassung Sheet ───────────────────────────────── */}
