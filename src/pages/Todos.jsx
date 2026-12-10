@@ -137,6 +137,50 @@ export default function Todos() {
         staleTime: 5 * 60 * 1000,
     });
 
+    // ── Besitzer aus dem Schichtplan (nur Anzeige) ────────────────────────────
+    // Reguläre Aufgaben ohne feste Zuweisung zeigen, wer am geplanten Tag Schicht hat.
+    // Es wird nichts in assigned_to_names geschrieben.
+    const ownerDateByTodoId = useMemo(() => {
+        const map = {};
+        todos.forEach(todo => {
+            if (todo.zuverdienst === true) return;
+            if (todo.assigned_to_names?.length > 0 || todo.assigned_to) return;
+            const date = todo.planned_date || todo.next_due;
+            if (date) map[todo.id] = date;
+        });
+        return map;
+    }, [todos]);
+
+    const ownerDates = useMemo(
+        () => Array.from(new Set(Object.values(ownerDateByTodoId))).sort(),
+        [ownerDateByTodoId]
+    );
+
+    const { data: ownerShifts = [], isFetched: ownerShiftsLoaded } = useQuery({
+        queryKey: ['todo-owner-shifts', ownerDates],
+        queryFn: () => base44.entities.Shift.filter({ date: { $in: ownerDates } }),
+        staleTime: STALE.MEDIUM,
+        enabled: ownerDates.length > 0,
+    });
+
+    const shiftNamesByDate = useMemo(() => {
+        const map = new Map();
+        ownerShifts.forEach(shift => {
+            if (!shift.employee_name) return;
+            if (!map.has(shift.date)) map.set(shift.date, []);
+            const names = map.get(shift.date);
+            if (!names.includes(shift.employee_name)) names.push(shift.employee_name);
+        });
+        return map;
+    }, [ownerShifts]);
+
+    /** Schichtplan-Namen für eine Aufgabe — null = keine Anzeige (kein Datum / noch nicht geladen). */
+    const planOwnersFor = (todo) => {
+        const date = ownerDateByTodoId[todo.id];
+        if (!date || !ownerShiftsLoaded) return null;
+        return shiftNamesByDate.get(date) || [];
+    };
+
     // ── Mutations ─────────────────────────────────────────────────────────────
     const createMutation = useMutation({
         mutationFn: (data) => base44.entities.TodoItem.create(data),
@@ -942,6 +986,7 @@ export default function Todos() {
                                                         <TodoCard
                                                             todo={todo}
                                                             employees={employees}
+                                                            planOwners={planOwnersFor(todo)}
                                                             onStatusChange={selectMode ? null : handleStatusChange}
                                                             onEdit={selectMode ? null : handleEdit}
                                                             onDelete={selectMode ? null : (id) => setDeleteConfirm(id)}

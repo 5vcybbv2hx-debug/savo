@@ -46,7 +46,7 @@ function formatDueDate(dateStr) {
 }
 
 export default function TodoCard({
-    todo, employees,
+    todo, employees, planOwners,
     onStatusChange, onEdit, onDelete, onArchive, onQuickUpdate,
     showArchiveButton, sortBy, allTodos, idx
 }) {
@@ -248,6 +248,18 @@ export default function TodoCard({
                                 <span className="text-xs text-muted-foreground truncate max-w-[120px]">
                                     → {assignees.map(a => a.split(' ')[0]).join(', ')}
                                 </span>
+                            )}
+                            {assignees.length === 0 && Array.isArray(planOwners) && (
+                                planOwners.length > 0 ? (
+                                    <span className="text-[13.5px] text-foreground truncate max-w-[200px]">
+                                        → {planOwners.map(n => n.split(' ')[0]).join(', ')}
+                                        <span className="text-[10px] text-muted-foreground ml-1">laut Schichtplan</span>
+                                    </span>
+                                ) : (
+                                    <span className="text-[13.5px] font-medium text-status-warn">
+                                        niemand eingeteilt
+                                    </span>
+                                )
                             )}
                             {subtasks.length > 0 && (
                                 <button onClick={() => setShowSubtasks(s => !s)}

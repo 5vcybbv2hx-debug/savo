@@ -12,6 +12,7 @@ import { base44 } from '@/api/base44Client';
 import { usePermissions } from '@/components/auth/usePermissions';
 import { useCurrentEmployee } from '@/hooks/useCurrentEmployee';
 import { isTaskDueToday } from '@/lib/cleaningSchedule';
+import { isDueToday, isRecurring } from '@/lib/todoRecurrence';
 import { getBusinessDay } from '@/lib/businessDay';
 import { STALE } from '@/lib/queryUtils';
 import { createPageUrl } from '@/utils';
@@ -165,6 +166,21 @@ export default function Heute() {
         [todayShifts, currentEmployee?.id]
     );
 
+    // Aufgaben, die HEUTE fällig sind — gefiltert nach Sichtbarkeit des Nutzers.
+    // Einmalig: due_date = heute · wiederkehrend: isDueToday (nächster Termin erreicht).
+    const seesAllTodos = permissions.isAdmin || permissions.isManager;
+    const currentName = currentEmployee?.name || user?.full_name || null;
+    const todayTodos = useMemo(() => openTodos.filter(todo => {
+        const recurring = isRecurring(todo);
+        if (recurring ? !isDueToday(todo, today) : todo.due_date !== today) return false;
+        if (todo.sichtbar_fuer === 'manager' && !seesAllTodos) return false;
+        if (seesAllTodos) return true;
+        const assignees = todo.assigned_to_names?.length > 0
+            ? todo.assigned_to_names
+            : todo.assigned_to ? [todo.assigned_to] : [];
+        return assignees.includes(currentName) || recurring;
+    }), [openTodos, today, seesAllTodos, currentName]);
+
     const dueCleaningTasks = cleaningTasks.filter(t => isTaskDueToday(t, today));
     const cleaningDone = dueCleaningTasks.filter(t => t.is_completed).length;
 
@@ -258,8 +274,11 @@ export default function Heute() {
                     <HeuteRow
                         icon={ClipboardList}
                         title="Aufgaben vom Chef"
+                        subtitle={todayTodos.length === 0
+                            ? 'nichts offen für heute'
+                            : `${todayTodos.length} heute fällig`}
                         to="/Todos"
-                        badge={openTodos.length || undefined}
+                        badge={todayTodos.length || undefined}
                     />
                 )}
                 {permissions.canViewTodos && bossInfo && (
