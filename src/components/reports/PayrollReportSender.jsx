@@ -50,7 +50,7 @@ export default function PayrollReportSender() {
     });
 
     // Verfügbare Tage extrahieren
-    const availableDays = [...new Set(timeEntries.map(e => e.date))].sort().reverse();
+    const availableDays = [...new Set(timeEntries.map(e => e.date).filter(Boolean))].sort().reverse();
 
     const sendMutation = useMutation({
         mutationFn: async () => {
@@ -62,9 +62,10 @@ export default function PayrollReportSender() {
 
             // Filter entries for selected month/day
             const filteredEntries = timeEntries.filter(e => {
-                const [y, m, d] = e.date.split('-');
+                const [y, m, d] = String(e.date || '').split('-');
+                if (!y || !m) return false;
                 if (parseInt(y) !== year || parseInt(m) !== month) return false;
-                if (reportType === 'day' && d !== selectedDay?.split('-')[2]) return false;
+                if (reportType === 'day' && d !== String(selectedDay || '').split('-')[2]) return false;
                 return true;
             });
 
@@ -91,7 +92,7 @@ export default function PayrollReportSender() {
                     y = 10;
                 }
                 const paidHours = (entry.total_hours || 0) + Math.min(entry.break_minutes || 0, 45) / 60;
-                doc.text(`${entry.employee_name} | ${entry.date} | ${paidHours.toFixed(1)}h (inkl. Pause)`, 10, y);
+                doc.text(`${entry.employee_name || '—'} | ${entry.date || '—'} | ${paidHours.toFixed(1)}h (inkl. Pause)`, 10, y);
                 y += 5;
             });
 

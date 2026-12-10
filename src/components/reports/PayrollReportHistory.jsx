@@ -94,7 +94,7 @@ export default function PayrollReportHistory() {
                                     </span>
                                 </div>
                                 <p className="text-xs text-muted-foreground mt-1">
-                                    {format(new Date(log.sent_at), 'd. MMM yyyy, HH:mm', { locale: de })}
+                                    {log.sent_at ? format(new Date(log.sent_at), 'd. MMM yyyy, HH:mm', { locale: de }) : '—'}
                                 </p>
                                 {log.status === 'failed' && log.error_message && (
                                     <p className="text-xs text-status-danger mt-1">

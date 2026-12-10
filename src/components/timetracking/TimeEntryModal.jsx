@@ -48,8 +48,9 @@ export default function TimeEntryModal({ open, onClose, entry, currentEmployee, 
 
     const calculateLegalBreak = (startTime, endTime) => {
         if (!startTime || !endTime) return 0;
-        const [startH, startM] = startTime.split(':').map(Number);
-        const [endH, endM] = endTime.split(':').map(Number);
+        const [startH, startM] = String(startTime || '').split(':').map(Number);
+        const [endH, endM] = String(endTime || '').split(':').map(Number);
+        if ([startH, startM, endH, endM].some(Number.isNaN)) return 0;
         let totalMinutes = (endH * 60 + endM) - (startH * 60 + startM);
         if (totalMinutes < 0) totalMinutes += 24 * 60;
         const workHours = totalMinutes / 60;
@@ -61,9 +62,10 @@ export default function TimeEntryModal({ open, onClose, entry, currentEmployee, 
     const calculateHours = () => {
         if (!formData.start_time || !formData.end_time) return 0;
         
-        const [startH, startM] = formData.start_time.split(':').map(Number);
-        const [endH, endM] = formData.end_time.split(':').map(Number);
-        
+        const [startH, startM] = String(formData.start_time || '').split(':').map(Number);
+        const [endH, endM] = String(formData.end_time || '').split(':').map(Number);
+        if ([startH, startM, endH, endM].some(Number.isNaN)) return 0;
+
         let totalMinutes = (endH * 60 + endM) - (startH * 60 + startM);
         if (totalMinutes < 0) totalMinutes += 24 * 60; // Overnight shift
         

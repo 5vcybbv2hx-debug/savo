@@ -31,8 +31,9 @@ function TimeEntryEditModal({ entry, employees, onSave, onClose }) {
 
     const recalc = (f) => {
         if (!f.start_time || !f.end_time) return f;
-        const [sh, sm] = f.start_time.split(':').map(Number);
-        const [eh, em] = f.end_time.split(':').map(Number);
+        const [sh, sm] = String(f.start_time || '').split(':').map(Number);
+        const [eh, em] = String(f.end_time || '').split(':').map(Number);
+        if ([sh, sm, eh, em].some(Number.isNaN)) return f;
         let totalMin = (eh * 60 + em) - (sh * 60 + sm);
         if (totalMin < 0) totalMin += 24 * 60;
         totalMin -= Number(f.break_minutes || 0);
@@ -375,7 +376,7 @@ export default function AdminTimeEditor() {
                         ) : (
                             <div className="space-y-2">
                                 {filteredTE
-                                    .sort((a, b) => b.date.localeCompare(a.date))
+                                    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
                                     .map(entry => (
                                     <Card key={entry.id} className="p-3 bg-card border-border">
                                         <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -384,13 +385,13 @@ export default function AdminTimeEditor() {
                                                     {entry.employee_name}
                                                 </span>
                                                 <span className="text-xs text-muted-foreground whitespace-nowrap">
-                                                    {entry.date}
+                                                    {entry.date || '—'}
                                                 </span>
                                                 <span className="text-xs text-muted-foreground">
-                                                    {entry.start_time} – {entry.end_time}
+                                                    {entry.start_time || '—'} – {entry.end_time || '—'}
                                                 </span>
                                                 <span className="text-sm font-bold text-status-warn">
-                                                    {(entry.total_hours + Math.min(entry.break_minutes || 0, 45)/60).toFixed(2)}h
+                                                    {((Number(entry.total_hours) || 0) + Math.min(entry.break_minutes || 0, 45)/60).toFixed(2)}h
                                                 </span>
                                                 {entry.break_minutes > 0 && (
                                                     <span className="text-xs text-muted-foreground">

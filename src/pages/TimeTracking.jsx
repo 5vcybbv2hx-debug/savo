@@ -205,7 +205,7 @@ export default function TimeTracking() {
                             type: 'general',
                             category: 'system',
                             title: 'Zeiterfassung genehmigt',
-                            message: `Deine Zeiterfassung vom ${format(new Date(entry.date), 'dd.MM.yyyy', { locale: de })} wurde genehmigt (${entry.total_hours}h).`,
+                            message: `Deine Zeiterfassung vom ${entry.date ? format(new Date(entry.date), 'dd.MM.yyyy', { locale: de }) : '—'} wurde genehmigt (${entry.total_hours}h).`,
                             relatedId: entry.id,
                             targetRoles: [],
                         });
@@ -577,7 +577,11 @@ export default function TimeTracking() {
     const myApprovedHours = myEntries.filter(e => e.status === 'genehmigt').reduce((s, e) => s + paidHoursOf(e), 0);
 
     const todayHours = visibleEntries.filter(e => e.date === todayStr).reduce((s, e) => s + paidHoursOf(e), 0);
-    const weekHours  = visibleEntries.filter(e => { const d = parseISO(e.date); return d >= weekStart && d <= weekEnd; }).reduce((s, e) => s + paidHoursOf(e), 0);
+    const weekHours  = visibleEntries.filter(e => {
+        if (!e.date) return false;
+        const d = parseISO(e.date);
+        return !isNaN(d) && d >= weekStart && d <= weekEnd;
+    }).reduce((s, e) => s + paidHoursOf(e), 0);
 
     const filteredEntries = visibleEntries.filter(e => {
         const matchEmployee = !filterEmployee || e.employee_name === filterEmployee;
@@ -586,13 +590,15 @@ export default function TimeTracking() {
         return matchEmployee && matchStatus && matchDate;
     });
 
+    // Fehlende Namen dürfen die Liste nicht sprengen — sie landen unter „—".
     const entriesByEmployee = filteredEntries.reduce((groups, entry) => {
-        if (!groups[entry.employee_name]) groups[entry.employee_name] = [];
-        groups[entry.employee_name].push(entry);
+        const name = entry.employee_name || '—';
+        if (!groups[name]) groups[name] = [];
+        groups[name].push(entry);
         return groups;
     }, {});
 
-    const employeeNames = [...new Set(visibleEntries.map(e => e.employee_name))].sort();
+    const employeeNames = [...new Set(visibleEntries.map(e => e.employee_name).filter(Boolean))].sort();
 
     // ── Permission Guard (aus TimeManagement-Wrapper übernommen) ──────────────
     if (!permissions.canViewOwnTimeEntries && !permissions.isTerminal) {
@@ -943,7 +949,7 @@ export default function TimeTracking() {
                                 </div>
                                 <div className="space-y-2">
                                     {entries
-                                        .sort((a, b) => b.date.localeCompare(a.date))
+                                        .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
                                         .map(entry => {
                                             const StatusIcon = statusConfig[entry.status]?.icon || FileText;
                                             return (
@@ -952,7 +958,7 @@ export default function TimeTracking() {
                                                         <div className="flex-1 min-w-0">
                                                             <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
                                                                 <span className="font-semibold text-foreground text-sm">
-                                                                    {format(parseISO(entry.date), 'dd.MM.yyyy', { locale: de })}
+                                                                    {entry.date ? format(parseISO(entry.date), 'dd.MM.yyyy', { locale: de }) : '—'}
                                                                 </span>
                                                                 <Badge className={cn(statusConfig[entry.status]?.color, "text-[10px]")}>
                                                                     <StatusIcon className="w-2.5 h-2.5 mr-0.5" />
@@ -967,8 +973,8 @@ export default function TimeTracking() {
                                                             </div>
                                                             <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
                                                                 <span>
-                                                                    {entry.start_time}–{entry.end_time}
-                                                                    {entry.end_time < entry.start_time && ' 🌙'}
+                                                                    {entry.start_time || '—'}–{entry.end_time || '—'}
+                                                                    {entry.start_time && entry.end_time && entry.end_time < entry.start_time && ' 🌙'}
                                                                 </span>
                                                                 {entry.break_minutes > 0 && <span>{entry.break_minutes} Min Pause (max. 45 Min mitbezahlt)</span>}
                                                                 <span className="font-semibold text-status-warn">{paidHoursOf(entry).toFixed(2)}h</span>
@@ -989,7 +995,7 @@ export default function TimeTracking() {
                                                             )}
                                                             {entry.status === 'genehmigt' && entry.manager_approved_by && (
                                                                 <p className="text-[10px] text-muted-foreground/60 mt-0.5">
-                                                                    Genehmigt von {entry.manager_approved_by} · {format(parseISO(entry.manager_approved_at), 'dd.MM.yyyy HH:mm', { locale: de })}
+                                                                    Genehmigt von {entry.manager_approved_by} · {entry.manager_approved_at ? format(parseISO(entry.manager_approved_at), 'dd.MM.yyyy HH:mm', { locale: de }) : '—'}
                                                                 </p>
                                                             )}
                                                         </div>
