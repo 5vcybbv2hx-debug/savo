@@ -96,6 +96,7 @@ export default function PeriodAnalysis({ period, selectedDate, dailyRevenues, ti
     const prevRevenues = dailyRevenues.filter(r => inRange(r.date, prevRange));
 
     // Time entries for period — use operation_date if available, else date
+    const periodTips = tipDistributions.filter(td => inRange(td.date, { start, end }));
     const periodEntries = timeEntries.filter(te => {
         const dateToCheck = te.operation_date || te.date;
         return dateToCheck && inRange(dateToCheck, { start, end });
@@ -134,8 +135,8 @@ export default function PeriodAnalysis({ period, selectedDate, dailyRevenues, ti
     }, 0);
     const totalLaborCost = totalDailyLabor + totalFullTimeLabor;
 
-    // Tips — ausschließlich das erfasste Trinkgeld aus dem Kassenbericht
-    const totalTips = periodRevenues.reduce((s, r) => s + (r.revenue_tips || 0), 0);
+    // Tips
+    const totalTips = periodTips.reduce((s, t) => s + (t.total_tips || 0), 0);
 
     // Ratios
     const laborRatio = totalRevenue > 0 ? (totalDailyLabor / totalRevenue) * 100 : null;

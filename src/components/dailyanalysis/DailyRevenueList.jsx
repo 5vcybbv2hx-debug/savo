@@ -52,7 +52,7 @@ function buildDayData(rev, timeEntries, tipDistributions, employeeMap, salaryHis
         ratio,
         hasWarning,
         hasPDF: !!rev.pdf_url,
-        tips: rev.revenue_tips || 0,
+        tips: tips?.total_tips || 0,
         tipPercentage: tips?.tip_percentage || 0,
         tipDistribution: tips || null,
         _searchText: [
@@ -116,7 +116,7 @@ function DayCard({ day, isSelected, onClick, onDelete }) {
                         )}
                         {day.tips > 0 && (
                             <Badge className="bg-primary/15 text-primary text-[10px] px-1.5 py-0.5 h-auto">
-                                <Gift className="w-3 h-3 mr-0.5" />{day.tips.toFixed(0)} €
+                                <Gift className="w-3 h-3 mr-0.5" />{day.tips.toFixed(0)} € · {day.tipPercentage}%
                             </Badge>
                         )}
                     </div>

@@ -1,21 +1,21 @@
-// Trinkgeld kommt ausschließlich aus dem Kassenbericht (DailyRevenue.revenue_tips).
-// Es wird nie aus Umsatz × Prozentsatz geschätzt.
+// Trinkgeld wird prozentual berechnet: Gesamtumsatz des Tages × tip_percentage,
+// verteilt auf die anwesenden Personen.
 
-export const tipsOf = (dailyRevenue) => {
-    const value = dailyRevenue?.revenue_tips;
-    return typeof value === 'number' && value > 0 ? value : null;
-};
+export const round2 = (value) => Math.round((Number(value) || 0) * 100) / 100;
 
-// Gleichmäßige Verteilung auf die tatsächlich gestempelten Personen.
-// Rest-Cent gehen an die ersten Personen, damit die Summe exakt stimmt.
-export const splitEvenly = (total, people = []) => {
-    if (!total || !people.length) return [];
-    const cents = Math.round(total * 100);
-    const base = Math.floor(cents / people.length);
-    const rest = cents - base * people.length;
+// Gesamt-Trinkgeld eines Tages, kaufmännisch auf Cent gerundet.
+export const tipsFromPercentage = (revenue, percentage) =>
+    round2((Number(revenue) || 0) * (Number(percentage) || 0) / 100);
+
+// Gleichmäßige Verteilung auf die anwesenden Personen. Jede Person bekommt den auf
+// zwei Nachkommastellen gerundeten Betrag, die Rundungsdifferenz trägt die erste Person —
+// in Summe ergibt das exakt totalTips.
+export const splitEvenly = (totalTips, people = []) => {
+    if (!people.length) return [];
+    const perPerson = round2(totalTips / people.length);
     return people.map((person, index) => ({
         employee_id: person.employee_id,
         employee_name: person.employee_name,
-        tip_amount: (base + (index < rest ? 1 : 0)) / 100,
+        tip_amount: index === 0 ? round2(totalTips - perPerson * (people.length - 1)) : perPerson,
     }));
 };

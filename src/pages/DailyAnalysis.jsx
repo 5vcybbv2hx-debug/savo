@@ -20,7 +20,6 @@ import BestellberichtImport from '@/components/dailyanalysis/BestellberichtImpor
 import StaffDrinkInvoiceCard from '@/components/dailyanalysis/StaffDrinkInvoiceCard.jsx';
 import TipCalculator from '@/components/dailyanalysis/TipCalculator.jsx';
 import { fetchUntilDateCovered } from '@/lib/adaptiveFetch';
-import { splitEvenly, tipsOf } from '@/lib/tips';
 import DailyRevenueList from '@/components/dailyanalysis/DailyRevenueList.jsx';
 import InsightsPanel from '@/components/dailyanalysis/InsightsPanel.jsx';
 import PeriodAnalysis from '@/components/dailyanalysis/PeriodAnalysis.jsx';
@@ -408,9 +407,7 @@ export default function DailyAnalysis() {
 
     const staffCount = new Set(todayTimeEntriesWithRates.map(te => te.employee_id)).size;
 
-    // Trinkgeld ausschließlich aus dem echten Kassenbericht (DailyRevenue.revenue_tips).
-    // Fehlt der Wert, wird nichts geschätzt.
-    const todayTips = tipsOf(todayRevenue);
+    // Anwesende Personen für die Trinkgeldverteilung (Umsatz × Prozentsatz)
     const tipPeople = useMemo(() => {
         const map = new Map();
         todayTimeEntriesWithRates.forEach(te => {
@@ -418,8 +415,6 @@ export default function DailyAnalysis() {
         });
         return [...map.entries()].map(([employee_id, employee_name]) => ({ employee_id, employee_name }));
     }, [todayTimeEntriesWithRates]);
-    const tipPeopleCount = tipPeople.length || staffCount;
-    const tipPerPerson = todayTips && tipPeopleCount > 0 ? todayTips / tipPeopleCount : null;
 
     // ── Auto-Vorausfüllen von is_vacation aus BW-Schulferien ──────────────────────
     // Beim Öffnen eines Tages: wenn eine Schulferienspanne vorliegt und die
@@ -702,38 +697,21 @@ export default function DailyAnalysis() {
             {/* KPI Grid */}
             <div className="grid grid-cols-2 gap-3">
                 {/* Revenue */}
-                <KpiCard icon={DollarSign} label="Tagesumsatz" value={`${revenue.toFixed(2)} €`} color="text-status-ok"
-                    sub={todayRevenue ? undefined : 'Z-Abschlag nicht erfasst'}>
-                    {todayRevenue && (
-                        <div className="mt-2 grid grid-cols-3 gap-1 text-center">
-                            <div>
-                                <p className="text-[10px] text-muted-foreground">Bar</p>
-                                <p className="text-[11.5px] font-semibold text-foreground">{(todayRevenue.revenue_cash || 0).toFixed(2)} €</p>
-                            </div>
-                            <div>
-                                <p className="text-[10px] text-muted-foreground">Karte</p>
-                                <p className="text-[11.5px] font-semibold text-foreground">{(todayRevenue.revenue_ec || 0).toFixed(2)} €</p>
-                            </div>
-                            <div>
-                                <p className="text-[10px] text-muted-foreground">Eigenbedarf</p>
-                                <p className="text-[11.5px] font-semibold text-foreground">{(todayRevenue.own_consumption || 0).toFixed(2)} €</p>
-                            </div>
-                        </div>
-                    )}
+                <KpiCard icon={DollarSign} label="Tagesumsatz" value={revenue > 0 ? `${revenue.toFixed(2)} €` : '–'} color="text-status-ok"
+                    sub={todayRevenue?.revenue_cash ? `Bar: ${todayRevenue.revenue_cash.toFixed(2)} €` : undefined}>
                     <Button size="sm" variant="outline" className="mt-2 w-full h-8 text-xs" onClick={() => setUploadModalOpen(true)}>
                         <Upload className="w-3 h-3 mr-1" /> Z-Abschlag
                     </Button>
+
                 </KpiCard>
 
                 {/* Tip */}
-                <KpiCard icon={Gift} label="Trinkgeld" value={todayTips ? `${todayTips.toFixed(2)} €` : '–'} color="text-primary"
-                    sub={todayTips
-                        ? (tipPerPerson ? `${tipPerPerson.toFixed(2)} € / Person` : 'Keine Personen erfasst')
-                        : 'Trinkgeld nicht erfasst'}>
+                <KpiCard icon={Gift} label="Trinkgeld" value={todayTipDistribution ? `${todayTipDistribution.total_tips.toFixed(2)} €` : '–'} color="text-primary"
+                    sub={todayTipDistribution ? `${todayTipDistribution.tip_percentage} % · ${todayTipDistribution.tip_per_person.toFixed(2)} € / Person` : undefined}>
                     <Button size="sm" variant="outline" className="mt-2 w-full h-8 text-xs"
                         onClick={() => setTipCalculatorOpen(true)}
                         disabled={!todayRevenue}>
-                        <Gift className="w-3 h-3 mr-1" /> Verteilen
+                        <Gift className="w-3 h-3 mr-1" /> Berechnen
                     </Button>
                 </KpiCard>
 
@@ -986,7 +964,7 @@ export default function DailyAnalysis() {
             )}
 
             {/* Revenue breakdown */}
-            {todayRevenue && (
+            {todayRevenue && (todayRevenue.revenue_cash || todayRevenue.revenue_ec || todayRevenue.vat || todayRevenue.own_consumption || todayRevenue.revenue_voucher || todayRevenue.revenue_external || todayRevenue.revenue_tips) && (
                 <Card className="bg-card border-border">
                     <CardHeader className="pb-2 pt-4 px-4">
                         <CardTitle className="text-[12px] font-medium text-muted-foreground">Umsatz Aufschlüsselung</CardTitle>
@@ -1159,7 +1137,7 @@ export default function DailyAnalysis() {
             )}
 
             {/* Tip distribution */}
-            {todayTips != null && (
+            {todayTipDistribution && (
                 <Card className="bg-card border-border">
                     <CardHeader className="pb-2 pt-4 px-4">
                         <CardTitle className="text-[12px] font-medium text-muted-foreground flex items-center gap-1.5">
@@ -1169,19 +1147,17 @@ export default function DailyAnalysis() {
                     <CardContent className="px-4 pb-4 space-y-2">
                         <Alert className="bg-primary/20 border-primary py-2">
                             <AlertDescription className="text-primary text-xs">
-                                {todayTips.toFixed(2)} € Trinkgeld aus dem Kassenbericht für {tipPeopleCount} {tipPeopleCount === 1 ? 'Person' : 'Personen'}
-                                {tipPerPerson ? ` · ${tipPerPerson.toFixed(2)} € / Person` : ''}
+                                {todayTipDistribution.tip_percentage}% von {todayTipDistribution.total_revenue.toFixed(2)} €
+                                = {todayTipDistribution.total_tips.toFixed(2)} € für {todayTipDistribution.employee_count} Personen
+                                {' '}· {todayTipDistribution.tip_per_person.toFixed(2)} € / Person
                             </AlertDescription>
                         </Alert>
-                        {splitEvenly(todayTips, tipPeople).map(detail => (
-                            <div key={detail.employee_id} className="flex items-center justify-between py-2 border-b border-border/40 last:border-0">
+                        {todayTipDistribution.distribution_details?.map((detail, idx) => (
+                            <div key={idx} className="flex items-center justify-between py-2 border-b border-border/40 last:border-0">
                                 <span className="text-sm font-medium text-foreground">{detail.employee_name}</span>
                                 <span className="font-bold text-primary">{detail.tip_amount.toFixed(2)} €</span>
                             </div>
                         ))}
-                        {tipPeople.length === 0 && (
-                            <p className="text-xs text-muted-foreground">Keine gestempelten Personen für diesen Tag erfasst.</p>
-                        )}
                     </CardContent>
                 </Card>
             )}
@@ -1213,7 +1189,6 @@ export default function DailyAnalysis() {
                 onOpenChange={setTipCalculatorOpen}
                 date={selectedDate}
                 revenue={revenue}
-                revenueTips={todayTips}
                 staffCount={staffCount}
                 people={tipPeople}
                 existing={todayTipDistribution}
