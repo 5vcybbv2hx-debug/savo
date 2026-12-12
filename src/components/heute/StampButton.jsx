@@ -1,8 +1,8 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { format } from 'date-fns';
-import { LogIn, Check } from 'lucide-react';
-import { toast } from 'sonner';
+import { LogIn } from 'lucide-react';
 import { useClockInOut } from '@/hooks/useClockInOut';
+import ShiftSummarySheet from '@/components/heute/ShiftSummarySheet';
 
 /**
  * Stempel-Kontrolle der Startseite.
@@ -12,40 +12,41 @@ import { useClockInOut } from '@/hooks/useClockInOut';
 export default function StampButton({ currentEmployee }) {
     const { active, clockIn, clockOut, isClockingIn, isClockingOut, shiftSummary, setShiftSummary } = useClockInOut(currentEmployee);
 
-    // Rückmeldung nach dem Ausstempeln: kompakt als Toast, danach Summary zurücksetzen
-    useEffect(() => {
-        if (!shiftSummary) return;
-        const message = shiftSummary.earned
-            ? `Schicht beendet · ${shiftSummary.paidHours} h · ${shiftSummary.earned} €`
-            : `Schicht beendet · ${shiftSummary.paidHours} h`;
-        toast.success(message, { duration: 12000, closeButton: true, icon: <Check className="w-4 h-4" /> });
-        setShiftSummary(null);
-    }, [shiftSummary, setShiftSummary]);
+    // Ausstempel-Rückmeldung: großes Bottom-Sheet (bleibt 12 s offen, X schließt früher)
+    const closeSummary = React.useCallback(() => setShiftSummary(null), [setShiftSummary]);
 
     if (!currentEmployee) return null;
 
+    const sheet = <ShiftSummarySheet summary={shiftSummary} onClose={closeSummary} />;
+
     if (!active) {
         return (
-            <button
-                onClick={() => clockIn()}
-                disabled={isClockingIn}
-                className="h-[52px] shrink-0 px-5 rounded-[14px] bg-primary text-primary-foreground text-[13.5px] font-semibold flex items-center gap-2 transition-transform active:scale-[0.97] disabled:opacity-60 btn-primary-glow"
-            >
-                <LogIn className="w-4 h-4" />
-                {isClockingIn ? 'Stempelt…' : 'Einstempeln'}
-            </button>
+            <>
+                <button
+                    onClick={() => clockIn()}
+                    disabled={isClockingIn}
+                    className="h-[52px] shrink-0 px-5 rounded-[14px] bg-primary text-primary-foreground text-[13.5px] font-semibold flex items-center gap-2 transition-transform active:scale-[0.97] disabled:opacity-60 btn-primary-glow"
+                >
+                    <LogIn className="w-4 h-4" />
+                    {isClockingIn ? 'Stempelt…' : 'Einstempeln'}
+                </button>
+                {sheet}
+            </>
         );
     }
 
     return (
-        <button
-            onClick={() => clockOut(active.id)}
-            disabled={isClockingOut}
-            title="Tippen zum Ausstempeln"
-            className="h-[44px] shrink-0 px-4 rounded-full bg-status-ok/15 border border-status-ok/40 text-status-ok text-[12.5px] font-medium flex items-center gap-2 transition-transform active:scale-[0.97] disabled:opacity-60"
-        >
-            <span className="w-2 h-2 rounded-full bg-status-ok animate-pulse" />
-            {isClockingOut ? 'Stempelt aus…' : `Eingestempelt seit ${format(new Date(active.clock_in), 'HH:mm')}`}
-        </button>
+        <>
+            <button
+                onClick={() => clockOut(active.id)}
+                disabled={isClockingOut}
+                title="Tippen zum Ausstempeln"
+                className="h-[44px] shrink-0 px-4 rounded-full bg-status-ok/15 border border-status-ok/40 text-status-ok text-[12.5px] font-medium flex items-center gap-2 transition-transform active:scale-[0.97] disabled:opacity-60"
+            >
+                <span className="w-2 h-2 rounded-full bg-status-ok animate-pulse" />
+                {isClockingOut ? 'Stempelt aus…' : `Eingestempelt seit ${format(new Date(active.clock_in), 'HH:mm')}`}
+            </button>
+            {sheet}
+        </>
     );
 }
