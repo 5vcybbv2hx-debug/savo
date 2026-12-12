@@ -1,11 +1,15 @@
-import React, { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import React, { useMemo, useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Clock } from 'lucide-react';
+import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
 import { getBusinessDay } from '@/lib/businessDay';
 import { STALE } from '@/lib/queryUtils';
+import { clockOutAll } from '@/lib/clockOutAll';
 import { usePermissions } from '@/components/auth/usePermissions';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 
 const MAX_NAMES = 2;   // ab 5 Namen: 2 Namen + "und N weitere"
 
@@ -24,12 +28,17 @@ function nameList(names) {
 
 /**
  * Kompakte Zeile auf der Heute-Seite: wer ist JETZT eingestempelt
- * (Geschäftstag 05:00–05:00). Nur Anzeige, antippbar zur Zeiterfassung.
+ * (Geschäftstag 05:00–05:00). Antippen öffnet die Zeiterfassung.
+ * Manager/Admin können alle laufenden Stempelungen auf einmal beenden.
  */
 export default function TeamClockRow() {
     const permissions = usePermissions();
+    const queryClient = useQueryClient();
+    const [confirmOpen, setConfirmOpen] = useState(false);
+
     // Zeiterfassung = canViewOwnTimeEntries (Schlüssel time_own, Stufe view)
     const canSee = permissions.canViewShifts || permissions.canViewOwnTimeEntries;
+    const canBulkClockOut = permissions.isManager || permissions.isAdmin;
 
     // Geschäftstag der Bar: 05:00 bis 05:00
     const today = getBusinessDay();
@@ -75,28 +84,79 @@ export default function TeamClockRow() {
             if (!latestByEmployee.has(key)) latestByEmployee.set(key, entry);
         });
 
-        const names = [];
+        const people = [];
         latestByEmployee.forEach(entry => {
-            if (!entry.clock_out) names.push(displayName(entry, employeesById));
+            if (!entry.clock_out) people.push({ entry, name: displayName(entry, employeesById) });
         });
 
-        return [...new Set(names)].sort((a, b) => a.localeCompare(b, 'de'));
+        return people.sort((a, b) => a.name.localeCompare(b.name, 'de'));
     }, [entries, employees, today]);
+
+    // Nur laufende Einträge (nicht in Pause) werden ausgestempelt
+    const clockedIn = onDuty.filter(p => p.entry.status === 'clocked_in');
+
+    const clockOutAllMutation = useMutation({
+        mutationFn: () => clockOutAll({ entries: clockedIn.map(p => p.entry), employees }),
+        onSuccess: ({ errors, successCount }) => {
+            queryClient.invalidateQueries({ queryKey: ['team-clock-row'] });
+            queryClient.invalidateQueries({ queryKey: ['clockEntries'] });
+            queryClient.invalidateQueries({ queryKey: ['time-entries'] });
+            setConfirmOpen(false);
+            errors.forEach(e => toast.error(`${e.name}: ${e.message}`));
+            if (successCount > 0) {
+                toast.success(successCount === 1 ? '1 Person ausgestempelt' : `${successCount} Personen ausgestempelt`);
+            }
+        },
+    });
 
     if (!canSee) return null;
     if (onDuty.length === 0) return null;
 
     return (
-        <Link
-            to="/TimeTracking"
-            className="flex items-start gap-2 rounded-2xl border border-border/50 bg-card px-3 py-3 transition-transform active:scale-[0.99]"
-        >
-            <Clock className="w-3.5 h-3.5 text-muted-foreground shrink-0 mt-0.5" />
-            <span className="w-2 h-2 rounded-full bg-status-ok shrink-0 mt-[5px]" />
-            <p className="text-[13.5px] leading-snug text-foreground min-w-0">
-                <span className="text-muted-foreground">Im Dienst: </span>
-                {nameList(onDuty)}
-            </p>
-        </Link>
+        <>
+            <div className="flex items-center gap-2 rounded-2xl border border-border/50 bg-card pl-3 pr-2 py-2">
+                <Link to="/TimeTracking" className="flex items-start gap-2 min-w-0 flex-1 py-1">
+                    <Clock className="w-3.5 h-3.5 text-muted-foreground shrink-0 mt-0.5" />
+                    <span className="w-2 h-2 rounded-full bg-status-ok shrink-0 mt-[5px]" />
+                    <p className="text-[13.5px] leading-snug text-foreground min-w-0">
+                        <span className="text-muted-foreground">Im Dienst: </span>
+                        {nameList(onDuty.map(p => p.name))}
+                    </p>
+                </Link>
+                {canBulkClockOut && clockedIn.length > 0 && (
+                    <button
+                        type="button"
+                        onClick={() => setConfirmOpen(true)}
+                        className="shrink-0 rounded-full border border-primary/30 bg-primary/10 px-2.5 text-[11.5px] font-medium text-primary"
+                    >
+                        Alle abstempeln
+                    </button>
+                )}
+            </div>
+
+            <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+                <DialogContent className="sm:max-w-sm">
+                    <DialogHeader>
+                        <DialogTitle className="text-[15px]">
+                            {clockedIn.length === 1 ? '1 Person ausstempeln?' : `${clockedIn.length} Personen ausstempeln?`}
+                        </DialogTitle>
+                    </DialogHeader>
+                    <div className="space-y-2 text-[13.5px]">
+                        <p className="text-foreground">{clockedIn.map(p => p.name).join(', ')}</p>
+                        <p className="text-muted-foreground">Die Zeit wird gebucht und der Verdienst angezeigt.</p>
+                    </div>
+                    <DialogFooter className="gap-2">
+                        <Button variant="outline" onClick={() => setConfirmOpen(false)}>Abbrechen</Button>
+                        <Button
+                            variant="destructive"
+                            onClick={() => clockOutAllMutation.mutate()}
+                            disabled={clockOutAllMutation.isPending}
+                        >
+                            {clockOutAllMutation.isPending ? 'Wird ausgeführt...' : 'Alle ausstempeln'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+        </>
     );
 }

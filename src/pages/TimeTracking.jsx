@@ -35,6 +35,7 @@ import PayrollReportSender from '@/components/reports/PayrollReportSender';
 import { validateArbZG, formatWarnings } from '@/components/timetracking/ArbZGValidator';
 import { fetchUntilDateCovered } from '@/lib/adaptiveFetch';
 import { calcTotalBreakMinutes, calcLegalBreak } from '@/lib/timeTrackingHelpers';
+import { clockOutAll } from '@/lib/clockOutAll';
 import PermissionDenied from '@/components/auth/PermissionDenied';
 import HolidayCreditManager from '@/components/dashboard/HolidayCreditManager';
 import AdminTimeEditor from '@/components/time/AdminTimeEditor';
@@ -381,71 +382,18 @@ export default function TimeTracking() {
     });
 
     const clockOutAllMutation = useMutation({
-        mutationFn: async () => {
-            const activeClockedIn = clockEntries.filter(e => e.status === 'clocked_in');
-            const clockOutTime = new Date();
-            const today = format(clockOutTime, 'yyyy-MM-dd');
-
-            await Promise.all(activeClockedIn.map(async (entry) => {
-                const totalMinutes = differenceInMinutes(clockOutTime, new Date(entry.clock_in));
-                const actualBreakMinutes = calcTotalBreakMinutes(entry.breaks);
-                const breakMinutes = Math.max(actualBreakMinutes, calcLegalBreak(totalMinutes));
-                const workedMinutes = totalMinutes - breakMinutes;
-                const workedHours = (workedMinutes / 60).toFixed(2);
-                await base44.entities.ClockEntry.update(entry.id, {
-                    clock_out: clockOutTime.toISOString(),
-                    status: 'clocked_out',
-                    total_minutes: workedMinutes,
-                    break_minutes: breakMinutes,
-                    breaks: entry.breaks,
-                });
-                const employee = allEmployees.find(e => e.id === entry.employee_id);
-                await base44.entities.TimeEntry.create({
-                    employee_id: entry.employee_id,
-                    employee_name: employee?.name || entry.employee_name,
-                    date: today,
-                    start_time: format(new Date(entry.clock_in), 'HH:mm'),
-                    end_time: format(clockOutTime, 'HH:mm'),
-                    break_minutes: breakMinutes,
-                    total_hours: parseFloat(workedHours),
-                    status: 'eingereicht',
-                });
-            }));
-
-            // Fuer die Bar-Auszahlung: Auszahlungs-Uebersicht ueber ALLE
-            // heutigen TimeEntries bilden — nicht nur die gerade eben per
-            // "Alle ausstempeln" ausgestempelten. So werden Mitarbeiter, die
-            // sich schon frueher am Tag selbst ausgestempelt haben, in der
-            // gleichen Uebersicht mit aufgefuehrt (synchron mit dem
-            // Einzel-Ausstempeln).
-            const todaysEntries = await base44.entities.TimeEntry.filter({ date: today }, '-created_date', 200);
-            const byEmployee = {};
-            todaysEntries.forEach(te => {
-                const employee = allEmployees.find(e => e.id === te.employee_id);
-                const hourlyRate = employee?.hourly_rate;
-                const key = te.employee_id || te.employee_name;
-                if (!byEmployee[key]) {
-                    byEmployee[key] = { name: te.employee_name || employee?.name || 'Unbekannt', hourlyRate, hours: 0 };
-                }
-                // Pause max. 45 Min mitbezahlt → bezahlte Stunden = total_hours + min(break_minutes,45)/60
-                byEmployee[key].hours += (te.total_hours || 0) + (Math.min(te.break_minutes || 0, 45) / 60);
-            });
-            return Object.values(byEmployee).map(e => ({
-                name: e.name,
-                workedHours: e.hours.toFixed(2),
-                hourlyRate: e.hourlyRate,
-                earned: e.hourlyRate ? (e.hours * e.hourlyRate).toFixed(2) : null,
-            }));
-        },
-        onSuccess: (results) => {
+        // Gemeinsame Logik mit der Heute-Seite (src/lib/clockOutAll.js)
+        mutationFn: () => clockOutAll({ entries: clockEntries, employees: allEmployees }),
+        onSuccess: ({ payout, errors, successCount }) => {
             queryClient.invalidateQueries({ queryKey: ['clockEntries'] });
             invalidateTimeEntries();
             setClockOutAllDialog(false);
-            if (results && results.length > 0) {
-                const total = results.reduce((sum, r) => sum + (r.earned ? parseFloat(r.earned) : 0), 0);
-                setPayoutSummary({ entries: results, total: total.toFixed(2) });
-            } else {
-                toast.success('Alle Mitarbeiter ausgestempelt');
+            errors.forEach(e => toast.error(`${e.name}: ${e.message}`));
+            if (payout && payout.length > 0) {
+                const total = payout.reduce((sum, r) => sum + (r.earned ? parseFloat(r.earned) : 0), 0);
+                setPayoutSummary({ entries: payout, total: total.toFixed(2) });
+            } else if (successCount > 0) {
+                toast.success(successCount === 1 ? '1 Mitarbeiter ausgestempelt' : 'Alle Mitarbeiter ausgestempelt');
             }
         },
     });
