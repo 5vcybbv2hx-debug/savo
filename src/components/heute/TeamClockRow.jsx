@@ -23,12 +23,13 @@ function nameList(names) {
 }
 
 /**
- * Kompakte Zeile auf der Heute-Seite: wer ist gerade im Dienst, wer hat
- * heute (Geschäftstag 05:00–05:00) schon abgestempelt. Nur Anzeige.
+ * Kompakte Zeile auf der Heute-Seite: wer ist JETZT eingestempelt
+ * (Geschäftstag 05:00–05:00). Nur Anzeige, antippbar zur Zeiterfassung.
  */
 export default function TeamClockRow() {
     const permissions = usePermissions();
-    const canSee = permissions.canViewShifts || permissions.canViewTimeTracking;
+    // Zeiterfassung = canViewOwnTimeEntries (Schlüssel time_own, Stufe view)
+    const canSee = permissions.canViewShifts || permissions.canViewOwnTimeEntries;
 
     // Geschäftstag der Bar: 05:00 bis 05:00
     const today = getBusinessDay();
@@ -55,7 +56,7 @@ export default function TeamClockRow() {
         enabled: canSee,
     });
 
-    const { onDuty, clockedOut } = useMemo(() => {
+    const onDuty = useMemo(() => {
         const employeesById = Object.fromEntries(employees.map(e => [e.id, e]));
 
         // Nur Einträge des heutigen Geschäftstags, neueste zuerst
@@ -67,53 +68,35 @@ export default function TeamClockRow() {
             })
             .sort((a, b) => new Date(b.clock_in) - new Date(a.clock_in));
 
-        // Pro Person zählt der letzte Eintrag: offen = im Dienst, geschlossen = abgestempelt
+        // Pro Person zählt der letzte Eintrag: noch offen = gerade im Dienst
         const latestByEmployee = new Map();
         todays.forEach(entry => {
             const key = entry.employee_id || entry.employee_name;
             if (!latestByEmployee.has(key)) latestByEmployee.set(key, entry);
         });
 
-        const open = [];
-        const closed = [];
+        const names = [];
         latestByEmployee.forEach(entry => {
-            (entry.clock_out ? closed : open).push(displayName(entry, employeesById));
+            if (!entry.clock_out) names.push(displayName(entry, employeesById));
         });
 
-        const sortNames = arr => [...new Set(arr)].sort((a, b) => a.localeCompare(b, 'de'));
-        return { onDuty: sortNames(open), clockedOut: sortNames(closed) };
+        return [...new Set(names)].sort((a, b) => a.localeCompare(b, 'de'));
     }, [entries, employees, today]);
 
     if (!canSee) return null;
-    if (onDuty.length === 0 && clockedOut.length === 0) return null;
+    if (onDuty.length === 0) return null;
 
     return (
         <Link
             to="/TimeTracking"
-            className="block rounded-2xl border border-border/50 bg-card px-3 py-3 transition-transform active:scale-[0.99]"
+            className="flex items-start gap-2 rounded-2xl border border-border/50 bg-card px-3 py-3 transition-transform active:scale-[0.99]"
         >
-            <div className="flex items-start gap-2">
-                <Clock className="w-3.5 h-3.5 text-muted-foreground shrink-0 mt-0.5" />
-                <div className="min-w-0 flex-1 space-y-1">
-                    {onDuty.length > 0 && (
-                        <div className="flex items-start gap-2">
-                            <span className="w-2 h-2 rounded-full bg-status-ok shrink-0 mt-[5px]" />
-                            <p className="text-[13.5px] leading-snug text-foreground">
-                                <span className="text-muted-foreground">Im Dienst: </span>
-                                {nameList(onDuty)}
-                            </p>
-                        </div>
-                    )}
-                    {clockedOut.length > 0 && (
-                        <div className="flex items-start gap-2">
-                            <span className="w-2 h-2 rounded-full bg-muted-foreground/40 shrink-0 mt-[5px]" />
-                            <p className="text-[13.5px] leading-snug text-muted-foreground">
-                                Abgestempelt: {nameList(clockedOut)}
-                            </p>
-                        </div>
-                    )}
-                </div>
-            </div>
+            <Clock className="w-3.5 h-3.5 text-muted-foreground shrink-0 mt-0.5" />
+            <span className="w-2 h-2 rounded-full bg-status-ok shrink-0 mt-[5px]" />
+            <p className="text-[13.5px] leading-snug text-foreground min-w-0">
+                <span className="text-muted-foreground">Im Dienst: </span>
+                {nameList(onDuty)}
+            </p>
         </Link>
     );
 }

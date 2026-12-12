@@ -245,7 +245,7 @@ export default function Heute() {
             {/* Meine Schicht */}
             <ShiftCard shift={myShift} colleagues={colleagues} responsible={responsible} />
 
-            {/* Wer ist im Dienst / wer hat abgestempelt */}
+            {/* Wer ist gerade im Dienst */}
             <TeamClockRow />
 
             {/* Schicht tauschen — nur wenn heute eine eigene Schicht ansteht */}
