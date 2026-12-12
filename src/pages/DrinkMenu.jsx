@@ -15,6 +15,7 @@ import {
 import { ALLERGENS, ADDITIVES } from '../components/menu/AllergenSelector';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import MenuItemModal from "../components/menu/MenuItemModal";
+import MenuItemDetailDialog from "../components/menu/MenuItemDetailDialog";
 import { usePermissions } from "../components/auth/usePermissions";
 import PermissionDenied from "../components/auth/PermissionDenied";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -38,6 +39,7 @@ export default function DrinkMenuPage() {
     const [qrCodeItem,      setQrCodeItem]      = useState(null);
     const [guestLinkCopied, setGuestLinkCopied] = useState(false);
     const [specialsOpen,    setSpecialsOpen]    = useState(false);
+    const [detailItem,      setDetailItem]      = useState(null);   // Lesemodus: reine Detailansicht
 
     const { data: items = [], isLoading } = useQuery({
         queryKey: ['menu-items'],
@@ -70,6 +72,8 @@ export default function DrinkMenuPage() {
     });
 
     useEffect(() => {
+        // Rezept-Vorlage öffnet den Bearbeiten-Dialog — nur für Manager/Admin
+        if (!permissions.isManager && !permissions.isAdmin) return;
         if (recipeIdFromUrl && recipeFromUrl) {
             const variantName = variantFromUrl || null;
             setSelectedItem({
@@ -87,7 +91,7 @@ export default function DrinkMenuPage() {
             // URL-Parameter entfernen, damit Modal nicht bei Reload erneut öffnet
             window.history.replaceState({}, '', window.location.pathname);
         }
-    }, [recipeIdFromUrl, recipeFromUrl, variantFromUrl]);
+    }, [recipeIdFromUrl, recipeFromUrl, variantFromUrl, permissions.isManager, permissions.isAdmin]);
 
     if (permissions.isLoading || isLoading) return (
         <div className="min-h-screen bg-background p-4 space-y-4">
@@ -97,9 +101,11 @@ export default function DrinkMenuPage() {
         </div>
     );
 
-    if (!permissions.isManager && !permissions.isAdmin) return <PermissionDenied />;
-
+    // Lesen: jeder mit dem Recht canViewDrinkMenu · Bearbeiten: nur Manager/Admin
     const canEdit = permissions.isManager || permissions.isAdmin;
+    if (!canEdit && permissions.canViewDrinkMenu !== true) {
+        return <PermissionDenied message="Keine Berechtigung für die Getränkekarte" />;
+    }
 
     // Kategorien aus den Daten
     const categories = ["all", ...new Set(items.map(i => i.category).filter(Boolean))];
@@ -204,8 +210,8 @@ export default function DrinkMenuPage() {
                         </p>
                     </div>
                     <div className="flex items-center gap-2">
-                        {/* ··· Mehr-Menü — alle Sekundäraktionen einklappen */}
-                        {canEdit && (
+                        {/* ··· Mehr-Menü — Sekundäraktionen; Manager-Aktionen nur mit canEdit */}
+                        {(canEdit || permissions.canViewDrinkMenu) && (
                             <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
                                     <Button variant="outline" size="icon" className="h-9 w-9">
@@ -241,19 +247,21 @@ export default function DrinkMenuPage() {
                                         Drucken
                                     </DropdownMenuItem>
                                     <DropdownMenuSeparator />
-                                    <DropdownMenuItem asChild>
-                                        <a href="/MenuReview" className="flex items-center gap-2 cursor-pointer">
-                                            <Eye className="w-4 h-4" />
-                                            Karte-Review
-                                        </a>
-                                    </DropdownMenuItem>
+                                    {canEdit && (
+                                        <DropdownMenuItem asChild>
+                                            <a href="/MenuReview" className="flex items-center gap-2 cursor-pointer">
+                                                <Eye className="w-4 h-4" />
+                                                Karte-Review
+                                            </a>
+                                        </DropdownMenuItem>
+                                    )}
                                     <DropdownMenuItem asChild>
                                         <a href="/Recipes" className="flex items-center gap-2 cursor-pointer">
                                             <BookOpen className="w-4 h-4" />
                                             Rezepte
                                         </a>
                                     </DropdownMenuItem>
-                                    {permissions.canViewPriceCalculator && (
+                                    {canEdit && permissions.canViewPriceCalculator && (
                                         <DropdownMenuItem asChild>
                                             <a href="/PriceCalculator" className="flex items-center gap-2 cursor-pointer">
                                                 <Calculator className="w-4 h-4" />
@@ -368,9 +376,14 @@ export default function DrinkMenuPage() {
                                                         'group relative rounded-xl border bg-card p-3.5 transition-all print:page-break-inside-avoid',
                                                         isUnavailable
                                                             ? 'opacity-50 border-border/40'
-                                                            : 'border-border/60 hover:border-border cursor-pointer'
+                                                            : 'border-border/60 hover:border-border cursor-pointer',
+                                                        !canEdit && 'cursor-pointer'
                                                     )}
-                                                    onClick={() => canEdit && !isUnavailable && openEdit(item)}
+                                                    onClick={() => {
+                                                        // Lesemodus: nur Details anzeigen — keine Schreibaktion
+                                                        if (!canEdit) { setDetailItem(item); return; }
+                                                        if (!isUnavailable) openEdit(item);
+                                                    }}
                                                 >
                                                     {/* Top-Zeile: Name + Preis + Menü */}
                                                     <div className="flex items-start justify-between gap-2 mb-1">
@@ -528,6 +541,13 @@ export default function DrinkMenuPage() {
                     navPosition={menuItemNavPosition}
                 />
             )}
+
+            {/* Lesemodus: Detailansicht ohne Schreibaktionen */}
+            <MenuItemDetailDialog
+                item={detailItem}
+                open={!!detailItem}
+                onClose={() => setDetailItem(null)}
+            />
 
             {/* QR-Code Modal */}
             <Dialog open={qrCodeOpen} onOpenChange={setQrCodeOpen}>

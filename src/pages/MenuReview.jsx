@@ -97,7 +97,7 @@ export default function MenuReview() {
         );
     }
     if (!permissions.isManager && !permissions.isAdmin) {
-        return <PermissionDenied message="Nur Manager/Admins können die Karte reviewen." />;
+        return <PermissionDenied message="Karten-Review ist Managern vorbehalten." />;
     }
 
     const logAction = (name, action) => setSessionLog(prev => [...prev, { name, action }]);
