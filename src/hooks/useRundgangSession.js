@@ -135,6 +135,35 @@ export function useRundgangSession(slotsTotal = 0) {
         } catch {}
     };
 
+    // Optionale Bemerkung je Fach (Schlüssel = assignment_id). Sie liegt als JSON
+    // im notes-Feld der Session — damit hängt sie am Fach und am Tag und ist im
+    // Tagesprotokoll wieder lesbar. Nie Pflicht, blockiert nie das Abschließen.
+    const notesRef = useRef(null);          // Bemerkungen je assignment_id — lokal fortgeschrieben
+
+    const saveSlotNotes = async (assignmentIds = [], note = '') => {
+        if (!assignmentIds.length) return;
+        try {
+            const current = await ensureSession();
+            if (!current?.id) return;
+
+            let map = notesRef.current;
+            if (map === null) {
+                try { map = current.notes ? JSON.parse(current.notes) : {}; } catch { map = {}; }
+            }
+
+            assignmentIds.forEach(id => {
+                if (note) map[id] = note;
+                else delete map[id];
+            });
+            notesRef.current = map;
+
+            const serialized = Object.keys(map).length ? JSON.stringify(map) : '';
+            sessionRef.current = { ...(sessionRef.current || {}), notes: serialized };
+            await base44.entities.RundgangSession.update(current.id, { notes: serialized });
+            invalidate();
+        } catch {}
+    };
+
     const completeSession = async () => {
         const current = await ensureSession();
         if (!current?.id) return;
@@ -145,5 +174,5 @@ export function useRundgangSession(slotsTotal = 0) {
         invalidate();
     };
 
-    return { session, isLoading, recordSlotChange, completeSession };
+    return { session, isLoading, recordSlotChange, completeSession, saveSlotNotes };
 }

@@ -22,6 +22,7 @@ export default function RegelGrid({
     slots = [],
     assignments = [],
     restockItems = [],
+    notedSlotIds = new Set(),   // Fächer mit Bemerkung von heute (Rundgang)
     activeSlotId = null,
     onSlotTap,
     readOnly = false,
@@ -323,6 +324,13 @@ export default function RegelGrid({
                             {/* Aktiv-Badge */}
                             {isActive && (
                                 <div className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 bg-primary rounded-full border-2 border-background z-10" />
+                            )}
+                            {/* Punkt: Fach hat eine Bemerkung */}
+                            {notedSlotIds.has(slot.id) && (
+                                <div
+                                    className="absolute bottom-1 left-1 w-1.5 h-1.5 rounded-full bg-primary z-10"
+                                    title="Bemerkung vorhanden"
+                                />
                             )}
                             {/* Ampel-Status-Dot (größer für Mobile-Sichtbarkeit) */}
                             {(() => {

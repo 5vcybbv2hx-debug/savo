@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { format, subDays } from 'date-fns';
 import { de } from 'date-fns/locale';
@@ -9,6 +9,7 @@ import { usePermissions } from '@/components/auth/usePermissions';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { ClipboardList, ChevronDown } from 'lucide-react';
+import RundgangDayNotes from '@/components/restock/RundgangDayNotes';
 
 const DAYS = 14;
 
@@ -23,10 +24,16 @@ function statusOf(session) {
     return session.is_completed ? 'done' : 'running';
 }
 
+/** Bemerkungen des Tages: { [assignmentId]: 'Bemerkung' } */
+function parseNotes(notes) {
+    try { return notes ? JSON.parse(notes) : {}; } catch { return {}; }
+}
+
 /** Rundgang-Protokoll der letzten 14 Tage — nur Manager/Inhaber. */
 export default function RundgangProtocol() {
     const { isManager } = usePermissions();
     const [open, setOpen] = useState(false);
+    const [expandedDay, setExpandedDay] = useState(null);
     const from = format(subDays(new Date(), DAYS - 1), 'yyyy-MM-dd');
 
     const { data: sessions = [], isLoading } = useQuery({
@@ -92,25 +99,38 @@ export default function RundgangProtocol() {
                         {days.map(({ key, date, session }) => {
                             const status = statusOf(session);
                             const meta = STATUS[status];
+                            const dayOpen = expandedDay === key;
                             return (
-                                <div key={key} className={cn('flex items-center gap-2.5 px-3 py-2', status === 'missing' && 'opacity-50')}>
-                                    <div className="w-12 shrink-0">
-                                        <p className="text-[11px] font-bold text-foreground leading-tight">{format(date, 'dd.MM.')}</p>
-                                        <p className="text-[10px] text-muted-foreground leading-tight">{format(date, 'EE', { locale: de })}</p>
-                                    </div>
-                                    <div className="flex-1 min-w-0">
-                                        <p className="text-xs font-medium text-foreground truncate">
-                                            {session ? session.started_by_name || 'Unbekannt' : '–'}
-                                        </p>
-                                        <p className="text-[10px] text-muted-foreground truncate">
-                                            {session
-                                                ? `${session.slots_changed ?? 0} von ${session.slots_total ?? 0} Fächern geändert`
-                                                : 'kein Rundgang erfasst'}
-                                        </p>
-                                    </div>
-                                    <span className={cn('shrink-0 rounded-md px-1.5 py-0.5 text-[9px] font-semibold', meta.className)}>
-                                        {status === 'running' ? 'gestartet' : status === 'done' ? 'abgeschlossen' : 'nicht gestartet'}
-                                    </span>
+                                <div key={key} className={cn(status === 'missing' && 'opacity-50')}>
+                                    <button
+                                        type="button"
+                                        onClick={() => setExpandedDay(dayOpen ? null : key)}
+                                        className="w-full flex items-center gap-2.5 px-3 py-2 text-left active:bg-accent/40"
+                                    >
+                                        <div className="w-12 shrink-0">
+                                            <p className="text-[11px] font-bold text-foreground leading-tight">{format(date, 'dd.MM.')}</p>
+                                            <p className="text-[10px] text-muted-foreground leading-tight">{format(date, 'EE', { locale: de })}</p>
+                                        </div>
+                                        <div className="flex-1 min-w-0">
+                                            <p className="text-xs font-medium text-foreground truncate">
+                                                {session ? session.started_by_name || 'Unbekannt' : '–'}
+                                            </p>
+                                            <p className="text-[10px] text-muted-foreground truncate">
+                                                {session
+                                                    ? `${session.slots_changed ?? 0} von ${session.slots_total ?? 0} Fächern geändert`
+                                                    : 'kein Rundgang erfasst'}
+                                            </p>
+                                        </div>
+                                        <span className={cn('shrink-0 rounded-md px-1.5 py-0.5 text-[9px] font-semibold', meta.className)}>
+                                            {status === 'running' ? 'gestartet' : status === 'done' ? 'abgeschlossen' : 'nicht gestartet'}
+                                        </span>
+                                        <ChevronDown className={cn('w-3.5 h-3.5 shrink-0 text-muted-foreground transition-transform', !dayOpen && '-rotate-90')} />
+                                    </button>
+                                    {dayOpen && (
+                                        <div className="px-3 pb-2">
+                                            <RundgangDayNotes date={key} notes={parseNotes(session?.notes)} />
+                                        </div>
+                                    )}
                                 </div>
                             );
                         })}
@@ -131,8 +151,13 @@ export default function RundgangProtocol() {
                             {days.map(({ key, date, session }) => {
                                 const status = statusOf(session);
                                 const meta = STATUS[status];
+                                const dayOpen = expandedDay === key;
                                 return (
-                                    <tr key={key} className={cn(status === 'missing' && 'opacity-50')}>
+                                    <Fragment key={key}>
+                                    <tr
+                                        onClick={() => setExpandedDay(dayOpen ? null : key)}
+                                        className={cn('cursor-pointer hover:bg-accent/40', status === 'missing' && 'opacity-50')}
+                                    >
                                         <td className="px-3 py-2 font-medium text-foreground">{format(date, 'dd.MM.yyyy')}</td>
                                         <td className="px-3 py-2 text-muted-foreground">{format(date, 'EEEE', { locale: de })}</td>
                                         <td className="px-3 py-2 text-foreground">{session ? session.started_by_name || 'Unbekannt' : '–'}</td>
@@ -145,6 +170,14 @@ export default function RundgangProtocol() {
                                             </span>
                                         </td>
                                     </tr>
+                                    {dayOpen && (
+                                        <tr>
+                                            <td colSpan={5} className="px-3 pb-2">
+                                                <RundgangDayNotes date={key} notes={parseNotes(session?.notes)} />
+                                            </td>
+                                        </tr>
+                                    )}
+                                    </Fragment>
                                 );
                             })}
                         </tbody>

@@ -77,6 +77,7 @@ export default function RundgangMode({ restockItems, articles, createMutation, u
     const [istPopover, setIstPopover] = useState(null); // { slot, assignments }
     const [istValues, setIstValues] = useState({});     // { [assignmentId]: number }
     const [restockedValues, setRestockedValues] = useState({}); // { [assignmentId]: number|string } — tatsächlich aus Keller aufgefüllt
+    const [noteValue, setNoteValue] = useState('');     // optionale Bemerkung zum Fach (gilt für alle Artikel des Fachs)
     const [isSaving, setIsSaving] = useState(false);
     const [photoCountOpen, setPhotoCountOpen] = useState(false);
 
@@ -174,6 +175,7 @@ export default function RundgangMode({ restockItems, articles, createMutation, u
         });
         setIstValues(vals);
         setRestockedValues(rvals);
+        setNoteValue(getSlotNote(slotAssignments));
     };
 
     // ── Flache Slot-Liste (für "Weiter zum nächsten Fach") ─────────────────────
@@ -199,7 +201,26 @@ export default function RundgangMode({ restockItems, articles, createMutation, u
     }, [restockAreas, furnitureByArea, slotsByFurniture, assignmentsBySlot]);
 
     // ── Rundgang-Protokoll (rein additiv) ──────────────────────────────────────
-    const { session, recordSlotChange, completeSession } = useRundgangSession(flatSlots.length);
+    const { session, recordSlotChange, completeSession, saveSlotNotes } = useRundgangSession(flatSlots.length);
+
+    // ── Bemerkungen des Tages (je Fach, aus dem Protokoll der Session) ─────────
+    const sessionNotes = useMemo(() => {
+        try { return session?.notes ? JSON.parse(session.notes) : {}; } catch { return {}; }
+    }, [session?.notes]);
+
+    // Vorhandene Bemerkung eines Fachs (falls schon eine erfasst wurde)
+    const getSlotNote = (slotAssignments = []) =>
+        slotAssignments.map(a => sessionNotes[a.id]).find(Boolean) || '';
+
+    // Fächer mit Bemerkung von heute (für den Punkt in der Rundgang-Übersicht)
+    const notedSlotIds = useMemo(() => {
+        const ids = new Set();
+        Object.keys(sessionNotes).forEach(assignmentId => {
+            const slotId = assignments.find(a => a.id === assignmentId)?.storage_slot_id;
+            if (slotId) ids.add(slotId);
+        });
+        return ids;
+    }, [sessionNotes, assignments]);
 
     // Reibungs-Log: nur der Keller-Rundgang (Warehouse?tab=keller&modus=rundgang)
     const isKellerRundgang = typeof window !== 'undefined' && window.location.pathname.startsWith('/Warehouse');
@@ -254,6 +275,9 @@ export default function RundgangMode({ restockItems, articles, createMutation, u
     const handleSaveIst = async (advanceToNext = false) => {
         if (!istPopover || isSaving) return;
         setIsSaving(true);
+
+        // Bemerkung gilt für das Fach und den Tag — wird an jede Zählung des Fachs geschrieben.
+        const note = noteValue.trim();
 
         const { slot, assignments: popAssignments } = istPopover;
         const user = await base44.auth.me();
@@ -324,6 +348,10 @@ export default function RundgangMode({ restockItems, articles, createMutation, u
         // Protokoll: dieses Fach einmalig als bearbeitet zählen
         await recordSlotChange(slot.id, areas.find(a => a.id === slot.area_id)?.name || '');
 
+        // Bemerkung gehört zum Fach und zum Tag — sie wird mit der Zählung gespeichert.
+        // Fehler dürfen das Speichern und Weiterspringen nicht aufhalten.
+        try { await saveSlotNotes(popAssignments.map(a => a.id), note); } catch {}
+
         // Assignments-Cache aktualisieren (neue quantity-Werte)
         qc.invalidateQueries({ queryKey: ['assignments'] });
         qc.invalidateQueries({ queryKey: ['restock-items'] });
@@ -350,6 +378,7 @@ export default function RundgangMode({ restockItems, articles, createMutation, u
                 });
                 setIstValues(vals);
                 setRestockedValues(rvals);
+                setNoteValue(getSlotNote(nextAssignments));
                 showToast('Bestand gespeichert ✓ → nächstes Fach', 'success');
             } else {
                 const offen = Math.max(0, overallProgress.total - overallProgress.done);
@@ -520,7 +549,7 @@ export default function RundgangMode({ restockItems, articles, createMutation, u
                                                         onSlotTap={handleSlotTap}
                                                         readOnly={false}
                                                         editMode={false}
-                                                        restockItems={restockItems}
+                                                        notedSlotIds={notedSlotIds}
                                                     />
                                                 ) : (
                                                     /* Fallback: Fächer ohne Grid als klickbare Chips */
@@ -546,6 +575,9 @@ export default function RundgangMode({ restockItems, articles, createMutation, u
                                                                     <span className="text-[10px] text-muted-foreground ml-1">
                                                                         ({slotAssignments.length})
                                                                     </span>
+                                                                    {notedSlotIds.has(slot.id) && (
+                                                                        <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" title="Bemerkung vorhanden" />
+                                                                    )}
                                                                 </button>
                                                             );
                                                         })}
@@ -692,6 +724,28 @@ export default function RundgangMode({ restockItems, articles, createMutation, u
                                     </div>
                                 );
                             })}
+
+                            {/* Bemerkung (optional) — unter der IST-Eingabe des Fachs.
+                                Nie Pflicht, hält das Weiterspringen nicht auf. */}
+                            <div className="space-y-1">
+                                <label className="text-[11px] text-muted-foreground font-medium">
+                                    Bemerkung (optional)
+                                </label>
+                                <input
+                                    type="text"
+                                    maxLength={120}
+                                    value={noteValue}
+                                    onChange={e => setNoteValue(e.target.value)}
+                                    onKeyDown={e => {
+                                        if (e.key === 'Enter') {
+                                            e.preventDefault();
+                                            handleSaveIst(true);
+                                        }
+                                    }}
+                                    placeholder="z. B. welche Edition liegt gerade"
+                                    className="w-full h-11 px-3 rounded-xl border border-border bg-background text-[13.5px] text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:border-primary focus:ring-0 transition-colors"
+                                />
+                            </div>
                         </div>
 
                         {/* Speichern Button */}
