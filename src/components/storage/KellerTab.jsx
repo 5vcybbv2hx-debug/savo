@@ -9,13 +9,13 @@ import { loadOpenRestockItems } from '@/lib/restockCarryover';
 import KellerRundgang from '@/components/storage/KellerRundgang';
 import { cn } from '@/lib/utils';
 import { sendPushNotification } from '@/lib/pushService';
-import { transferKellerToTheke, reduceCurrentStock } from '@/lib/stockSync';
+import { transferRestockItemsToTheke, restockItemQty, reduceCurrentStock, FULL_SLOT_NOTE } from '@/lib/stockSync';
 import { haptics } from '@/components/utils/haptics';
 
 /**
  * Keller-Entnahme — reine Extraktion aus Warehouse.jsx.
  * Selbst-contained: fetches eigene RestockItems, verwaltet kellerQtys-State,
- * führt completeArticleMutation mit transferKellerToTheke/reduceCurrentStock aus.
+ * führt completeArticleMutation mit transferRestockItemsToTheke/reduceCurrentStock aus.
  * Wird eingebettet in Warehouse (keller-Tab) und Restock (Keller-Entnahme-Modus).
  */
 export default function KellerTab({ badgeCount, initialMode = 'liste' }) {
@@ -46,14 +46,33 @@ export default function KellerTab({ badgeCount, initialMode = 'liste' }) {
     });
 
     // Abhaken aller Items eines Artikels im Keller (mit tatsächlicher Menge)
-    // → Überträgt den Bestand physisch vom Keller-Fach ins Theken-Fach
+    // → Überträgt den Bestand physisch vom Keller-Fach ins Theken-Fach — und zwar
+    //   je Theken-Fach (assignment_id) einzeln: ein Artikel kann in mehreren Fächern
+    //   liegen (z. B. Nichtraucher-Kühltheke und Raucher-Bar).
     // → Wenn Menge < Bedarf: automatisch Push an Manager
     const completeArticleMutation = useMutation({
         mutationFn: async ({ itemsToComplete, actualQty, totalNeeded, articleName }) => {
-            const transferQty = actualQty ?? itemsToComplete.reduce((sum, item) =>
-                sum + (item.needed_quantity != null ? parseFloat(item.needed_quantity) : parseFloat(item.quantity) || 0), 0);
+            const articleId = itemsToComplete[0]?.article_id;
+            const transferQty = actualQty ?? itemsToComplete.reduce((sum, item) => sum + restockItemQty(item), 0);
 
-            // 1. Alle Items als erledigt markieren
+            // 1. Keller → Theke Umbuchung, je Fach mit dessen eigener Menge.
+            //    Invariante (kein Datenverlust): Zuwachs in den Fächern + Rest, der im
+            //    Keller bleibt, ergibt genau die abgehakte Menge. Passt eine Menge nicht
+            //    mehr ins Fach (Deckel min_stock), bleibt der Rest im Keller.
+            let transfers = [];
+            if (articleId && transferQty > 0) {
+                try {
+                    transfers = await transferRestockItemsToTheke({
+                        articleId,
+                        items: itemsToComplete,
+                        actualQty: transferQty,
+                    });
+                } catch (e) { console.warn('[Keller] Umbuchung fehlgeschlagen:', e); }
+            }
+            const cappedTransfers = transfers.filter(t => t.shortfall > 0);
+            const cappedItemIds = new Set(cappedTransfers.flatMap(t => t.items.map(i => i.id)));
+
+            // 2. Alle Items als erledigt markieren
             await Promise.all(
                 itemsToComplete.map(item =>
                     base44.entities.RestockItem.update(item.id, {
@@ -64,24 +83,21 @@ export default function KellerTab({ badgeCount, initialMode = 'liste' }) {
                 )
             );
 
-            // 2. current_stock reduzieren für Items die noch nicht über Rundgang erfasst wurden
-            const unreducedItems = itemsToComplete.filter(item => !item.stock_reduced);
-            if (unreducedItems.length > 0) {
-                const totalUnreduced = unreducedItems.reduce((sum, item) =>
-                    sum + (item.needed_quantity != null ? parseFloat(item.needed_quantity) : parseFloat(item.quantity) || 0), 0);
-                // Bestandssync darf das Abhaken nicht abbrechen
-                try { await reduceCurrentStock(itemsToComplete[0].article_id, totalUnreduced); } catch (e) { console.warn('[Keller] Bestandsreduktion fehlgeschlagen:', e); }
+            // 2b. Hinweis am Datensatz, wenn das Fach voll war (darf das Abhaken nicht abbrechen)
+            if (cappedItemIds.size > 0) {
+                await Promise.all(
+                    [...cappedItemIds].map(id =>
+                        base44.entities.RestockItem.update(id, { notes: FULL_SLOT_NOTE }).catch(() => {})
+                    )
+                );
             }
 
-            // 3. Keller → Theke Umbuchung (physische Übertragung)
-            if (itemsToComplete[0]?.article_id && transferQty > 0) {
-                try {
-                    await transferKellerToTheke({
-                        articleId: itemsToComplete[0].article_id,
-                        transferQty,
-                        thekeAssignmentId: itemsToComplete[0].assignment_id || null,
-                    });
-                } catch (e) { console.warn('[Keller] Umbuchung fehlgeschlagen:', e); }
+            // 3. current_stock reduzieren für Items die noch nicht über Rundgang erfasst wurden
+            const unreducedItems = itemsToComplete.filter(item => !item.stock_reduced);
+            if (unreducedItems.length > 0) {
+                const totalUnreduced = unreducedItems.reduce((sum, item) => sum + restockItemQty(item), 0);
+                // Bestandssync darf das Abhaken nicht abbrechen
+                try { await reduceCurrentStock(articleId, totalUnreduced); } catch (e) { console.warn('[Keller] Bestandsreduktion fehlgeschlagen:', e); }
             }
 
             // 4. "Zu wenig" automatisch: wenn geholte Menge < Bedarf → Manager benachrichtigen
@@ -90,6 +106,19 @@ export default function KellerTab({ badgeCount, initialMode = 'liste' }) {
                     await sendPushNotification({
                         title: '⚠️ Keller-Bestand kritisch',
                         message: `${articleName}: nur ${actualQty} von ${totalNeeded} Stück verfügbar — bitte nachbestellen.`,
+                        target_role: 'Manager',
+                        url: `${window.location.origin}/Warehouse?tab=keller&rundgang=1`,
+                    });
+                } catch (e) { console.warn('[Keller] Push fehlgeschlagen:', e); }
+            }
+
+            // 5. Fach voll → Rest bleibt im Keller, Manager informieren
+            if (cappedTransfers.length > 0) {
+                const remaining = cappedTransfers.reduce((sum, t) => sum + t.shortfall, 0);
+                try {
+                    await sendPushNotification({
+                        title: '📦 Fach voll — Rest bleibt im Keller',
+                        message: `${articleName}: ${remaining} Stück passen nicht in ${cappedTransfers.length === 1 ? 'das Theken-Fach' : 'die Theken-Fächer'} (${FULL_SLOT_NOTE}).`,
                         target_role: 'Manager',
                         url: `${window.location.origin}/Warehouse?tab=keller&rundgang=1`,
                     });

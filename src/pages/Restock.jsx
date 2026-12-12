@@ -4,7 +4,8 @@ import { createPageUrl } from '@/utils';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { STALE } from '@/lib/queryUtils'
-import { transferKellerToTheke, reduceCurrentStock, restoreCurrentStock } from '@/lib/stockSync';
+import { transferKellerToTheke, transferRestockItemsToTheke, reduceCurrentStock, restoreCurrentStock, FULL_SLOT_NOTE } from '@/lib/stockSync';
+import { sendPushNotification } from '@/lib/pushService';
 import { buildOrderRows, restockItemKey, hasOpenOrderRow, toShoppingPayload } from '@/lib/restockOrderRows';
 import { loadRestockItemsForToday } from '@/lib/restockCarryover';
 import { useErrorHandler } from '@/components/error/ErrorHandler';
@@ -270,14 +271,27 @@ export default function Restock() {
                 try { await base44.entities.RestockItem.update(item.id, { stock_reduced: true }); } catch {}
                 queryClient.invalidateQueries({ queryKey: ['articles'] });
             }
-            // 2. Keller → Theke Umbuchung (physische Übertragung)
+            // 2. Keller → Theke Umbuchung (physische Übertragung), je assignment_id —
+            //    gleiche Rechnung wie beim Sammelabhaken im Keller-Tab. Passt die Menge
+            //    nicht mehr ins Fach, bleibt der Rest im Keller und wird vermerkt.
             if (item.article_id && effectiveQty > 0) {
                 try {
-                    await transferKellerToTheke({
+                    const [transfer] = await transferRestockItemsToTheke({
                         articleId: item.article_id,
-                        transferQty: effectiveQty,
-                        thekeAssignmentId: item.assignment_id || null,
+                        items: [item],
+                        actualQty: effectiveQty,
                     });
+                    if (transfer?.shortfall > 0) {
+                        try { await base44.entities.RestockItem.update(item.id, { notes: FULL_SLOT_NOTE }); } catch {}
+                        try {
+                            await sendPushNotification({
+                                title: '📦 Fach voll — Rest bleibt im Keller',
+                                message: `${item.article_name}: ${transfer.shortfall} Stück passen nicht ins Theken-Fach (${FULL_SLOT_NOTE}).`,
+                                target_role: 'Manager',
+                                url: `${window.location.origin}/Warehouse?tab=keller&rundgang=1`,
+                            });
+                        } catch (e) { console.warn('[Restock] Push fehlgeschlagen:', e); }
+                    }
                     queryClient.invalidateQueries({ queryKey: ['assignments'] });
                 } catch (e) { console.warn('[Restock] Keller→Theke Umbuchung fehlgeschlagen:', e); }
             }
