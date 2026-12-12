@@ -18,6 +18,7 @@ import { STALE } from '@/lib/queryUtils';
 import { createPageUrl } from '@/utils';
 import StampButton from '@/components/heute/StampButton';
 import ShiftCard from '@/components/heute/ShiftCard';
+import TeamClockRow from '@/components/heute/TeamClockRow';
 import HeuteRow from '@/components/heute/HeuteRow';
 import HeuteTiles from '@/components/heute/HeuteTiles';
 import NoteToBossSheet from '@/components/heute/NoteToBossSheet';
@@ -243,6 +244,9 @@ export default function Heute() {
 
             {/* Meine Schicht */}
             <ShiftCard shift={myShift} colleagues={colleagues} responsible={responsible} />
+
+            {/* Wer ist im Dienst / wer hat abgestempelt */}
+            <TeamClockRow />
 
             {/* Schicht tauschen — nur wenn heute eine eigene Schicht ansteht */}
             {myShift && permissions.canRequestShiftSwap && (
