@@ -3,7 +3,7 @@ import { ACTION_PERMISSION_KEYS, PERMISSION_MATRIX } from '@/components/auth/rol
 
 const ACTION_SET = new Set(ACTION_PERMISSION_KEYS);
 
-// ── Eingebaute Rollen-Vorlagen ────────────────────────────────────────────────
+// ── Eingebaute Rollen-Vorlagen (BUILTIN_ROLE_PRESETS) ────────────────────────
 // Fest im Code: alle Rechte-Keys auf false, danach die freigegebenen auf true.
 // Gilt nur, solange RolePreset keine Datensätze liefert.
 const ALL_PERMISSION_KEYS = Object.keys(PERMISSION_MATRIX);

@@ -149,7 +149,7 @@ export default function PermissionsNew() {
     setHasChanges(false);
   };
 
-  // Rollen-Reihe: Vorlagen aus RolePreset, sonst die eingebauten Vorlagen
+  // Rollen-Reihe: Vorlagen aus RolePreset, sonst BUILTIN_ROLE_PRESETS
   const presetButtons = useMemo(() => {
     const source = rolePresets.length > 0 ? rolePresets : BUILTIN_ROLE_PRESETS;
     return source.map(p => ({
