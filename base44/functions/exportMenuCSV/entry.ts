@@ -1,9 +1,14 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
+import { isManagerOrAdmin, forbidden } from '../../shared/functionGuard.ts';
+import { sanitizeCsvCell } from '../../shared/csvSafe.ts';
 
 // Returns JSON {csv, filename, count} — frontend creates Blob for download.
+// Export ist eine Verwaltungsfunktion: nur Manager/Admins.
 Deno.serve(async (req) => {
     try {
         const base44 = createClientFromRequest(req);
+
+        if (!(await isManagerOrAdmin(base44))) return forbidden('Forbidden: Manager access required');
 
         const [items, companyList] = await Promise.all([
             base44.asServiceRole.entities.MenuItem.filter({ is_available: true }, 'category', 1000),
@@ -13,7 +18,7 @@ Deno.serve(async (req) => {
         const headers = ['Kategorie', 'Name', 'Beschreibung', 'Preis', 'Alkoholgehalt (%)', 'Inhalt', 'Allergene', 'Verfuegbar'];
         const escapeCSV = (val: any) => {
             if (val == null) return '';
-            const s = String(val);
+            const s = sanitizeCsvCell(val);
             if (s.includes(',') || s.includes('"') || s.includes('\n')) {
                 return '"' + s.replace(/"/g, '""') + '"';
             }

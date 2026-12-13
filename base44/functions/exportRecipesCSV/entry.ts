@@ -1,9 +1,15 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
+import { isManagerOrAdmin, forbidden } from '../../shared/functionGuard.ts';
+import { csvCell } from '../../shared/csvSafe.ts';
 
 // Returns JSON {csv, filename, count} — frontend creates Blob for download.
+// Rezepte sind Betriebsgeheimnis: nur Manager/Admins dürfen exportieren.
 Deno.serve(async (req) => {
     try {
         const base44 = createClientFromRequest(req);
+
+        if (!(await isManagerOrAdmin(base44))) return forbidden('Forbidden: Manager access required');
+
         const url = new URL(req.url);
         const mode = url.searchParams.get('mode') || 'all';
 
@@ -23,7 +29,7 @@ Deno.serve(async (req) => {
             (r.notes || '').replace(/\n/g, ' '),
         ]);
         const csv = [headers, ...rows]
-            .map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+            .map(row => row.map(cell => csvCell(cell)).join(','))
             .join('\n');
         const bom = '\uFEFF';
         const filename = mode === 'filtered'

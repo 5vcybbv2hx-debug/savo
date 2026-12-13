@@ -32,14 +32,21 @@ async function pushToEmployees(employeeIds, title, message, url) {
 Deno.serve(async (req) => {
     try {
         const base44 = createClientFromRequest(req);
-        const body = await req.json();
-        const data = body?.args?.data || body?.data || body?.args || body || {};
+        const body = await req.json().catch(() => ({}));
+        const payload = body?.args?.data || body?.data || body?.args || body || {};
+        const newsId = payload.id || payload.record_id;
+
+        // Inhalt kommt ausschließlich aus der Datenbank — niemals aus dem Request-Body.
+        // Sonst könnte jeder anonym beliebige "Chef"-Pushes versenden.
+        if (!newsId) return Response.json({ message: 'No record id — no push' }, { status: 400 });
+        const news = await base44.asServiceRole.entities.NewsItem.get(newsId).catch(() => null);
+        if (!news) return Response.json({ message: 'NewsItem not found' }, { status: 404 });
 
         // Nur aktive NewsItems pushen
-        if (data.is_active !== true) return Response.json({ message: 'NewsItem not active — no push' });
+        if (news.is_active !== true) return Response.json({ message: 'NewsItem not active — no push' });
 
         const title = '📣 Neue Info vom Chef';
-        const message = data.title || 'Neue Info im Team-Board.';
+        const message = (news.title || 'Neue Info im Team-Board.').slice(0, 200);
         const employees = await base44.asServiceRole.entities.Employee.filter({ is_active: true });
         const employeeIds = employees.map(e => e.id);
 

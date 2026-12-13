@@ -26,6 +26,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import AtlasExportSection from '@/components/accounting/AtlasExport';
 import { isExpenseReceipt } from '@/lib/receiptMeta';
+import { sanitizeCsvCell } from '@/lib/csvSafe';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const fmt = n => (n ?? 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -77,13 +78,17 @@ function buildDATEVCsv(receipts, cashbookEntries, invoices, month, beraterNr, ma
 
     const buKey = rate => rate === 19 ? '9' : rate === 7 ? '8' : '';
 
+    // Freitexte (Lieferant, Kategorie, Belegnummer) können von Mitarbeitern gepflegt sein:
+    // führende Formelzeichen neutralisieren, damit Excel keine Formel ausführt.
+    const textField = (parts) => `"${sanitizeCsvCell(parts.filter(Boolean).join(' / ')).replace(/"/g, '""')}"`;
+
     // Belege → Ausgaben (Soll-Buchungen auf Aufwandskonto)
     const receiptRows = receipts.map(r => {
         const betrag = (r.amount_gross || 0).toFixed(2).replace('.', ',');
         const datum  = r.receipt_date ? format(new Date(r.receipt_date), 'ddMM') : '';
         const konto  = r.datev_account || '4990';
         const bu     = buKey(r.tax_rate ?? 19);
-        const text   = `"${[r.supplier_name, r.category].filter(Boolean).join(' / ')}"`;
+        const text   = textField([r.supplier_name, r.category]);
         const fields = Array(14).fill('');
         fields[0]  = betrag;
         fields[1]  = 'S';
@@ -92,7 +97,7 @@ function buildDATEVCsv(receipts, cashbookEntries, invoices, month, beraterNr, ma
         fields[7]  = sachkonto;
         fields[8]  = bu;
         fields[9]  = datum;
-        fields[10] = r.receipt_number || r.id?.slice(0, 12) || '';
+        fields[10] = sanitizeCsvCell(r.receipt_number || r.id?.slice(0, 12) || '');
         fields[13] = text;
         return fields.join(';');
     });
@@ -106,7 +111,7 @@ function buildDATEVCsv(receipts, cashbookEntries, invoices, month, beraterNr, ma
         // Einnahmen → Erlöskonto 8000, Ausgaben → 4990 fallback
         const konto    = isIncome ? '8000' : (e.category === 'Personal' ? '4100' : '4990');
         const shKz     = isIncome ? 'H' : 'S';
-        const text     = `"${[e.description, e.category, e.entry_type].filter(Boolean).join(' / ')}"`;
+        const text     = textField([e.description, e.category, e.entry_type]);
         const fields   = Array(14).fill('');
         fields[0]  = betrag;
         fields[1]  = shKz;
@@ -115,7 +120,7 @@ function buildDATEVCsv(receipts, cashbookEntries, invoices, month, beraterNr, ma
         fields[7]  = sachkonto;
         fields[8]  = bu;
         fields[9]  = datum;
-        fields[10] = e.id?.slice(0, 12) || '';
+        fields[10] = sanitizeCsvCell(e.id?.slice(0, 12) || '');
         fields[13] = text;
         return fields.join(';');
     });
@@ -126,7 +131,7 @@ function buildDATEVCsv(receipts, cashbookEntries, invoices, month, beraterNr, ma
         const datum  = r.invoice_date ? format(new Date(r.invoice_date), 'ddMM') : '';
         const bu     = buKey(r.tax_rate ?? 19);
         const konto  = r.datev_account || (r.category === 'Werbekostenzuschuss' ? '8035' : (r.category === 'Gutschein' ? '1370' : '8000'));
-        const text   = `"${[r.category, r.customer_name || r.supplier_name, r.invoice_number].filter(Boolean).join(' / ')}"`;
+        const text   = textField([r.category, r.customer_name || r.supplier_name, r.invoice_number]);
         const fields = Array(14).fill('');
         fields[0]  = betrag;
         fields[1]  = 'H';
@@ -135,7 +140,7 @@ function buildDATEVCsv(receipts, cashbookEntries, invoices, month, beraterNr, ma
         fields[7]  = sachkonto;
         fields[8]  = bu;
         fields[9]  = datum;
-        fields[10] = r.invoice_number || '';
+        fields[10] = sanitizeCsvCell(r.invoice_number || '');
         fields[13] = text;
         return fields.join(';');
     });

@@ -3,20 +3,15 @@
 // behält nur den neuesten (vollständigsten) Report dieses Tages.
 
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { isAdmin, forbidden } from '../../shared/functionGuard.ts';
 
 Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') {
-    return new Response(null, {
-      headers: {
-        'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type',
-      },
-    });
-  }
-
   try {
     const base44 = createClientFromRequest(req);
+
+    // Einmal-Cleanup mit Löschrecht: nur Admins.
+    if (!(await isAdmin(base44))) return forbidden('Forbidden: Admin required');
+
     const db = base44.asServiceRole.entities;
 
     const reports = await db.CleaningReport.filter({ week_start: '2026-06-27' });

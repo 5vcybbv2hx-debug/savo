@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
+import { isAdmin, forbidden } from '../../shared/functionGuard.ts';
 
 /**
  * Findet und entfernt doppelte DailyRevenue-Einträge (gleiches Datum, mehrere Records).
@@ -15,14 +16,14 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
  */
 export default async function handler(req: any) {
 
-// ── Automation-Token: schützt vor externem Missbrauch ──
-const AUTOMATION_TOKEN = 'savo-auto-96286932ed7275b4a96e279e4e4fc21f';
-if (req.headers?.get?.('x-automation-token') !== AUTOMATION_TOKEN) {
-    return Response.json({ error: 'Unauthorized' }, { status: 401 });
-}
-
   try {
     const base44 = createClientFromRequest(req);
+
+    // Löscht Umsatzdaten: nur Admins.
+    if (!(await isAdmin(base44))) return forbidden('Forbidden: Admin required');
+    const caller = await base44.auth.me().catch(() => null);
+    console.info(`[cleanupDailyRevenueDuplicates] Aufruf von ${caller?.email || 'unbekannt'}`);
+
     const body = await req.json().catch(() => ({}));
     const mode = body?.mode === 'clean' ? 'clean' : 'report';
     const keepByDate: Record<string, number> = (body?.keep && typeof body.keep === 'object') ? body.keep : {};

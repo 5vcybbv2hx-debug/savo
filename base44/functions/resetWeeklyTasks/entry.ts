@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { isManagerOrAdmin, isBerlinWeekday, forbidden } from '../../shared/functionGuard.ts';
 
 /**
  * Resets all completed weekly tasks (CleaningTask with area: 'Wochentagsaufgaben')
@@ -8,7 +9,12 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-    
+
+    // Nur Manager/Admins (manuell) oder der Sonntags-Cron-Lauf dürfen zurücksetzen.
+    // Der Zeitplan-Workflow bringt keine Nutzer-Session mit.
+    const allowed = (await isManagerOrAdmin(base44)) || isBerlinWeekday('Sun');
+    if (!allowed) return forbidden('Forbidden');
+
     // Fetch all active weekly tasks
     const allTasks = await base44.asServiceRole.entities.CleaningTask.filter({
       area: 'Wochentagsaufgaben',

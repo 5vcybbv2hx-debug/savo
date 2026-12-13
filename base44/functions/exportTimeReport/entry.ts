@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
+import { sanitizeCsvCell } from '../../shared/csvSafe.ts';
 import { jsPDF } from 'npm:jspdf@2.5.1';
 import * as XLSX from 'npm:xlsx@0.18.5';
 
@@ -252,7 +253,8 @@ function generateCSV(employeeData, monthName, year) {
 
     const csvContent = rows.map(row =>
         row.map(cell => {
-            const val = String(cell ?? '');
+            // Formel-Injection neutralisieren (Notizen sind mitarbeitergepflegt)
+            const val = sanitizeCsvCell(cell);
             return val.includes(';') || val.includes('"') || val.includes('\n') ? `"${val.replace(/"/g, '""')}"` : val;
         }).join(';')
     ).join('\r\n');

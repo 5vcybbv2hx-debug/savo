@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { isAdmin, forbidden } from '../../shared/functionGuard.ts';
 
 const PROTOCOL_TEXTS = {
   "6a21deed3c0b1b300854565b": `========================================
@@ -224,6 +225,9 @@ OFFENE PUNKTE / NÄCHSTE SITZUNG
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
+
+    // Einmal-Migration mit Schreibrecht auf Protokolle: nur Admins.
+    if (!(await isAdmin(base44))) return forbidden('Forbidden: Admin required');
 
     const results = [];
     for (const [id, ai_summary] of Object.entries(PROTOCOL_TEXTS)) {
