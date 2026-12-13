@@ -1,7 +1,64 @@
 import { PERMISSION_REGISTRY } from '@/lib/permissionRegistry';
-import { ACTION_PERMISSION_KEYS } from '@/components/auth/roleConfig';
+import { ACTION_PERMISSION_KEYS, PERMISSION_MATRIX } from '@/components/auth/roleConfig';
 
 const ACTION_SET = new Set(ACTION_PERMISSION_KEYS);
+
+// ── Eingebaute Rollen-Vorlagen ────────────────────────────────────────────────
+// Fest im Code: alle Rechte-Keys auf false, danach die freigegebenen auf true.
+// Gilt nur, solange RolePreset keine Datensätze liefert.
+const ALL_PERMISSION_KEYS = Object.keys(PERMISSION_MATRIX);
+
+function buildPresetPermissions(granted = []) {
+  const perms = {};
+  ALL_PERMISSION_KEYS.forEach(k => { perms[k] = false; });
+  granted.forEach(k => { perms[k] = true; });
+  return perms;
+}
+
+const AUSHILFE_KEYS = [
+  'canViewDashboard', 'canViewShifts', 'canEditTimeEntries', 'canViewOwnTimeEntries',
+  'canViewDrinkMenu', 'canViewRecipes', 'canViewReservations', 'canEditReservations',
+  'canViewTodos', 'canEditTodos', 'canViewCleaning', 'canEditCleaning',
+  'canViewRestock', 'canEditRestock', 'canViewShopping', 'canEditShopping',
+  'canViewEmployees', 'canViewWarehouse', 'canViewTeamMeeting', 'canRespondTeamMeeting',
+  'canSubmitMeetingTopic', 'canViewOnboarding', 'canRedeemVouchers', 'canReportIncident',
+  'canNoteToBoss',
+];
+
+const VOLLZEIT_KEYS = [
+  ...AUSHILFE_KEYS,
+  'canViewWastage', 'canViewInventory', 'canEditInventory', 'canViewSuppliers',
+];
+
+const MANAGER_KEYS = [
+  ...VOLLZEIT_KEYS,
+  'canEditShifts', 'canClockOutOthers', 'canEditEmployees', 'canEditRecipes',
+  'canRefundVouchers', 'canViewAnalytics', 'canViewMeetingTopics',
+];
+
+export const BUILTIN_ROLE_PRESETS = [
+  {
+    display_name: 'Aushilfe',
+    description: 'Basis: sehen, stempeln, abhaken, Gutschein einlösen, Vorfall, Notiz, Teamsitzung, Rundgang',
+    sort_order: 1,
+    is_system: true,
+    permissions: buildPresetPermissions(AUSHILFE_KEYS),
+  },
+  {
+    display_name: 'Vollzeit',
+    description: 'Aushilfe plus Schwund, Inventur, Lieferanten, Lieferschein',
+    sort_order: 2,
+    is_system: true,
+    permissions: buildPresetPermissions(VOLLZEIT_KEYS),
+  },
+  {
+    display_name: 'Manager',
+    description: 'Vollzeit plus Schichten, Zeiten, Mitarbeiter, Erstattung, Auswertung',
+    sort_order: 3,
+    is_system: true,
+    permissions: buildPresetPermissions(MANAGER_KEYS),
+  },
+];
 
 // Rechte einer Vorlage auf das Level-Format der Toggles bringen:
 // true → 'edit', false/leer → kein Recht, 'view'/'edit' bleiben erhalten.

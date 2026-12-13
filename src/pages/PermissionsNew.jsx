@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { PERMISSION_REGISTRY, STANDARD_ROLES, PERMISSION_LEVELS } from '@/lib/permissionRegistry';
@@ -6,7 +6,7 @@ import { PERMISSION_MATRIX, EMPLOYEE_ROLES, ACTION_PERMISSIONS } from '@/compone
 import PermToggle from '@/components/permissions/PermToggle';
 import ActionPermToggle from '@/components/permissions/ActionPermToggle';
 import RolePresetEditor from '@/components/permissions/RolePresetEditor';
-import { normalizePresetPermissions } from '@/components/permissions/rolePresetUtils';
+import { normalizePresetPermissions, BUILTIN_ROLE_PRESETS } from '@/components/permissions/rolePresetUtils';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -21,66 +21,6 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
-
-// ── Standard-Rollenvorlagen ───────────────────────────────────────────────────
-// Basis: alle Rechte-Keys aus PERMISSION_MATRIX auf false, danach die
-// freigegebenen Keys auf true. Wird nur angelegt, wenn RolePreset leer ist.
-const ALL_PERMISSION_KEYS = Object.keys(PERMISSION_MATRIX);
-
-function buildPresetPermissions(granted = []) {
-  const perms = {};
-  ALL_PERMISSION_KEYS.forEach(k => { perms[k] = false; });
-  granted.forEach(k => { perms[k] = true; });
-  return perms;
-}
-
-const AUSHILFE_KEYS = [
-  'canViewDashboard', 'canViewShifts', 'canEditTimeEntries', 'canViewOwnTimeEntries',
-  'canViewDrinkMenu', 'canViewRecipes', 'canViewReservations', 'canEditReservations',
-  'canViewTodos', 'canEditTodos', 'canViewCleaning', 'canEditCleaning',
-  'canViewRestock', 'canEditRestock', 'canViewShopping', 'canEditShopping',
-  'canViewEmployees', 'canViewWarehouse', 'canViewTeamMeeting', 'canRespondTeamMeeting',
-  'canSubmitMeetingTopic', 'canViewOnboarding', 'canRedeemVouchers', 'canReportIncident',
-  'canNoteToBoss',
-];
-
-const VOLLZEIT_KEYS = [
-  ...AUSHILFE_KEYS,
-  'canViewWastage', 'canViewInventory', 'canEditInventory', 'canViewSuppliers',
-];
-
-const MANAGER_KEYS = [
-  ...VOLLZEIT_KEYS,
-  'canEditShifts', 'canClockOutOthers', 'canEditEmployees', 'canEditRecipes',
-  'canRefundVouchers', 'canViewAnalytics', 'canViewMeetingTopics',
-];
-
-const DEFAULT_ROLE_PRESETS = [
-  {
-    display_name: 'Aushilfe',
-    description: 'Basis: sehen, stempeln, abhaken, Gutschein einlösen, Vorfall, Notiz, Teamsitzung, Rundgang',
-    permissions: buildPresetPermissions(AUSHILFE_KEYS),
-    sort_order: 1,
-    is_system: true,
-    is_active: true,
-  },
-  {
-    display_name: 'Vollzeit',
-    description: 'Aushilfe plus Schwund, Inventur, Lieferanten, Lieferschein',
-    permissions: buildPresetPermissions(VOLLZEIT_KEYS),
-    sort_order: 2,
-    is_system: true,
-    is_active: true,
-  },
-  {
-    display_name: 'Manager',
-    description: 'Vollzeit plus Schichten, Zeiten, Mitarbeiter, Erstattung, Auswertung',
-    permissions: buildPresetPermissions(MANAGER_KEYS),
-    sort_order: 3,
-    is_system: true,
-    is_active: true,
-  },
-];
 
 // ── Hilfsfunktion: wie viele Sections hat ein MA Zugriff auf? ──────────────────
 function getAccessSummary(empPermissions = {}) {
@@ -138,9 +78,9 @@ export default function PermissionsNew() {
     queryFn: () => base44.entities.Employee.filter({ is_active: true }),
   });
 
-  // Rollen-Vorlagen aus RolePreset — solange die Entity leer ist, gelten
-  // weiterhin die eingebauten Vorlagen aus STANDARD_ROLES.
-  const { data: rolePresets = [], isSuccess: rolePresetsLoaded } = useQuery({
+  // Rollen-Vorlagen aus RolePreset (nur lesend) — solange die Entity leer ist,
+  // gelten die fest im Code hinterlegten BUILTIN_ROLE_PRESETS.
+  const { data: rolePresets = [] } = useQuery({
     queryKey: ['role-presets'],
     queryFn: async () => {
       const result = await base44.entities.RolePreset.filter(
@@ -150,22 +90,6 @@ export default function PermissionsNew() {
       return Array.isArray(result) ? result : (result?.items || []);
     },
   });
-
-  // Einmalige Anlage der drei Standard-Vorlagen, wenn RolePreset leer ist.
-  // Absicherung: seededRef + ausschließlich bei leerer Liste — bestehende
-  // Vorlagen werden weder überschrieben noch gelöscht.
-  const seededRef = useRef(false);
-  useEffect(() => {
-    if (seededRef.current || !rolePresetsLoaded || rolePresets.length > 0) return;
-    seededRef.current = true;
-    const seed = async () => {
-      for (const preset of DEFAULT_ROLE_PRESETS) {
-        await base44.entities.RolePreset.create(preset);
-      }
-      queryClient.invalidateQueries({ queryKey: ['role-presets'] });
-    };
-    seed();
-  }, [rolePresetsLoaded, rolePresets.length, queryClient]);
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(searchQuery), 200);
@@ -225,21 +149,14 @@ export default function PermissionsNew() {
     setHasChanges(false);
   };
 
-  // Rollen-Reihe: Vorlagen aus RolePreset, sonst STANDARD_ROLES als Fallback
+  // Rollen-Reihe: Vorlagen aus RolePreset, sonst die eingebauten Vorlagen
   const presetButtons = useMemo(() => {
-    if (rolePresets.length > 0) {
-      return rolePresets.map(p => ({
-        id: p.id,
-        displayName: p.display_name,
-        description: p.description,
-        permissions: normalizePresetPermissions(p.permissions),
-      }));
-    }
-    return Object.entries(STANDARD_ROLES).map(([key, role]) => ({
-      id: key,
-      displayName: role.displayName,
-      description: role.description,
-      permissions: role.permissions || {},
+    const source = rolePresets.length > 0 ? rolePresets : BUILTIN_ROLE_PRESETS;
+    return source.map(p => ({
+      id: p.id || p.display_name,
+      displayName: p.display_name,
+      description: p.description,
+      permissions: normalizePresetPermissions(p.permissions),
     }));
   }, [rolePresets]);
 
