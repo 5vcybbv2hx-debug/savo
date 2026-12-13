@@ -172,12 +172,11 @@ export default function StorageLocationScan() {
       return;
     }
 
-    const appId = getAppId();
-    // Use backend function — no auth required
-    fetch(`/api/apps/${appId}/functions/getSlotData?slotId=${encodeURIComponent(slotId)}`)
+    // Backend function — requires a logged-in user (sends the session token)
+    base44.functions.invoke('getSlotData', { slotId })
       .then(async res => {
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Fehler');
+        const data = res?.data || {};
+        if (!data.slot) throw new Error(data.error || 'Fehler');
         setSlot(data.slot);
         setAssignments(data.assignments || []);
       })

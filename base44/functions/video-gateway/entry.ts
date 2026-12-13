@@ -9,6 +9,17 @@ export default async function(req) {
 
     const { action, request, videoId } = await req.json();
 
+    // SECURITY: Video-Erstellung kostet Integration-Credits — nur Manager/Admins.
+    if (action === 'create') {
+      const emps = await base44.asServiceRole.entities.Employee.filter({ email: user.email });
+      const emp = emps?.[0] || null;
+      const isManager = user.role === 'admin' || ['Manager', 'Admin'].includes(emp?.role);
+      if (!isManager) return Response.json({ error: 'Forbidden' }, { status: 403 });
+      if (!request || typeof request !== 'object') {
+        return Response.json({ error: 'request fehlt' }, { status: 400 });
+      }
+    }
+
     const { baseURL, token, headers } = base44.asServiceRole.aiGateway.connection();
     const videos = new OpenAI({ baseURL, apiKey: token, defaultHeaders: headers }).videos;
 

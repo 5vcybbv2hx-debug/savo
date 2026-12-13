@@ -45,6 +45,20 @@
     },
     "manager_notes": {
       "type": "string",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      },
       "description": "Notizen des Managers"
     },
     "is_archived": {

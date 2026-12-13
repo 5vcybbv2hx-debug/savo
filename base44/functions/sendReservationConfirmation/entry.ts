@@ -25,6 +25,18 @@ Deno.serve(async (req) => {
             return Response.json({ error: 'Reservierung nicht gefunden' }, { status: 404 });
         }
 
+        // SECURITY: nur Manager/Admins oder der Eintragende dürfen die Mail auslösen.
+        const emps = await base44.asServiceRole.entities.Employee.filter({ email: user.email });
+        const emp = emps?.[0] || null;
+        const isManager = user.role === 'admin' || ['Manager', 'Admin'].includes(emp?.role);
+        if (!isManager && reservation.created_by_id && reservation.created_by_id !== user.id) {
+            return Response.json({ error: 'Forbidden' }, { status: 403 });
+        }
+
+        // Freitextfelder bereinigen und kürzen, damit keine Fremdinhalte in die Mail gelangen.
+        const clean = (value, max = 200) =>
+            String(value || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
+
         if (!reservation.email) {
             return Response.json({ error: 'Keine E-Mail-Adresse vorhanden' }, { status: 400 });
         }
@@ -45,17 +57,17 @@ Deno.serve(async (req) => {
         const managementLink = `${Deno.env.get('BASE44_APP_URL') || 'https://barmanager.base44.com'}/guest-reservation?token=${reservation.guest_token}`;
 
         const emailBody = `
-Hallo ${reservation.customer_name},
+Hallo ${clean(reservation.customer_name, 80)},
 
 ${statusText}
 
 📅 Details Ihrer Reservierung:
 ━━━━━━━━━━━━━━━━━━━━━━━━
 Datum: ${formattedDate}
-Uhrzeit: ${reservation.time} Uhr
-Personen: ${reservation.guests}
-${reservation.table ? `Tisch: ${reservation.table}` : ''}
-${reservation.notes ? `\nIhre Anmerkungen:\n${reservation.notes}` : ''}
+Uhrzeit: ${clean(reservation.time, 20)} Uhr
+Personen: ${Number(reservation.guests) || 0}
+${reservation.table ? `Tisch: ${clean(reservation.table, 40)}` : ''}
+${reservation.notes ? `\nIhre Anmerkungen:\n${clean(reservation.notes, 500)}` : ''}
 
 ━━━━━━━━━━━━━━━━━━━━━━━━
 

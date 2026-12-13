@@ -109,7 +109,7 @@ function showEmpty(msg) {
     <div class="empty-state">
       <div class="empty-icon">📺</div>
       <div class="empty-text">Keine aktiven Slides</div>
-      <div class="empty-sub">${msg || 'Erstelle Slides im Display-Manager'}</div>
+      <div class="empty-sub">${esc(msg || 'Erstelle Slides im Display-Manager')}</div>
     </div>`;
 }
 
@@ -122,6 +122,13 @@ function renderAll() {
     container.appendChild(el);
   });
   renderDots();
+}
+
+// SECURITY: alle Textfelder maskieren, bevor sie in innerHTML landen
+function esc(v) {
+  return String(v ?? '').replace(/[&<>"']/g, c => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  ));
 }
 
 function buildSlide(s, i) {
@@ -139,43 +146,43 @@ function buildSlide(s, i) {
 
     el.innerHTML = `
       <div class="type-badge" style="background:${soft};border:1px solid ${color};color:${color}">DRINK SPECIAL</div>
-      ${s.title && drinks.length > 1 ? `<div class="slide-title">${s.title}</div>` : ''}
+      ${s.title && drinks.length > 1 ? `<div class="slide-title">${esc(s.title)}</div>` : ''}
       <div class="drinks-grid">
         ${drinks.map(d => `
           <div class="drink-card" style="border:2px solid ${color}44">
-            <div class="drink-emoji">${d.emoji||'🍹'}</div>
-            <div class="drink-name">${d.name}</div>
-            ${d.price ? `<div class="drink-price" style="background:${color};color:#000">${d.price}</div>` : ''}
+            <div class="drink-emoji">${esc(d.emoji || '🍹')}</div>
+            <div class="drink-name">${esc(d.name)}</div>
+            ${d.price ? `<div class="drink-price" style="background:${color};color:#000">${esc(d.price)}</div>` : ''}
           </div>`).join('')}
       </div>
-      ${s.subtitle ? `<div class="slide-subtitle">${s.subtitle}</div>` : ''}
+      ${s.subtitle ? `<div class="slide-subtitle">${esc(s.subtitle)}</div>` : ''}
     `;
 
   } else if (s.slide_type === 'event') {
     const dateStr = s.event_date ? formatDate(s.event_date) : '';
     const endDateStr = s.event_end_date && s.event_end_date !== s.event_date ? ' – ' + formatDateShort(s.event_end_date) : '';
-    const timeStr = [s.event_time, s.event_end_time].filter(Boolean).join(' – ') + (s.event_time ? ' Uhr' : '');
+    const timeStr = [s.event_time, s.event_end_time].filter(Boolean).map(esc).join(' – ') + (s.event_time ? ' Uhr' : '');
     el.innerHTML = `
       <div class="type-badge" style="background:${soft};border:1px solid ${color};color:${color}">EVENT</div>
-      <div class="slide-title">${s.title}</div>
-      ${s.subtitle ? `<div class="slide-subtitle">${s.subtitle}</div>` : ''}
+      <div class="slide-title">${esc(s.title)}</div>
+      ${s.subtitle ? `<div class="slide-subtitle">${esc(s.subtitle)}</div>` : ''}
       <div class="meta-pills">
-        ${dateStr ? `<div class="meta-pill">📅 ${dateStr}${endDateStr}</div>` : ''}
-        ${timeStr ? `<div class="meta-pill">🕐 ${timeStr}</div>` : ''}
-        ${s.location ? `<div class="meta-pill">📍 ${s.location}</div>` : ''}
+        ${dateStr ? `<div class="meta-pill">📅 ${esc(dateStr)}${esc(endDateStr)}</div>` : ''}
+        ${timeStr ? `<div class="meta-pill">🕐 ${esc(timeStr)}</div>` : ''}
+        ${s.location ? `<div class="meta-pill">📍 ${esc(s.location)}</div>` : ''}
       </div>
-      ${s.cta_text ? `<div class="cta-btn" style="background:${color};color:#000;box-shadow:0 0 30px ${color}88">${s.cta_text}</div>` : ''}
+      ${s.cta_text ? `<div class="cta-btn" style="background:${color};color:#000;box-shadow:0 0 30px ${color}88">${esc(s.cta_text)}</div>` : ''}
     `;
 
   } else if (s.slide_type === 'countdown') {
     el.innerHTML = `
       <div class="type-badge" style="background:${soft};border:1px solid ${color};color:${color}">COUNTDOWN</div>
-      <div class="slide-title">${s.title}</div>
+      <div class="slide-title">${esc(s.title)}</div>
       <div class="countdown-tiles" id="countdown-tiles-${i}"></div>
       <div class="meta-pills">
-        ${s.event_date ? `<div class="meta-pill">📅 ${formatDate(s.event_date)}</div>` : ''}
-        ${s.event_time ? `<div class="meta-pill">🕐 ${s.event_time} Uhr</div>` : ''}
-        ${s.location   ? `<div class="meta-pill">📍 ${s.location}</div>` : ''}
+        ${s.event_date ? `<div class="meta-pill">📅 ${esc(formatDate(s.event_date))}</div>` : ''}
+        ${s.event_time ? `<div class="meta-pill">🕐 ${esc(s.event_time)} Uhr</div>` : ''}
+        ${s.location   ? `<div class="meta-pill">📍 ${esc(s.location)}</div>` : ''}
       </div>
     `;
     // Live countdown updaten
@@ -184,10 +191,10 @@ function buildSlide(s, i) {
   } else {
     // announcement / default
     el.innerHTML = `
-      <div class="slide-title">${s.title}</div>
-      ${s.subtitle ? `<div class="slide-subtitle">${s.subtitle}</div>` : ''}
-      ${s.body_text ? `<div class="slide-body">${s.body_text}</div>` : ''}
-      ${s.cta_text  ? `<div class="cta-btn" style="background:${color};color:#000;box-shadow:0 0 30px ${color}88">${s.cta_text}</div>` : ''}
+      <div class="slide-title">${esc(s.title)}</div>
+      ${s.subtitle ? `<div class="slide-subtitle">${esc(s.subtitle)}</div>` : ''}
+      ${s.body_text ? `<div class="slide-body">${esc(s.body_text)}</div>` : ''}
+      ${s.cta_text  ? `<div class="cta-btn" style="background:${color};color:#000;box-shadow:0 0 30px ${color}88">${esc(s.cta_text)}</div>` : ''}
     `;
   }
   return el;

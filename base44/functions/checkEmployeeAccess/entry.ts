@@ -29,7 +29,8 @@ Deno.serve(async (req) => {
 
     return Response.json({ allowed: false, reason: action === 'edit' ? 'not_owner_or_manager' : 'not_visible' });
   } catch (error) {
-    // Fehloffen: ein Backend-Fehler darf niemanden aussperren.
-    return Response.json({ allowed: true, reason: `fail_open: ${error.message}` });
+    // SECURITY: fail-closed — ein Backend-Fehler darf keine Personaldaten freigeben.
+    console.error('[checkEmployeeAccess] Fehler bei der Zugriffsprüfung:', error.message);
+    return Response.json({ allowed: false, reason: 'error' }, { status: 500 });
   }
 });

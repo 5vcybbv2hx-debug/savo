@@ -26,10 +26,38 @@
     },
     "pin": {
       "type": "string",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      },
       "description": "DEPRECATED \u2014 wird nicht mehr genutzt. Zeiterfassung l\u00e4uft ausschlie\u00dflich \u00fcber das pers\u00f6nliche Konto. Feld bleibt nur aus Datenkompatibilit\u00e4t erhalten und darf nicht mehr beschrieben werden."
     },
     "calendar_token": {
       "type": "string",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      },
       "description": "Pers\u00f6nlicher Token f\u00fcr Kalender-Abonnement (ohne Login)"
     },
     "profile_image_url": {
@@ -64,10 +92,38 @@
     },
     "hourly_rate": {
       "type": "number",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      },
       "description": "Stundensatz in Euro"
     },
     "monthly_salary": {
       "type": "number",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      },
       "description": "Festgehalt in Euro (monatlich, f\u00fcr Festangestellte)"
     },
     "vacation_days_per_year": {
@@ -80,23 +136,93 @@
     },
     "phone": {
       "type": "string",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      },
       "description": "Telefonnummer"
     },
     "email": {
       "type": "string",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      },
       "description": "E-Mail Adresse"
     },
     "birthday": {
       "type": "string",
       "format": "date",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      },
       "description": "Geburtsdatum"
     },
     "birth_name": {
       "type": "string",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      },
       "description": "Geburtsname"
     },
     "birth_place": {
       "type": "string",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      },
       "description": "Geburtsort"
     },
     "nationality": {
@@ -136,14 +262,56 @@
     },
     "street": {
       "type": "string",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      },
       "description": "Stra\u00dfe und Hausnummer"
     },
     "postal_code": {
       "type": "string",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      },
       "description": "Postleitzahl"
     },
     "city": {
       "type": "string",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      },
       "description": "Wohnort"
     },
     "activity": {
@@ -160,14 +328,56 @@
     },
     "tax_id": {
       "type": "string",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      },
       "description": "Steuer-Identifikationsnummer"
     },
     "pension_number": {
       "type": "string",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      },
       "description": "Rentenversicherungsnummer"
     },
     "health_insurance": {
       "type": "string",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      },
       "description": "Krankenkasse"
     },
     "pension_exemption": {
@@ -187,30 +397,128 @@
     },
     "other_minijob_details": {
       "type": "string",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      },
       "description": "Details zur weiteren geringf\u00fcgigen Besch\u00e4ftigung"
     },
     "bank_name": {
       "type": "string",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      },
       "description": "Kreditinstitut"
     },
     "iban": {
       "type": "string",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      },
       "description": "IBAN"
     },
     "bic": {
       "type": "string",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      },
       "description": "BIC"
     },
     "emergency_contact_name": {
       "type": "string",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      },
       "description": "Notfallkontakt - Name"
     },
     "emergency_contact_phone": {
       "type": "string",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      },
       "description": "Notfallkontakt - Telefon"
     },
     "emergency_contact_relation": {
       "type": "string",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      },
       "description": "Notfallkontakt - Beziehung (z.B. Ehepartner, Eltern)"
     },
     "sig_employee": {

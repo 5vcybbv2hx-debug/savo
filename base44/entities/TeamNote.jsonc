@@ -37,6 +37,20 @@
     },
     "author_email": {
       "type": "string",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      },
       "description": "Email des Erstellers"
     },
     "status": {
@@ -69,6 +83,20 @@
     },
     "edited_by_email": {
       "type": "string",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      },
       "description": "Zuletzt bearbeitet von (Email)"
     },
     "edited_at": {

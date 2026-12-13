@@ -44,6 +44,20 @@
     },
     "manager_note": {
       "type": "string",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      },
       "description": "Notiz des Managers bei Genehmigung/Ablehnung"
     },
     "reviewed_by": {

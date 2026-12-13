@@ -1,7 +1,6 @@
 /**
  * Central push notification helper for backend functions.
- * Looks up user by employee_id (Employee.id → User.email match),
- * then sends push via sendPushNotification function.
+ * OneSignal External User ID = Employee.id (siehe src/lib/useOneSignal.js).
  *
  * Usage:
  *   import { pushNotifyEmployee, pushNotifyManagers } from './lib/pushNotify.js';
@@ -17,15 +16,10 @@ export async function pushNotifyEmployee(base44, employeeId, title, message) {
         const employee = await base44.asServiceRole.entities.Employee.get(employeeId);
         if (!employee?.email) return;
 
-        const users = await base44.asServiceRole.entities.User.list();
-        const user = users.find(u => u.email === employee.email);
-        if (!user?.push_subscription) return;
-
         await base44.asServiceRole.functions.invoke('sendPushNotification', {
             title,
             message,
-            targetEmails: [employee.email],
-            targetRoles: []
+            external_user_id: String(employeeId),
         });
     } catch (err) {
         console.error(`[pushNotifyEmployee] Failed for employee ${employeeId}:`, err.message);
@@ -44,12 +38,16 @@ export async function pushNotifyManagers(base44, title, message) {
 
         if (managerEmails.length === 0) return;
 
-        await base44.asServiceRole.functions.invoke('sendPushNotification', {
-            title,
-            message,
-            targetEmails: managerEmails,
-            targetRoles: []
-        });
+        const employees = await base44.asServiceRole.entities.Employee.list();
+        const targets = employees.filter(e => managerEmails.includes(e.email));
+
+        for (const emp of targets) {
+            await base44.asServiceRole.functions.invoke('sendPushNotification', {
+                title,
+                message,
+                external_user_id: String(emp.id),
+            });
+        }
     } catch (err) {
         console.error('[pushNotifyManagers] Failed:', err.message);
     }
