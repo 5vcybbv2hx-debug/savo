@@ -9,7 +9,15 @@
     },
     "entry_type": {
       "type": "string",
-      "enum": ["Einnahme", "Ausgabe", "Privatentnahme", "Privateinlage", "Trinkgeld", "Kassensturz", "Sonstiges"],
+      "enum": [
+        "Einnahme",
+        "Ausgabe",
+        "Privatentnahme",
+        "Privateinlage",
+        "Trinkgeld",
+        "Kassensturz",
+        "Sonstiges"
+      ],
       "description": "Buchungsart"
     },
     "amount": {
@@ -38,7 +46,13 @@
     },
     "payment_method": {
       "type": "string",
-      "enum": ["Bar", "EC", "Kreditkarte", "Überweisung", "Sonstiges"],
+      "enum": [
+        "Bar",
+        "EC",
+        "Kreditkarte",
+        "\u00dcberweisung",
+        "Sonstiges"
+      ],
       "description": "Zahlungsart"
     },
     "file_url": {
@@ -47,7 +61,13 @@
     },
     "source": {
       "type": "string",
-      "enum": ["manuell", "z_abschlag", "import", "verbindlichkeit", "fixkosten"],
+      "enum": [
+        "manuell",
+        "z_abschlag",
+        "import",
+        "verbindlichkeit",
+        "fixkosten"
+      ],
       "default": "manuell",
       "description": "Herkunft des Eintrags"
     },
@@ -61,7 +81,7 @@
     },
     "daily_revenue_id": {
       "type": "string",
-      "description": "Verknüpfter Tagesabschluss (ID)"
+      "description": "Verkn\u00fcpfter Tagesabschluss (ID)"
     },
     "notes": {
       "type": "string",
@@ -69,9 +89,49 @@
     },
     "status": {
       "type": "string",
-      "enum": ["offen", "gebucht", "exportiert"],
+      "enum": [
+        "offen",
+        "gebucht",
+        "exportiert"
+      ],
       "default": "offen"
     }
   },
-  "required": ["date", "entry_type", "amount"]
+  "required": [
+    "date",
+    "entry_type",
+    "amount"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "update": null,
+    "delete": null
+  }
 }

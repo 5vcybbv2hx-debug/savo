@@ -64,5 +64,15 @@
     "start_date",
     "end_date",
     "days_count"
-  ]
+  ],
+  "rls": {
+    "create": null,
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": null,
+    "delete": null
+  }
 }

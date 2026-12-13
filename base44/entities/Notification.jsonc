@@ -40,19 +40,19 @@
         "info"
       ],
       "default": "info",
-      "description": "Prioritätsstufe"
+      "description": "Priorit\u00e4tsstufe"
     },
     "related_id": {
       "type": "string",
-      "description": "ID des zugehörigen Objekts"
+      "description": "ID des zugeh\u00f6rigen Objekts"
     },
     "recipient_id": {
       "type": "string",
-      "description": "Employee-ID des Empfängers (leer = globale Nachricht an alle)"
+      "description": "Employee-ID des Empf\u00e4ngers (leer = globale Nachricht an alle)"
     },
     "recipient_email": {
       "type": "string",
-      "description": "E-Mail des Empfängers (leer = globale Nachricht an alle)"
+      "description": "E-Mail des Empf\u00e4ngers (leer = globale Nachricht an alle)"
     },
     "target_roles": {
       "type": "array",
@@ -78,5 +78,63 @@
     "title",
     "message",
     "category"
-  ]
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    }
+  }
 }

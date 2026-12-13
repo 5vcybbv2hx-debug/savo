@@ -105,12 +105,57 @@
     "last_reviewed_date": {
       "type": "string",
       "format": "date-time",
-      "description": "Zeitpunkt der letzten Bestätigung im Karten-Review-Modus (Preis/Verfügbarkeit geprüft)"
+      "description": "Zeitpunkt der letzten Best\u00e4tigung im Karten-Review-Modus (Preis/Verf\u00fcgbarkeit gepr\u00fcft)"
     }
   },
   "required": [
     "name",
     "category",
     "price"
-  ]
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "read": null,
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    }
+  }
 }

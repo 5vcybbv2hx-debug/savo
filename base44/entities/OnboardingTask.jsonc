@@ -4,15 +4,15 @@
   "properties": {
     "category": {
       "type": "string",
-      "description": "Kategorie (z.B. Kasse und EC Geräte)"
+      "description": "Kategorie (z.B. Kasse und EC Ger\u00e4te)"
     },
     "category_icon": {
       "type": "string",
-      "description": "Icon für die Kategorie (Emoji)"
+      "description": "Icon f\u00fcr die Kategorie (Emoji)"
     },
     "category_color": {
       "type": "string",
-      "description": "Farbklasse für die Kategorie (z.B. blue, amber)"
+      "description": "Farbklasse f\u00fcr die Kategorie (z.B. blue, amber)"
     },
     "title": {
       "type": "string",
@@ -24,16 +24,18 @@
     },
     "instructions": {
       "type": "string",
-      "description": "Ausführliche Schritt-für-Schritt-Anleitung (optional, ausklappbar)"
+      "description": "Ausf\u00fchrliche Schritt-f\u00fcr-Schritt-Anleitung (optional, ausklappbar)"
     },
     "instruction_images": {
       "type": "array",
-      "items": { "type": "string" },
-      "description": "Bild-URLs zur Anleitung (z.B. handgezeichnete Referenzseiten), werden über der Anleitung angezeigt"
+      "items": {
+        "type": "string"
+      },
+      "description": "Bild-URLs zur Anleitung (z.B. handgezeichnete Referenzseiten), werden \u00fcber der Anleitung angezeigt"
     },
     "author": {
       "type": "string",
-      "description": "Wer hat diese Anleitung erstellt (z.B. Anastazija) — wird als Credit angezeigt"
+      "description": "Wer hat diese Anleitung erstellt (z.B. Anastazija) \u2014 wird als Credit angezeigt"
     },
     "order": {
       "type": "number",
@@ -48,5 +50,50 @@
   "required": [
     "category",
     "title"
-  ]
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "read": null,
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    }
+  }
 }

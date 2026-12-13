@@ -88,5 +88,15 @@
     "date",
     "time",
     "guests"
-  ]
+  ],
+  "rls": {
+    "create": null,
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": null,
+    "delete": null
+  }
 }
