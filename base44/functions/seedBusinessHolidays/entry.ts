@@ -5,6 +5,7 @@
 // der Betrieb anschließend im Betriebskalender.
 
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { requireAutomationOrAdmin } from '../../shared/functionGuard.ts';
 
 const HOLIDAYS: { date: string; name: string }[] = [
   // 2026
@@ -59,10 +60,10 @@ Deno.serve(async (req) => {
 
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
-    if (!user) {
-      return Response.json({ success: false, error: 'Nicht angemeldet' }, { status: 401 });
-    }
+    // Betriebskalender ist Admin-Domäne: Feiertage/Betriebsferien steuern
+    // Öffnungszeiten, Putzpläne und Einstempellogik.
+    const guard = await requireAutomationOrAdmin(base44);
+    if (guard) return guard;
 
     const db = base44.asServiceRole.entities;
     const existing = await db.BusinessCalendarDay.list('date', 2000);

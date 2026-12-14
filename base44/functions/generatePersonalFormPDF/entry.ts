@@ -100,11 +100,14 @@ Deno.serve(async (req) => {
         const fileName = `Personalbogen_${formData.name}_${formData.vorname}_${Date.now()}.pdf`;
         const file = new File([pdfBlob], fileName, { type: 'application/pdf' });
         
-        const uploadData = await base44.asServiceRole.integrations.Core.UploadFile({ file });
+        // Personenbezogene Daten (IBAN, Steuer-ID, RV-Nr.): ausschließlich in den
+        // privaten Speicher. Auslieferung nur über kurzlebige Signatur-URLs.
+        const uploadData = await base44.asServiceRole.integrations.Core.UploadPrivateFile({ file });
+        const fileUri = uploadData?.file_uri || null;
 
         return Response.json({ 
             success: true,
-            pdf_url: uploadData.file_url,
+            file_uri: fileUri,
             filename: fileName
         });
 

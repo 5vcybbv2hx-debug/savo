@@ -273,11 +273,13 @@ Deno.serve(async (req) => {
     const pdfBytes = doc.output('arraybuffer');
     const file = new File([pdfBytes], `RV_Befreiungsantrag_${employeeData.nachname || 'MA'}.pdf`, { type: 'application/pdf' });
 
-    const result = await base44.asServiceRole.integrations.Core.UploadFile({ file });
-    const pdf_url = result?.file_url || result?.url || (typeof result === 'string' ? result : null);
+    // Enthält Rentenversicherungsnummer und Klarnamen: nur privater Speicher,
+    // Auslieferung über kurzlebige Signatur-URLs.
+    const result = await base44.asServiceRole.integrations.Core.UploadPrivateFile({ file });
+    const fileUri = result?.file_uri || null;
 
     return Response.json({
-        pdf_url,
+        file_uri: fileUri,
         filename: `RV_Befreiungsantrag_${employeeData.nachname || 'MA'}.pdf`
     });
 });

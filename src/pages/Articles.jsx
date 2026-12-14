@@ -7,6 +7,7 @@
  */
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
+import { sanitizeCsvCell } from '@/lib/csvSafe';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { STALE } from '@/lib/queryUtils';
 import {
@@ -371,7 +372,8 @@ export default function Articles() {
         ];
         const escape = (val) => {
             if (val == null) return '';
-            const s = String(val);
+            // Neutralisiert führende Formelzeichen (=, +, -, @) gegen CSV-Injection.
+            const s = sanitizeCsvCell(String(val));
             if (s.includes(',') || s.includes('"') || s.includes('\n')) {
                 return '"' + s.replace(/"/g, '""') + '"';
             }

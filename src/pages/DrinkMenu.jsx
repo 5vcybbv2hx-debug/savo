@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { createPageUrl } from '@/utils';
 import { base44 } from "@/api/base44Client";
+import { sanitizeCsvCell } from '@/lib/csvSafe';
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { STALE } from '@/lib/queryUtils';
 import { Button } from "@/components/ui/button";
@@ -167,7 +168,8 @@ export default function DrinkMenuPage() {
         const headers = ['Kategorie', 'Name', 'Beschreibung', 'Preis', 'Größe', 'Alkoholgehalt (%)', 'Allergene', 'Zusatzstoffe', 'Verfügbar', 'Saisonal', 'Special'];
         const escapeCSV = (val) => {
             if (val == null) return '';
-            const s = String(val);
+            // Neutralisiert führende Formelzeichen (=, +, -, @) gegen CSV-Injection.
+            const s = sanitizeCsvCell(String(val));
             if (s.includes(',') || s.includes('"') || s.includes('\n')) {
                 return '"' + s.replace(/"/g, '""') + '"';
             }

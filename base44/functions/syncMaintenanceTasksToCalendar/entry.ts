@@ -1,13 +1,12 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
+import { requireAutomationOrAdmin } from '../../shared/functionGuard.ts';
 
 Deno.serve(async (req) => {
     try {
         const base44 = createClientFromRequest(req);
-        const user = await base44.auth.me();
-
-        if (!user) {
-            return Response.json({ error: 'Unauthorized' }, { status: 401 });
-        }
+        // Löscht Events und legt Aufgaben an (mit Service-Rolle) — nur Workflow/Admin.
+        const guard = await requireAutomationOrAdmin(base44);
+        if (guard) return guard;
 
         // Fetch all active maintenance tasks
         const tasks = await base44.asServiceRole.entities.MaintenanceTask.filter({

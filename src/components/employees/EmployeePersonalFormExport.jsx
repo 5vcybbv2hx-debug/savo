@@ -109,7 +109,12 @@ export default function EmployeePersonalFormExport({ employee, onEmployeeUpdate 
                 sigEmployee: finalSigEmployee,
                 sigEmployer: finalSigEmployer,
             });
-            setPdfUrl(result?.pdf_url);
+            // Das PDF liegt privat — nur eine zeitlich begrenzte Signatur-URL verwenden.
+            const { data: signed } = await base44.integrations.Core.CreateFileSignedUrl({
+                file_uri: result?.file_uri,
+                expires_in: 3600
+            });
+            setPdfUrl(signed?.signed_url || null);
         } catch (e) {
             alert('Fehler beim Generieren: ' + e.message);
         } finally {

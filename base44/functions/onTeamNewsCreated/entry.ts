@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { requireAutomationOrAdmin } from '../../shared/functionGuard.ts';
 
 const ONESIGNAL_APP_ID = '664fda20-f8c7-411a-928f-217c855bb2bb';
 const URL_HOME = 'https://bar-shift-pro-fc3522b9.base44.app/';
@@ -32,6 +33,10 @@ async function pushToEmployees(employeeIds, title, message, url) {
 Deno.serve(async (req) => {
     try {
         const base44 = createClientFromRequest(req);
+        // Nur Workflow (App-Admin) oder Admin — anonyme Aufrufe dürfen keinen
+        // Massen-Push im Namen des Chefs auslösen.
+        const guard = await requireAutomationOrAdmin(base44);
+        if (guard) return guard;
         const body = await req.json().catch(() => ({}));
         const payload = body?.args?.data || body?.data || body?.args || body || {};
         const newsId = payload.id || payload.record_id;

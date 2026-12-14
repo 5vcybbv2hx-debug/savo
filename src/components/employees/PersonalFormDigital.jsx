@@ -87,6 +87,12 @@ export default function PersonalFormDigital({ onSuccess }) {
             const { data: pdfResult } = await base44.functions.invoke('generatePersonalFormPDF', {
                 formData: data
             });
+
+            // Das PDF liegt privat — nur eine zeitlich begrenzte Signatur-URL verwenden.
+            const { data: signed } = await base44.integrations.Core.CreateFileSignedUrl({
+                file_uri: pdfResult.file_uri,
+                expires_in: 3600
+            });
             
             setProgress(60);
             setStatus('creating');
@@ -129,7 +135,7 @@ Tätigkeit: ${data.activity}
 
 Der Mitarbeiter wurde im System erfasst.
 
-Download-Link: ${pdfResult.pdf_url}
+Download-Link (1 Stunde gültig): ${signed?.signed_url || '-'}
 
 Mit freundlichen Grüßen
 BarManager System
