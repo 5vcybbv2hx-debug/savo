@@ -9,6 +9,7 @@
  */
 
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { requireAutomationOrAdmin } from '../../shared/functionGuard.ts';
 
 const ONESIGNAL_APP_ID = '664fda20-f8c7-411a-928f-217c855bb2bb';
 
@@ -59,6 +60,8 @@ Deno.serve(async (req) => {
     try {
         // createClientFromRequest liefert den Service-Token — kein Auth-Guard, nur asServiceRole
         const base44 = createClientFromRequest(req);
+        const denied = await requireAutomationOrAdmin(base44);
+        if (denied) return denied;
         const db = base44.asServiceRole.entities;
 
         // Morgen als YYYY-MM-DD (UTC — passt zu den Shift.date-Werten die ebenfalls UTC-Date-Strings sind)

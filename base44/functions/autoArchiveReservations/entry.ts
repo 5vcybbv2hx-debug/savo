@@ -3,10 +3,13 @@
  * Alle Reservierungen mit Datum < heute und is_archived = false werden archiviert.
  */
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { requireAutomationOrAdmin } from '../../shared/functionGuard.ts';
 
 Deno.serve(async (req) => {
     try {
         const base44 = createClientFromRequest(req);
+        const denied = await requireAutomationOrAdmin(base44);
+        if (denied) return denied;
 
         // Nur als Service-Role (kein User-Context nötig, da Scheduled Task)
         const today = new Date();

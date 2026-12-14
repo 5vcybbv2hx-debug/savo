@@ -56,11 +56,39 @@
     "injured": {
       "type": "boolean",
       "default": false,
-      "description": "Person verletzt"
+      "description": "Person verletzt",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "injury_severity": {
       "type": "string",
-      "description": "Schwere der Verletzung (optional)"
+      "description": "Schwere der Verletzung (optional)",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "measures_taken": {
       "type": "string",
@@ -76,7 +104,21 @@
     },
     "hospital": {
       "type": "string",
-      "description": "Krankenhaus falls jemand abtransportiert wurde (optional)"
+      "description": "Krankenhaus falls jemand abtransportiert wurde (optional)",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "camera_timestamp": {
       "type": "string",
@@ -91,7 +133,7 @@
     },
     "shift_staff": {
       "type": "string",
-      "description": "Mitarbeiter auf Schicht (auto ausgef\u00fcllt)"
+      "description": "Mitarbeiter auf Schicht (auto ausgef\u00fchrt)"
     },
     "is_training": {
       "type": "boolean",

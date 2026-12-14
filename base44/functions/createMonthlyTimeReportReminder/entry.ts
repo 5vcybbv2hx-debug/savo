@@ -1,8 +1,11 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
+import { requireAutomationOrAdmin } from '../../shared/functionGuard.ts';
 
 Deno.serve(async (req) => {
     try {
         const base44 = createClientFromRequest(req);
+        const denied = await requireAutomationOrAdmin(base44);
+        if (denied) return denied;
         
         // This function should only be called by scheduled tasks
         // Get current month info

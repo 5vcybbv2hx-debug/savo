@@ -52,7 +52,21 @@
     },
     "recipient_email": {
       "type": "string",
-      "description": "E-Mail des Empf\u00e4ngers (leer = globale Nachricht an alle)"
+      "description": "E-Mail des Empf\u00e4ngers (leer = globale Nachricht an alle)",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "target_roles": {
       "type": "array",

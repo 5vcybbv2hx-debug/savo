@@ -111,6 +111,20 @@
     "contacts": {
       "type": "array",
       "description": "Wartungsfirma / Ansprechpartner",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      },
       "items": {
         "type": "object",
         "properties": {

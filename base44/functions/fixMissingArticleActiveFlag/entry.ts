@@ -7,6 +7,7 @@
 // Mit kleiner Verzögerung zwischen Updates, um Rate-Limits zu vermeiden.
 
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { requireAutomationOrAdmin } from '../../shared/functionGuard.ts';
 
 function sleep(ms: number) {
   return new Promise(resolve => setTimeout(resolve, ms));
@@ -25,6 +26,8 @@ Deno.serve(async (req) => {
 
   try {
     const base44 = createClientFromRequest(req);
+    const denied = await requireAutomationOrAdmin(base44);
+    if (denied) return denied;
     const db = base44.asServiceRole.entities;
 
     const all = await db.Article.list('name', 1000);

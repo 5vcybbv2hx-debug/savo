@@ -65,7 +65,7 @@ export default function ReservationRow({ reservation, tables = [], resolveCreato
                     <MapPin className="w-3 h-3" />{tableLabel || 'kein Tisch'}
                 </span>
                 <span className="flex items-center gap-1">
-                    <UserPen className="w-3 h-3" />eingetragen von {resolveCreator?.(res.created_by) ?? '—'}
+                    <UserPen className="w-3 h-3" />eingetragen von {res.created_by_name || '—'}
                 </span>
                 <span className="flex items-center gap-1 ml-auto text-primary/80 font-medium">
                     <Clock className="w-3 h-3" />Details

@@ -73,7 +73,7 @@ export default function TodoCardWithCreator({
   const doneSubtasks = subtasks.filter(s => s.done).length;
 
   // Creator info
-  const createdBy = todo.created_by || 'Unbekannt';
+  const createdBy = todo.created_by_name || 'Unbekannt';
   const createdAtTime = todo.created_at_time ? formatCreatedTime(todo.created_at_time) : '';
 
   const handleSubtaskToggle = (subId) => {

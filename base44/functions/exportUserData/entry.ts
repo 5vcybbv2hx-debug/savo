@@ -22,10 +22,10 @@ Deno.serve(async (req) => {
 
         // Filter to only user's own notifications and vacation requests
         const notifications = allNotifications.filter(n => 
-            n.recipient_email === user.email || n.created_by === user.email
+            n.recipient_email === user.email || n.created_by_id === user.id
         );
         const vacationRequests = allVacations.filter(v => 
-            v.employee_id === user.id || v.created_by === user.email
+            v.employee_id === user.id || v.created_by_id === user.id
         );
 
         const data = {

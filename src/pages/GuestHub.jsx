@@ -330,7 +330,7 @@ export default function GuestHub() {
                 onNavigate={handleNavigateReservation}
                 navPosition={reservationNavPosition}
                 defaultDate={filterDate}
-                creatorName={selectedRes ? resolveCreator(selectedRes.created_by) : ''}
+                creatorName={selectedRes?.created_by_name || ''}
             />
 
         </div>

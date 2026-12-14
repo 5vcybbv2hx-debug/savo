@@ -57,9 +57,17 @@ Deno.serve(async (req) => {
             if (emp?.email) employeeByEmail[String(emp.email).toLowerCase()] = emp;
         }
 
-        const creatorEmail = reservation.created_by || payload?.created_by || '';
-        const creatorEmployee = creatorEmail ? employeeByEmail[String(creatorEmail).toLowerCase()] : null;
-        const creatorName = creatorEmployee?.short_name || creatorEmployee?.name || creatorEmail || 'Unbekannt';
+        // created_by (E-Mail) wird nicht mehr ausgeliefert → Namen über created_by_id auflösen.
+        let creatorName = reservation.created_by_name || '';
+        if (!creatorName && reservation.created_by_id) {
+            const users = await base44.asServiceRole.entities.User.list().catch(() => []);
+            const creatorUser = (users || []).find(u => u.id === reservation.created_by_id);
+            const creatorEmployee = creatorUser?.email
+                ? employeeByEmail[String(creatorUser.email).toLowerCase()]
+                : null;
+            creatorName = creatorEmployee?.short_name || creatorEmployee?.name || creatorUser?.full_name || '';
+        }
+        creatorName = creatorName || 'Unbekannt';
 
         const guests = Number(reservation.guests) || 0;
         const tables = Array.isArray(reservation.tables) && reservation.tables.length > 0

@@ -59,7 +59,21 @@
       "description": "\u00d6ffentliche CDN-URL des Briefscans (kann leer sein)"
     },
     "iban": {
-      "type": "string"
+      "type": "string",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "bic": {
       "type": "string"

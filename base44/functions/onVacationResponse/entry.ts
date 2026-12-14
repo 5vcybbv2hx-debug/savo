@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { requireAutomationOrAdmin } from '../../shared/functionGuard.ts';
 
 const ONESIGNAL_APP_ID = '664fda20-f8c7-411a-928f-217c855bb2bb';
 
@@ -27,6 +28,8 @@ async function pushToEmployee(employeeId, title, message, url) {
 Deno.serve(async (req) => {
     try {
         const base44 = createClientFromRequest(req);
+        const denied = await requireAutomationOrAdmin(base44);
+        if (denied) return denied;
         const body = await req.json();
         const { event, data, old_data } = body;
 

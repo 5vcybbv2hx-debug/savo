@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { requireAutomationOrAdmin } from '../../shared/functionGuard.ts';
 
 const ONESIGNAL_APP_ID = '664fda20-f8c7-411a-928f-217c855bb2bb';
 const URL_MY_SHIFTS = 'https://bar-shift-pro-fc3522b9.base44.app/MyShifts';
@@ -97,6 +98,8 @@ function shiftEndEpoch(shift, baseDateStr) {
 Deno.serve(async (req) => {
     try {
         const base44 = createClientFromRequest(req);
+        const denied = await requireAutomationOrAdmin(base44);
+        if (denied) return denied;
         const nowEpoch = Date.now();
 
         // Aktive ClockEntries (noch eingestempelt oder in Pause)

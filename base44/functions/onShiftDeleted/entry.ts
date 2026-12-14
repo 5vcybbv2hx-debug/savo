@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { requireAutomationOrAdmin } from '../../shared/functionGuard.ts';
 import { parseShiftPayload, notifyShiftChange } from '../../shared/shiftNotify.ts';
 
 /**
@@ -10,6 +11,8 @@ import { parseShiftPayload, notifyShiftChange } from '../../shared/shiftNotify.t
 Deno.serve(async (req) => {
     try {
         const base44 = createClientFromRequest(req);
+        const denied = await requireAutomationOrAdmin(base44);
+        if (denied) return denied;
         const body = await req.json();
 
         const { data } = parseShiftPayload(body);

@@ -81,6 +81,10 @@
     "recurring_series_id": {
       "type": "string",
       "description": "ID der Wiederholungsserie"
+    },
+    "created_by_name": {
+      "type": "string",
+      "description": "Name der Person, die die Reservierung eingetragen hat (beim Anlegen gesetzt)"
     }
   },
   "required": [

@@ -47,19 +47,75 @@
     },
     "contact_phone": {
       "type": "string",
-      "description": "Telefon Kontaktperson"
+      "description": "Telefon Kontaktperson",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "contact_email": {
       "type": "string",
-      "description": "E-Mail Kontaktperson"
+      "description": "E-Mail Kontaktperson",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "creditor_iban": {
       "type": "string",
-      "description": "IBAN des Gl\u00e4ubigers"
+      "description": "IBAN des Gl\u00e4ubigers",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "creditor_bic": {
       "type": "string",
-      "description": "BIC des Gl\u00e4ubigers"
+      "description": "BIC des Gl\u00e4ubigers",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "creditor_bank_name": {
       "type": "string",

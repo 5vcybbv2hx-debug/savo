@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { requireAutomationOrAdmin } from '../../shared/functionGuard.ts';
 
 const ONESIGNAL_APP_ID = '664fda20-f8c7-411a-928f-217c855bb2bb';
 
@@ -30,6 +31,8 @@ Deno.serve(async (req) => {
     let base44;
     try {
         base44 = createClientFromRequest(req);
+        const denied = await requireAutomationOrAdmin(base44);
+        if (denied) return denied;
     } catch (authError) {
         // Workflow-Kontext bringt evtl. keine Auth mit — klaren 401 liefern,
         // damit der Run-Log die Ursache zeigt statt eines generischen 500.

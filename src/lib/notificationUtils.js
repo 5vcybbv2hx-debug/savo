@@ -75,7 +75,6 @@ export function filterByUserSettings(notifications, settings, userEmail, userRol
       // Managers und Admins sehen alle Aufgaben
       if (userRole === 'mitarbeiter' || userRole === 'aushilfe') {
         const isAssigned =
-          notif.created_by === userEmail ||
           notif.message?.toLowerCase().includes(userEmail?.split('@')[0]?.toLowerCase()) ||
           notif.related_id != null; // Falls related_id gesetzt: Todo ist relevant
         if (!isAssigned) return false;

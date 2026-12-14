@@ -14,7 +14,8 @@
         "view_timeentry",
         "export_data",
         "update_employee",
-        "delete_document"
+        "delete_document",
+        "upload_document"
       ],
       "description": "Art des Zugriffs oder der Aktion"
     },

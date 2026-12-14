@@ -9,6 +9,7 @@
  * Schreibt ausschließlich Wetter-/Feiertags-Flags in DailyRevenue (idempotent).
  */
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
+import { requireAutomationOrAdmin } from '../../shared/functionGuard.ts';
 
 // WMO Weather Code → Klartext
 const WMO_DESCRIPTIONS: Record<number, string> = {
@@ -146,6 +147,8 @@ export default async function fetchWeatherData(req: any) {
     // resetDailyCleaning / autoArchiveReservations. DB-Zugriff läuft über asServiceRole,
     // die Funktion schreibt ausschließlich Wetterdaten in DailyRevenue (idempotent).
     const base44 = createClientFromRequest(req);
+    const denied = await requireAutomationOrAdmin(base44);
+    if (denied) return denied;
 
     const daysBack = req.body?.days_back || 180;
     const today = new Date();

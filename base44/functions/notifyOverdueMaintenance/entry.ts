@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { requireAutomationOrAdmin } from '../../shared/functionGuard.ts';
 
 const ONESIGNAL_APP_ID = '664fda20-f8c7-411a-928f-217c855bb2bb';
 const URL_MAINTENANCE = 'https://bar-shift-pro-fc3522b9.base44.app/Maintenance';
@@ -37,6 +38,8 @@ async function getManagerIds(base44) {
 Deno.serve(async (req) => {
     try {
         const base44 = createClientFromRequest(req);
+        const denied = await requireAutomationOrAdmin(base44);
+        if (denied) return denied;
 
         // Überfällige, aktive Wartungsaufgaben
         const overdueTasks = await base44.asServiceRole.entities.MaintenanceTask.filter({

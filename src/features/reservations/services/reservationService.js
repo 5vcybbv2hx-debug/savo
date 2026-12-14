@@ -3,8 +3,22 @@
  * All Reservation data access + pure business logic.
  */
 import { entities, invoke } from '@/lib/serviceBase';
+import { base44 } from '@/api/base44Client';
 
 const R = entities.Reservation;
+
+/**
+ * Schreibt den Namen des Eintragenden mit (created_by/E-Mail wird nicht mehr
+ * ausgeliefert, siehe Feld `created_by_name`).
+ */
+async function withCreatorName(data) {
+    try {
+        const me = await base44.auth.me();
+        return me?.full_name ? { ...data, created_by_name: me.full_name } : data;
+    } catch {
+        return data;
+    }
+}
 
 export const reservationService = {
     list: (archived = false) =>
@@ -22,12 +36,12 @@ export const reservationService = {
 
     get: (id) => R.filter({ id }).then(r => r[0] ?? null),
 
-    create:  (data) => R.create(data),
+    create:  (data) => withCreatorName(data).then(R.create),
 
     /** Erstellt eine Serie wiederkehrender Reservierungen */
     createRecurring: (data) => {
         const { is_recurring, recurring_pattern, recurring_end_date, ...base } = data;
-        if (!is_recurring) return R.create(base);
+        if (!is_recurring) return withCreatorName(base).then(R.create);
 
         const seriesId = `series_${crypto.randomUUID()}`;
         const startDate = new Date(base.date);

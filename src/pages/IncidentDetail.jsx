@@ -39,6 +39,11 @@ export default function IncidentDetail() {
     });
 
     const [form, setForm] = useState(null);
+
+    // Verletzungs- und Krankenhausangaben sind feldweise geschützt (nur Ersteller + Admins).
+    // Fehlen die Felder in der Antwort, sind sie für diesen Nutzer ausgeblendet.
+    const canSeeMedical = !incident || permissions.isAdmin
+        || 'injured' in incident || 'hospital' in incident || 'injury_severity' in incident;
     const [saving, setSaving] = useState(false);
     const [uploading, setUploading] = useState(false);
 
@@ -175,12 +180,14 @@ export default function IncidentDetail() {
                             <input type="checkbox" checked={!!form.alcohol_involved} onChange={e => set('alcohol_involved', e.target.checked)} className="rounded" />
                             Alkohol im Spiel
                         </label>
-                        <label className="flex items-center gap-2 text-sm">
-                            <input type="checkbox" checked={!!form.injured} onChange={e => set('injured', e.target.checked)} className="rounded" />
-                            Person verletzt
-                        </label>
+                        {canSeeMedical && (
+                            <label className="flex items-center gap-2 text-sm">
+                                <input type="checkbox" checked={!!form.injured} onChange={e => set('injured', e.target.checked)} className="rounded" />
+                                Person verletzt
+                            </label>
+                        )}
                     </div>
-                    {form.injured && (
+                    {canSeeMedical && form.injured && (
                         <Field label="Verletzungsschwere">
                             <Input value={form.injury_severity || ''} onChange={e => set('injury_severity', e.target.value)} placeholder="z.B. Schnittwunde am Arm" />
                         </Field>
@@ -199,9 +206,11 @@ export default function IncidentDetail() {
                         <Field label="Polizei-Aktenzeichen">
                             <Input value={form.police_report_number || ''} onChange={e => set('police_report_number', e.target.value)} />
                         </Field>
-                        <Field label="Krankenhaus">
-                            <Input value={form.hospital || ''} onChange={e => set('hospital', e.target.value)} />
-                        </Field>
+                        {canSeeMedical && (
+                            <Field label="Krankenhaus">
+                                <Input value={form.hospital || ''} onChange={e => set('hospital', e.target.value)} />
+                            </Field>
+                        )}
                     </div>
                     <Field label="Kamera-Zeitstempel (Band-Sicherung)">
                         <Input value={form.camera_timestamp || ''} onChange={e => set('camera_timestamp', e.target.value)} placeholder="z.B. Cam 3, 02:34:12" />

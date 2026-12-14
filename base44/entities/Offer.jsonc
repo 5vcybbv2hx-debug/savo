@@ -24,23 +24,93 @@
       "description": "Art des Aussenauftrags"
     },
     "customer_name": {
-      "type": "string"
+      "type": "string",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "customer_address": {
       "type": "string",
-      "description": "Vollstaendige Anschrift (komponiert aus Strasse/PLZ/Ort, fuer PDF). Legacy-Feld, wird beim Speichern aus den Einzelfeldern gesetzt."
+      "description": "Vollstaendige Anschrift (komponiert aus Strasse/PLZ/Ort, fuer PDF). Legacy-Feld, wird beim Speichern aus den Einzelfeldern gesetzt.",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "customer_street": {
       "type": "string",
-      "description": "Strasse und Hausnummer"
+      "description": "Strasse und Hausnummer",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "customer_postal_code": {
       "type": "string",
-      "description": "Postleitzahl"
+      "description": "Postleitzahl",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "customer_city": {
       "type": "string",
-      "description": "Wohnort / Stadt"
+      "description": "Wohnort / Stadt",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "recipient_country": {
       "type": "string",
@@ -49,7 +119,21 @@
     },
     "recipient_vat_id": {
       "type": "string",
-      "description": "USt-IdNr. des Empfaengers (Pflicht bei innergemeinschaftlichen Lieferungen, \u00a714a UStG)"
+      "description": "USt-IdNr. des Empfaengers (Pflicht bei innergemeinschaftlichen Lieferungen, \u00a714a UStG)",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "service_date": {
       "type": "string",

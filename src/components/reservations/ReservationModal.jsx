@@ -256,7 +256,7 @@ export default function ReservationModal({ open, onClose, reservation, onSave, o
 
                     {reservation && (
                         <p className="text-xs text-muted-foreground">
-                            eingetragen von {creatorName || reservation.created_by || '—'}
+                            eingetragen von {creatorName || reservation.created_by_name || '—'}
                         </p>
                     )}
 

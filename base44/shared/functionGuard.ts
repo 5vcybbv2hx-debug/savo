@@ -49,6 +49,21 @@ export function isBerlinWeekday(short: 'Sun' | 'Mon' | 'Tue' | 'Wed' | 'Thu' | '
     return today === short;
 }
 
+/**
+ * Für Funktionen, die ausschließlich aus Workflows/Automationen laufen.
+ *
+ * Workflow-Schritte rufen eine Backend-Funktion als ihr Ersteller auf (App-Admin),
+ * anonyme HTTP-Aufrufe haben dagegen gar keine Session. Deshalb: kein Nutzer → 401,
+ * kein Admin → 403. So kann niemand per direktem HTTP-Aufruf Push-Nachrichten
+ * auslösen oder Daten mutieren.
+ */
+export async function requireAutomationOrAdmin(base44: any) {
+    const user = await getCaller(base44);
+    if (!user) return unauthorized('Unauthorized');
+    if (user.role !== ADMIN_ROLE) return forbidden('Forbidden: Admin required');
+    return null;
+}
+
 export const forbidden = (message = 'Forbidden') =>
     Response.json({ error: message }, { status: 403 });
 
