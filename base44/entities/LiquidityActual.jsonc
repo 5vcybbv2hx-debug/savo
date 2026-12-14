@@ -70,7 +70,7 @@
     "category"
   ],
   "rls": {
-    "read": {
+    "create": {
       "$or": [
         {
           "user_condition": {
@@ -84,7 +84,7 @@
         }
       ]
     },
-    "create": {
+    "read": {
       "$or": [
         {
           "user_condition": {
@@ -92,9 +92,7 @@
           }
         },
         {
-          "user_condition": {
-            "role": "user"
-          }
+          "created_by_id": "{{user.id}}"
         }
       ]
     },
