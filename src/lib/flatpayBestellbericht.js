@@ -1,4 +1,4 @@
-import * as XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
 
 /* ── flatpay-Bestellbericht (xlsx) → Tageswerte + Kassenkontrolle ─────────── */
 
@@ -27,6 +27,50 @@ const STORNO_THRESHOLD = 3;
 const STORNO_EXEMPT = 'hugi';
 
 const norm = (key) => String(key ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+/** ExcelJS-Zellwert auf einen einfachen Wert reduzieren */
+function cellValue(value) {
+    if (value == null) return null;
+    if (value instanceof Date) return value;
+    if (typeof value === 'object') {
+        if (Array.isArray(value.richText)) return value.richText.map((part) => part.text).join('');
+        if ('text' in value) return value.text;
+        if ('result' in value) return cellValue(value.result);
+        return null;
+    }
+    return value;
+}
+
+/** Arbeitsblatt → Zeilenobjekte (Kopfzeile = Schlüssel, fehlende Zellen = null) */
+function sheetToRows(worksheet) {
+    const headers = (worksheet.getRow(1).values || []).slice(1).map(cellValue);
+    const rows = [];
+    worksheet.eachRow((row, rowNumber) => {
+        if (rowNumber === 1) return;
+        const values = row.values.slice(1);
+        const entry = {};
+        headers.forEach((header, idx) => {
+            if (header !== '' && header != null) entry[String(header)] = values[idx] ?? null;
+        });
+        rows.push(entry);
+    });
+    return rows;
+}
+
+/** Excel-Seriennummer (Tage seit 1899-12-30) → Wanduhr-Komponenten */
+function serialParts(serial) {
+    if (!Number.isFinite(serial) || serial <= 0) return null;
+    const date = new Date(Math.round((serial - 25569) * 86400000));
+    if (Number.isNaN(date.getTime())) return null;
+    return {
+        y: date.getUTCFullYear(),
+        m: date.getUTCMonth() + 1,
+        d: date.getUTCDate(),
+        H: date.getUTCHours(),
+        M: date.getUTCMinutes(),
+        S: date.getUTCSeconds(),
+    };
+}
 const round2 = (value) => Math.round((Number(value) || 0) * 100) / 100;
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -47,7 +91,7 @@ function parseSaleDate(value) {
     if (value == null || value === '') return null;
     if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
     if (typeof value === 'number') {
-        const parts = XLSX.SSF.parse_date_code(value);
+        const parts = serialParts(value);
         if (!parts) return null;
         return new Date(parts.y, parts.m - 1, parts.d, parts.H || 0, parts.M || 0, Math.floor(parts.S || 0));
     }
@@ -97,12 +141,13 @@ function emptyDay(business_date) {
  * Liest Arbeitsmappe (ArrayBuffer) und liefert Tageswerte + Kassenkontrolle.
  * Wirft bei fehlenden Pflichtspalten "Kein flatpay-Bestellbericht".
  */
-export function parseBestellberichtFile(buffer) {
-    const workbook = XLSX.read(buffer, { type: 'array', cellDates: true });
-    const sheetName = workbook.SheetNames?.[0];
-    if (!sheetName) throw new Error('Kein flatpay-Bestellbericht');
+export async function parseBestellberichtFile(buffer) {
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(buffer);
+    const worksheet = workbook.worksheets?.[0];
+    if (!worksheet) throw new Error('Kein flatpay-Bestellbericht');
 
-    const rawRows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: null });
+    const rawRows = sheetToRows(worksheet);
     if (!rawRows.length) throw new Error('Kein flatpay-Bestellbericht');
 
     const headerKeys = new Set(Object.keys(rawRows[0] || {}).map(norm));

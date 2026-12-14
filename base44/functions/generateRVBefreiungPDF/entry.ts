@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
-import { jsPDF } from 'npm:jspdf@2.5.1';
+import { jsPDF } from 'npm:jspdf@4.2.1';
 
 Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);

@@ -1,7 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 import { sanitizeCsvCell } from '../../shared/csvSafe.ts';
-import { jsPDF } from 'npm:jspdf@2.5.1';
-import * as XLSX from 'npm:xlsx@0.18.5';
+import { jsPDF } from 'npm:jspdf@4.2.1';
 
 // HIGH FIX: Added admin role check — previously any authenticated user could export
 // all employee hourly rates, salary costs, and time data.
@@ -152,9 +151,9 @@ function generatePDF(employeeData, monthName, year) {
         if (y + headerHeight > 270) { doc.addPage(); y = 20; }
 
         doc.setFontSize(12);
-        doc.setFont(undefined, 'bold');
+        doc.setFont('helvetica', 'bold');
         doc.text(`${emp.name} (${emp.employee_number})`, 20, y);
-        doc.setFont(undefined, 'normal');
+        doc.setFont('helvetica', 'normal');
         y += 7;
 
         doc.setFontSize(9);
@@ -194,9 +193,9 @@ function generatePDF(employeeData, monthName, year) {
         if (emp.vacations.length > 0) {
             y += 3;
             doc.setFontSize(8);
-            doc.setFont(undefined, 'italic');
+            doc.setFont('helvetica', 'italic');
             doc.text('Urlaub / Abwesenheit:', 25, y);
-            doc.setFont(undefined, 'normal');
+            doc.setFont('helvetica', 'normal');
             y += 5;
             emp.vacations.forEach(v => {
                 if (y > 280) { doc.addPage(); y = 20; }

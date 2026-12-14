@@ -1,6 +1,30 @@
 // Data Export/Import: CSV, Excel, JSON
 import { useState } from 'react';
-import * as XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
+
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+/** Wert für eine Excel-Zelle aufbereiten (ExcelJS kann keine Objekte speichern) */
+function toCellValue(value) {
+  if (value == null) return '';
+  if (value instanceof Date) return value;
+  if (typeof value === 'object') return JSON.stringify(value);
+  return value;
+}
+
+/** ExcelJS-Zellwert in einen einfachen JS-Wert zurückführen */
+function fromCellValue(value) {
+  if (value == null) return '';
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  if (typeof value === 'object') {
+    if (Array.isArray(value.richText)) return value.richText.map((part) => part.text).join('');
+    if ('text' in value) return value.text;
+    if ('result' in value) return fromCellValue(value.result);
+    if ('error' in value) return '';
+    return String(value);
+  }
+  return value;
+}
 
 class DataExporter {
   // Export zu CSV
@@ -27,11 +51,20 @@ class DataExporter {
   }
 
   // Export zu Excel
-  static toExcel(data, filename = 'export.xlsx') {
-    const worksheet = XLSX.utils.json_to_sheet(data);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'Sheet1');
-    XLSX.writeFile(workbook, filename);
+  static async toExcel(data, filename = 'export.xlsx') {
+    if (!Array.isArray(data) || data.length === 0) {
+      console.warn('No data to export');
+      return;
+    }
+
+    const headers = Object.keys(data[0]);
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet('Sheet1');
+    worksheet.addRow(headers);
+    data.forEach(item => worksheet.addRow(headers.map(header => toCellValue(item[header]))));
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    this.downloadFile(buffer, filename, XLSX_MIME);
   }
 
   // Export zu JSON
@@ -131,20 +164,25 @@ class DataImporter {
 
   // Importiere Excel
   static async fromExcel(file) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        try {
-          const workbook = XLSX.read(e.target.result, { type: 'array' });
-          const worksheet = workbook.Sheets[workbook.SheetNames[0]];
-          const data = XLSX.utils.sheet_to_json(worksheet);
-          resolve(data);
-        } catch (error) {
-          reject(error);
-        }
-      };
-      reader.readAsArrayBuffer(file);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(await file.arrayBuffer());
+    const worksheet = workbook.worksheets[0];
+    if (!worksheet) return [];
+
+    const headers = (worksheet.getRow(1).values || []).slice(1).map(h => String(h ?? '').trim());
+    const data = [];
+
+    worksheet.eachRow((row, rowNumber) => {
+      if (rowNumber === 1) return;
+      const values = row.values.slice(1);
+      const entry = {};
+      headers.forEach((header, idx) => {
+        if (header) entry[header] = fromCellValue(values[idx]);
+      });
+      if (Object.values(entry).some(v => v !== '' && v != null)) data.push(entry);
     });
+
+    return data;
   }
 
   // Importiere JSON
@@ -188,7 +226,7 @@ export function DataExportImportUI({ data = [], entityName = 'Data' }) {
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] = useState(null);
 
-  const handleExport = (format) => {
+  const handleExport = async (format) => {
     const filename = `${entityName}_${new Date().toISOString().slice(0, 10)}`;
 
     switch (format) {
@@ -196,7 +234,7 @@ export function DataExportImportUI({ data = [], entityName = 'Data' }) {
         DataExporter.toCSV(data, `${filename}.csv`);
         break;
       case 'excel':
-        DataExporter.toExcel(data, `${filename}.xlsx`);
+        await DataExporter.toExcel(data, `${filename}.xlsx`);
         break;
       case 'json':
         DataExporter.toJSON(data, `${filename}.json`);

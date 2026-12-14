@@ -3,6 +3,10 @@ import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { cn } from '@/lib/utils';
 import * as pdfjsLib from 'pdfjs-dist';
+import pdfWorkerSrc from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+
+// Worker wird von Vite mitgebündelt — kein CDN, keine Versionsdrift.
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerSrc;
 
 export default function TableGridWithLayout({ tables, reservations, getTableReservation, onTableClick, roomName }) {
     const [pdfImage, setPdfImage] = useState(null);
@@ -28,12 +32,10 @@ export default function TableGridWithLayout({ tables, reservations, getTableRese
             return;
         }
 
-        pdfjsLib.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`;
-
         const renderPdf = async () => {
             try {
                 setPdfLoading(true);
-                const pdf = await pdfjsLib.getDocument(layout.floor_plan_url).promise;
+                const pdf = await pdfjsLib.getDocument({ url: layout.floor_plan_url }).promise;
                 const page = await pdf.getPage(1);
                 
                 const viewport = page.getViewport({ scale: 2 });

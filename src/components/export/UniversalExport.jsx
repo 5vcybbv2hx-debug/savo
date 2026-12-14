@@ -83,7 +83,7 @@ export function UniversalExport({
             
             // Headers
             doc.setFontSize(11);
-            doc.setFont(undefined, 'bold');
+            doc.setFont('helvetica', 'bold');
             columns.forEach((col, i) => {
                 const xPos = margin + colWidths.slice(0, i).reduce((a, b) => a + b, 0);
                 doc.text(col.label, xPos, yPosition);
@@ -91,7 +91,7 @@ export function UniversalExport({
             yPosition += 7;
 
             // Data rows
-            doc.setFont(undefined, 'normal');
+            doc.setFont('helvetica', 'normal');
             doc.setFontSize(9);
             
             data.forEach((item, rowIndex) => {

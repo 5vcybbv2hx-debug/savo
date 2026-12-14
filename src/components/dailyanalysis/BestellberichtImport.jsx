@@ -44,7 +44,7 @@ export default function BestellberichtImport() {
         setBusy(true);
         try {
             const buffer = await file.arrayBuffer();
-            const parsed = parseBestellberichtFile(buffer);
+            const parsed = await parseBestellberichtFile(buffer);
 
             const source = `flatpay-Bestellbericht ${file.name}`;
             const importedAt = new Date().toISOString();

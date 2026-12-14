@@ -32,19 +32,19 @@ export default function PDFExportButton({
 
             // Titel
             doc.setFontSize(18);
-            doc.setFont(undefined, 'bold');
+            doc.setFont('helvetica', 'bold');
             doc.text(title, 15, yPosition);
             yPosition += 10;
 
             // Datum
             doc.setFontSize(10);
-            doc.setFont(undefined, 'normal');
+            doc.setFont('helvetica', 'normal');
             doc.text(`Erstellt am: ${format(new Date(), 'dd.MM.yyyy HH:mm', { locale: de })}`, 15, yPosition);
             yPosition += 10;
 
             // Tabellenkopf
             doc.setFontSize(9);
-            doc.setFont(undefined, 'bold');
+            doc.setFont('helvetica', 'bold');
             doc.setFillColor(200, 200, 200);
             doc.rect(15, yPosition - 5, pageWidth - 30, 7, 'F');
             
@@ -55,7 +55,7 @@ export default function PDFExportButton({
             yPosition += 10;
 
             // Daten
-            doc.setFont(undefined, 'normal');
+            doc.setFont('helvetica', 'normal');
             doc.setFontSize(8);
 
             data.forEach((item, itemIdx) => {

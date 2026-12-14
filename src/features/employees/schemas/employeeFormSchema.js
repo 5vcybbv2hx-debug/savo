@@ -11,7 +11,7 @@ const ibanRegex  = /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/;
 export const EmployeeSchema = z.object({
     // ── Required ──────────────────────────────────────────────────────────────
     name:          z.string().min(2, 'Name muss mind. 2 Zeichen haben').max(100),
-    role:          z.enum(['Aushilfe', 'Vollzeit', 'Manager'], { required_error: 'Bitte Rolle wählen' }),
+    role:          z.enum(['Aushilfe', 'Vollzeit', 'Manager'], { error: 'Bitte Rolle wählen' }),
 
     // ── Contact ───────────────────────────────────────────────────────────────
     email:         z.string().email('Gültige E-Mail erforderlich').optional().or(z.literal('')),

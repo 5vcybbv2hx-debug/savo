@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
-import { jsPDF } from 'npm:jspdf@2.5.2';
+import { jsPDF } from 'npm:jspdf@4.2.1';
 
 // HIGH FIX: Added admin role check — previously any authenticated user could submit
 // arbitrary formData with IBAN, Steuer-ID, Rentenversicherungsnr. and get a PDF.
@@ -22,14 +22,14 @@ Deno.serve(async (req) => {
         const doc = new jsPDF();
         
         doc.setFontSize(16);
-        doc.setFont(undefined, 'bold');
+        doc.setFont('helvetica', 'bold');
         doc.text('Firma: SAVO-Lounge-Club', 20, 20);
         
         doc.setFontSize(14);
         doc.text('Personalfragebogen Minijob', 20, 30);
         
         doc.setFontSize(10);
-        doc.setFont(undefined, 'normal');
+        doc.setFont('helvetica', 'normal');
         let y = 45;
         
         doc.text(`Name, Vorname: ${formData.name}, ${formData.vorname}`, 20, y); y += 7;
@@ -61,9 +61,9 @@ Deno.serve(async (req) => {
         }
         y += 5;
         
-        doc.setFont(undefined, 'bold');
+        doc.setFont('helvetica', 'bold');
         doc.text('Bankverbindung:', 20, y);
-        doc.setFont(undefined, 'normal'); y += 7;
+        doc.setFont('helvetica', 'normal'); y += 7;
         doc.text(`Kreditinstitut: ${formData.bank_name}`, 20, y); y += 7;
         doc.text(`IBAN: ${formData.iban}`, 20, y); y += 7;
         doc.text(`BIC: ${formData.bic || '-'}`, 20, y); y += 15;

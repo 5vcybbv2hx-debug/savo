@@ -8,14 +8,14 @@ const IngredientSchema = z.object({
     article_id:   z.string().min(1, 'Artikel erforderlich'),
     article_name: z.string().min(1),
     amount:       z.coerce.number().positive('Menge muss > 0 sein'),
-    unit:         z.enum(['ml', 'cl', 'l', 'g', 'kg', 'Stk'], { required_error: 'Einheit wählen' }),
+    unit:         z.enum(['ml', 'cl', 'l', 'g', 'kg', 'Stk'], { error: 'Einheit wählen' }),
 });
 
 export const RecipeSchema = z.object({
     name:         z.string().min(2, 'Name muss mind. 2 Zeichen haben').max(100),
     category:     z.enum(
                     ['Cocktail', 'Longdrink', 'Shot', 'Mocktail', 'Moonshiner-Cocktails', 'Sonstiges'],
-                    { required_error: 'Kategorie wählen' }
+                    { error: 'Kategorie wählen' }
                   ),
     servings:     z.coerce.number().min(1).max(50).int().default(1),
     ingredients:  z.array(IngredientSchema)

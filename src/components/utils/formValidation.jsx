@@ -50,7 +50,7 @@ export const validateForm = async (schema, data) => {
     return { success: true, data: validated, errors: null };
   } catch (error) {
     if (error instanceof z.ZodError) {
-      const errors = error.errors.reduce((acc, err) => {
+      const errors = error.issues.reduce((acc, err) => {
         const field = err.path.join('.');
         acc[field] = err.message;
         return acc;
