@@ -76,5 +76,13 @@
     "employee_id",
     "employee_name",
     "topic"
-  ]
+  ],
+  "rls": {
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "read": null,
+    "update": null,
+    "delete": null
+  }
 }

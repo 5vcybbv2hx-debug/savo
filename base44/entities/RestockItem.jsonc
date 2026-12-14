@@ -2,20 +2,86 @@
   "name": "RestockItem",
   "type": "object",
   "properties": {
-    "article_id":       { "type": "string", "description": "Referenz auf Article" },
-    "barcode":          { "type": "string", "description": "Barcode des Artikels" },
-    "article_name":     { "type": "string", "description": "Artikelname (Snapshot)" },
-    "article_image_url":{ "type": "string", "description": "Bild-URL (Snapshot)" },
-    "quantity":         { "type": "number", "description": "Aktueller IST-Bestand bei Erfassung (Einzeleinheiten)" },
-    "needed_quantity":  { "type": "number", "description": "Aufzufuellende Menge (Soll - IST). Hauptanzeigewert in Auffuellliste und Keller-Tab." },
-    "quantity_from_storage": { "type": "number", "description": "Aus Lager entnommen (fuer Bestandsreduktion)" },
-    "area_id":          { "type": "string", "description": "Bereich-ID" },
-    "area_name":        { "type": "string", "description": "Bereichsname" },
-    "assignment_id":    { "type": "string", "description": "ID der StorageAssignment (Fach-Zuordnung), aus der dieser Eintrag im Rundgang erstellt wurde." },
-    "restocked_by":     { "type": "string", "description": "Mitarbeiter-Name" },
-    "date":             { "type": "string", "description": "Datum YYYY-MM-DD" },
-    "time":             { "type": "string", "description": "Uhrzeit HH:MM" },
-    "is_completed":     { "type": "boolean", "default": false, "description": "Erledigt" },
-    "stock_reduced":    { "type": "boolean", "default": false, "description": "Bestand wurde bereits reduziert" }
+    "article_id": {
+      "type": "string",
+      "description": "Referenz auf Article"
+    },
+    "barcode": {
+      "type": "string",
+      "description": "Barcode des Artikels"
+    },
+    "article_name": {
+      "type": "string",
+      "description": "Artikelname (Snapshot)"
+    },
+    "article_image_url": {
+      "type": "string",
+      "description": "Bild-URL (Snapshot)"
+    },
+    "quantity": {
+      "type": "number",
+      "description": "Aktueller IST-Bestand bei Erfassung (Einzeleinheiten)"
+    },
+    "needed_quantity": {
+      "type": "number",
+      "description": "Aufzufuellende Menge (Soll - IST). Hauptanzeigewert in Auffuellliste und Keller-Tab."
+    },
+    "quantity_from_storage": {
+      "type": "number",
+      "description": "Aus Lager entnommen (fuer Bestandsreduktion)"
+    },
+    "area_id": {
+      "type": "string",
+      "description": "Bereich-ID"
+    },
+    "area_name": {
+      "type": "string",
+      "description": "Bereichsname"
+    },
+    "assignment_id": {
+      "type": "string",
+      "description": "ID der StorageAssignment (Fach-Zuordnung), aus der dieser Eintrag im Rundgang erstellt wurde."
+    },
+    "restocked_by": {
+      "type": "string",
+      "description": "Mitarbeiter-Name"
+    },
+    "date": {
+      "type": "string",
+      "description": "Datum YYYY-MM-DD"
+    },
+    "time": {
+      "type": "string",
+      "description": "Uhrzeit HH:MM"
+    },
+    "is_completed": {
+      "type": "boolean",
+      "default": false,
+      "description": "Erledigt"
+    },
+    "stock_reduced": {
+      "type": "boolean",
+      "default": false,
+      "description": "Bestand wurde bereits reduziert"
+    }
+  },
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "read": null,
+    "update": null,
+    "delete": null
   }
 }

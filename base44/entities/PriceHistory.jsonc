@@ -61,5 +61,24 @@
     "article_id",
     "article_name",
     "new_price"
-  ]
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "read": null,
+    "update": null,
+    "delete": null
+  }
 }

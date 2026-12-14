@@ -21,7 +21,7 @@
     },
     "slushy_spirit_base": {
       "type": "string",
-      "description": "Basis-Spirituose für Slushy-Rezepte"
+      "description": "Basis-Spirituose f\u00fcr Slushy-Rezepte"
     },
     "slushy_original_volume_liters": {
       "type": "number",
@@ -63,7 +63,7 @@
           },
           "display_name": {
             "type": "string",
-            "description": "Anzeigename (überschreibt article_name auf der Karte)"
+            "description": "Anzeigename (\u00fcberschreibt article_name auf der Karte)"
           }
         }
       },
@@ -71,7 +71,7 @@
     },
     "mix_variants": {
       "type": "array",
-      "description": "Mischvarianten für Longdrinks (verschiedene Softdrink-Optionen)",
+      "description": "Mischvarianten f\u00fcr Longdrinks (verschiedene Softdrink-Optionen)",
       "items": {
         "type": "object",
         "properties": {
@@ -98,7 +98,7 @@
                 },
                 "display_name": {
                   "type": "string",
-                  "description": "Anzeigename (überschreibt article_name auf der Karte)"
+                  "description": "Anzeigename (\u00fcberschreibt article_name auf der Karte)"
                 }
               }
             }
@@ -135,10 +135,29 @@
       "items": {
         "type": "string"
       },
-      "description": "IDs der verknüpften MenuItems (Getränkekarte)"
+      "description": "IDs der verkn\u00fcpften MenuItems (Getr\u00e4nkekarte)"
     }
   },
   "required": [
     "name"
-  ]
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "read": null,
+    "update": null,
+    "delete": null
+  }
 }

@@ -31,5 +31,24 @@
   "required": [
     "day_of_week",
     "required_employees"
-  ]
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "read": null,
+    "update": null,
+    "delete": null
+  }
 }

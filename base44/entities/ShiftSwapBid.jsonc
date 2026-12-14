@@ -51,5 +51,24 @@
     "swap_request_id",
     "bidding_employee_id",
     "bidding_employee_name"
-  ]
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "read": null,
+    "update": null,
+    "delete": null
+  }
 }
