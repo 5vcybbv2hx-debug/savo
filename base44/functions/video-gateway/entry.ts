@@ -9,15 +9,19 @@ export default async function(req) {
 
     const { action, request, videoId } = await req.json();
 
-    // SECURITY: Video-Erstellung kostet Integration-Credits — nur Manager/Admins.
-    if (action === 'create') {
-      const emps = await base44.asServiceRole.entities.Employee.filter({ email: user.email });
-      const emp = emps?.[0] || null;
-      const isManager = user.role === 'admin' || ['Manager', 'Admin'].includes(emp?.role);
-      if (!isManager) return Response.json({ error: 'Forbidden' }, { status: 403 });
-      if (!request || typeof request !== 'object') {
-        return Response.json({ error: 'request fehlt' }, { status: 400 });
-      }
+    // SECURITY: Video-Erstellung kostet Integration-Credits und 'retrieve' liefert
+    // Ergebnisse fremder Videos — beides nur für Manager/Admins.
+    if (action !== 'create' && action !== 'retrieve') {
+      return Response.json({ error: 'Invalid action' }, { status: 400 });
+    }
+
+    const emps = await base44.asServiceRole.entities.Employee.filter({ email: user.email });
+    const emp = emps?.[0] || null;
+    const isManager = user.role === 'admin' || ['Manager', 'Admin'].includes(emp?.role);
+    if (!isManager) return Response.json({ error: 'Forbidden' }, { status: 403 });
+
+    if (action === 'create' && (!request || typeof request !== 'object')) {
+      return Response.json({ error: 'request fehlt' }, { status: 400 });
     }
 
     const { baseURL, token, headers } = base44.asServiceRole.aiGateway.connection();
@@ -28,12 +32,8 @@ export default async function(req) {
       return Response.json(result, { status: 202 });
     }
 
-    if (action === 'retrieve') {
-      const result = await videos.retrieve(videoId);
-      return Response.json(result);
-    }
-
-    return Response.json({ error: 'Invalid action' }, { status: 400 });
+    const result = await videos.retrieve(videoId);
+    return Response.json(result);
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }

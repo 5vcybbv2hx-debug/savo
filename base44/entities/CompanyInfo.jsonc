@@ -49,7 +49,21 @@
     },
     "tax_id": {
       "type": "string",
-      "description": "Steuernummer"
+      "description": "Steuernummer",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "tax_office": {
       "type": "string",
@@ -57,7 +71,21 @@
     },
     "vat_id": {
       "type": "string",
-      "description": "USt-IdNr. (gem\u00e4\u00df \u00a727a UStG) \u2014 nur eintragen, wenn eine best\u00e4tigte USt-IdNr. vorliegt"
+      "description": "USt-IdNr. (gem\u00e4\u00df \u00a727a UStG) \u2014 nur eintragen, wenn eine best\u00e4tigte USt-IdNr. vorliegt",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "is_small_business": {
       "type": "boolean",
@@ -70,7 +98,21 @@
     },
     "iban": {
       "type": "string",
-      "description": "IBAN"
+      "description": "IBAN",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "bic": {
       "type": "string",
@@ -120,19 +162,75 @@
     },
     "payroll_email": {
       "type": "string",
-      "description": "Email-Adresse f\u00fcr Lohnb\u00fcro-Reports"
+      "description": "Email-Adresse f\u00fcr Lohnb\u00fcro-Reports",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "datev_beraternummer": {
       "type": "string",
-      "description": "DATEV Beraternummer"
+      "description": "DATEV Beraternummer",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "datev_mandantennummer": {
       "type": "string",
-      "description": "DATEV Mandantennummer"
+      "description": "DATEV Mandantennummer",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "whatsapp_group_link": {
       "type": "string",
-      "description": "WhatsApp-Gruppenlink f\u00fcr das Team"
+      "description": "WhatsApp-Gruppenlink f\u00fcr das Team",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "branding_color": {
       "type": "string",
@@ -140,7 +238,21 @@
     },
     "calendar_feed_token": {
       "type": "string",
-      "description": "Kryptografisches Token f\u00fcr den teamweiten Kalender-Feed (calendar-feed Endpunkt)"
+      "description": "Kryptografisches Token f\u00fcr den teamweiten Kalender-Feed (calendar-feed Endpunkt)",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "last_updated": {
       "type": "string",

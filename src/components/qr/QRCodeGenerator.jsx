@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import { Download, Printer, Copy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
+import { escapeHtml } from '@/lib/escapeHtml';
 
 export default function QRCodeGenerator({ itemId, itemName, type = 'recipe' }) {
     const canvasRef = useRef(null);
@@ -51,7 +52,7 @@ export default function QRCodeGenerator({ itemId, itemName, type = 'recipe' }) {
             printWindow.document.write(`<style>@page{size:A6 portrait;margin:5mm}</style>
                 <html>
                 <head>
-                    <title>QR-Code: ${itemName}</title>
+                    <title>QR-Code: ${escapeHtml(itemName)}</title>
                     <style>
                         body { 
                             display: flex; 
@@ -67,7 +68,7 @@ export default function QRCodeGenerator({ itemId, itemName, type = 'recipe' }) {
                     </style>
                 </head>
                 <body>
-                    <h2>${itemName}</h2>
+                    <h2>${escapeHtml(itemName)}</h2>
                     <img src="${canvasRef.current.toDataURL()}" style="max-width: 400px;" />
                 </body>
                 </html>

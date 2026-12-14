@@ -6,6 +6,7 @@ import { Printer, FileDown } from 'lucide-react';
 import { cn } from "@/lib/utils";
 import JsBarcode from 'jsbarcode';
 import jsPDF from 'jspdf';
+import { escapeHtml } from '@/lib/escapeHtml';
 
 export default function LabelPrinter({ articles = [] }) {
     const [open, setOpen] = useState(false);
@@ -213,17 +214,17 @@ ${articlesToPrint.map(article => {
     return `
     <div class="label">
         <div class="header">
-            <div class="name">${article.name}</div>
+            <div class="name">${escapeHtml(article.name)}</div>
             ${barcodeSVG ? `
                 <div>
                     <img src="${barcodeSVG}" class="barcode-img" />
-                    <div class="barcode-text">${article.barcode}</div>
+                    <div class="barcode-text">${escapeHtml(article.barcode)}</div>
                 </div>
             ` : ''}
         </div>
         <div class="info">
-            <div class="category">${article.category || ''}</div>
-            ${article.suppliers?.length > 0 ? `<div class="suppliers">${article.suppliers.join(', ')}</div>` : ''}
+            <div class="category">${escapeHtml(article.category || '')}</div>
+            ${article.suppliers?.length > 0 ? `<div class="suppliers">${escapeHtml(article.suppliers.join(', '))}</div>` : ''}
         </div>
     </div>
 `;

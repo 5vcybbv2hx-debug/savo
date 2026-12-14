@@ -30,7 +30,21 @@
     },
     "counterpart_iban": {
       "type": "string",
-      "description": "IBAN Gegenpartei"
+      "description": "IBAN Gegenpartei",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "reference": {
       "type": "string",

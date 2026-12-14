@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { appParams } from '@/lib/app-params';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { usePermissions } from '@/components/auth/usePermissions';
 
 export default function LiveSyncInstructions() {
     const [copied, setCopied] = useState(false);
@@ -20,7 +21,10 @@ export default function LiveSyncInstructions() {
         staleTime: 60_000,
     });
 
+    const { isAdmin } = usePermissions();
     const feedToken = company?.calendar_feed_token;
+    // Feld-RLS: calendar_feed_token ist nur für Ersteller und Admins lesbar
+    const canManageFeed = isAdmin || !!feedToken;
 
     // Token generieren falls noch keines vorhanden ist
     const generateToken = async () => {
@@ -89,7 +93,15 @@ export default function LiveSyncInstructions() {
                     </div>
 
                     {/* Token-Schutz: Kalender-URL nur mit gültigem Token */}
-                    {!feedToken ? (
+                    {!canManageFeed ? (
+                        <div className="bg-secondary/30 border border-border rounded-lg p-4 flex gap-3">
+                            <Info className="w-5 h-5 text-muted-foreground shrink-0 mt-0.5" />
+                            <div className="text-sm text-muted-foreground">
+                                <p className="font-medium mb-1 text-foreground">Kalender-Feed verwaltet ein Admin</p>
+                                <p>Die Feed-URL enthält ein Zugangstoken und ist nur für Admins sichtbar.</p>
+                            </div>
+                        </div>
+                    ) : !feedToken ? (
                         <div className="bg-status-warn/15 border border-status-warn/25 rounded-lg p-4 flex gap-3">
                             <KeyRound className="w-5 h-5 text-status-warn shrink-0 mt-0.5" />
                             <div className="flex-1">

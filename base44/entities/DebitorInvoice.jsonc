@@ -196,7 +196,21 @@
     },
     "iban_snapshot": {
       "type": "string",
-      "description": "Snapshot der IBAN zum Rechnungszeitpunkt"
+      "description": "Snapshot der IBAN zum Rechnungszeitpunkt",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "bic_snapshot": {
       "type": "string",

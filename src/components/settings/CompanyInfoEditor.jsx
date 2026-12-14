@@ -15,6 +15,14 @@ import {
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { de } from 'date-fns/locale';
+import { usePermissions } from '@/components/auth/usePermissions';
+
+// Felder mit Feld-RLS: nur Ersteller und Admins dürfen sie lesen/schreiben.
+const PRIVATE_COMPANY_FIELDS = [
+    'tax_id', 'vat_id', 'iban', 'payroll_email',
+    'datev_beraternummer', 'datev_mandantennummer',
+    'calendar_feed_token', 'whatsapp_group_link',
+];
 
 const WEEKDAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
 
@@ -26,6 +34,7 @@ function parseOpeningHours(jsonStr) {
 export default function CompanyInfoEditor() {
     const queryClient  = useQueryClient();
     const fileInputRef = useRef(null);
+    const { isAdmin }  = usePermissions();
 
     const [form, setForm]               = useState({ whatsapp_group_link: '' });
     const [openingHours, setOpeningHours] = useState({});
@@ -40,6 +49,8 @@ export default function CompanyInfoEditor() {
 
     const company      = companies?.[0] || null;
     const hasDuplicates = companies.length > 1;
+    // Ausgeblendete Felder liefert die API nicht — dann weder anzeigen noch speichern.
+    const canSeePrivate = (key) => isAdmin || company?.[key] !== undefined;
 
     useEffect(() => {
         if (company) {
@@ -90,6 +101,7 @@ export default function CompanyInfoEditor() {
     const updateMutation = useMutation({
         mutationFn: async () => {
             const payload = { ...form, opening_hours: JSON.stringify(openingHours) };
+            PRIVATE_COMPANY_FIELDS.forEach(k => { if (!canSeePrivate(k)) delete payload[k]; });
             if (!payload.company_name?.trim()) throw new Error('Firmenname ist Pflicht');
             if (company?.id) return base44.entities.CompanyInfo.update(company.id, payload);
             return base44.entities.CompanyInfo.create(payload);
@@ -274,11 +286,13 @@ export default function CompanyInfoEditor() {
                                 <Label className="text-xs text-muted-foreground mb-1 block">Beschreibung</Label>
                                 <Input value={form.description} onChange={e => set('description', e.target.value)} placeholder="Kurze Beschreibung" />
                             </div>
+                            {canSeePrivate('whatsapp_group_link') && (
                             <div>
                                 <Label className="text-xs text-muted-foreground mb-1 block">WhatsApp-Gruppenlink</Label>
                                 <Input value={form.whatsapp_group_link || ''} onChange={e => set('whatsapp_group_link', e.target.value)} placeholder="https://chat.whatsapp.com/..." />
                                 <p className="text-xs text-muted-foreground mt-1">Wird als Team-Gruppe-Button auf der Mitarbeiter-Seite angezeigt</p>
                             </div>
+                            )}
                         </TabsContent>
 
                         {/* ── Logo ────────────────────────────────────── */}
@@ -354,19 +368,23 @@ export default function CompanyInfoEditor() {
                         {/* ── Finanzen ────────────────────────────────── */}
                         <TabsContent value="finance" className="space-y-3">
                             <div className="grid grid-cols-2 gap-3">
+                                {canSeePrivate('tax_id') && (
                                 <div>
                                     <Label className="text-xs text-muted-foreground mb-1 block">Steuernummer</Label>
                                     <Input value={form.tax_id} onChange={e => set('tax_id', e.target.value)} placeholder="12/345/67890" />
                                 </div>
+                                )}
                                 <div>
                                     <Label className="text-xs text-muted-foreground mb-1 block">Finanzamt</Label>
                                     <Input value={form.tax_office} onChange={e => set('tax_office', e.target.value)} placeholder="z.B. Finanzamt Balingen" />
                                 </div>
+                                {canSeePrivate('vat_id') && (
                                 <div>
                                     <Label className="text-xs text-muted-foreground mb-1 block">USt-IdNr. (§27a UStG)</Label>
                                     <Input value={form.vat_id} onChange={e => set('vat_id', e.target.value)} placeholder="Nur bei bestätigter USt-IdNr. — leer lassen, falls keine vorliegt" />
                                     <p className="text-[10px] text-muted-foreground mt-1">Nur eintragen, wenn eine bestätigte Umsatzsteuer-Identifikationsnummer vorliegt.</p>
                                 </div>
+                                )}
                             </div>
                             <label className="flex items-center gap-2.5 cursor-pointer mt-1">
                                 <input
@@ -385,15 +403,18 @@ export default function CompanyInfoEditor() {
                                 <Input value={form.bank_name} onChange={e => set('bank_name', e.target.value)} placeholder="Sparkasse Berlin" />
                             </div>
                             <div className="grid grid-cols-2 gap-3">
+                                {canSeePrivate('iban') && (
                                 <div>
                                     <Label className="text-xs text-muted-foreground mb-1 block">IBAN</Label>
                                     <Input value={form.iban} onChange={e => set('iban', e.target.value)} placeholder="DE89 3704 0044 …" />
                                 </div>
+                                )}
                                 <div>
                                     <Label className="text-xs text-muted-foreground mb-1 block">BIC</Label>
                                     <Input value={form.bic} onChange={e => set('bic', e.target.value)} placeholder="COBADEFFXXX" />
                                 </div>
                             </div>
+                            {canSeePrivate('payroll_email') && (
                             <div>
                                 <Label className="text-xs text-muted-foreground mb-1 block flex items-center gap-1">
                                     <Mail className="w-3.5 h-3.5" /> Lohnbüro-E-Mail
@@ -401,6 +422,8 @@ export default function CompanyInfoEditor() {
                                 <Input type="email" value={form.payroll_email} onChange={e => set('payroll_email', e.target.value)} placeholder="payroll@example.com" />
                                 <p className="text-xs text-muted-foreground mt-1">Empfänger der monatlichen Zeiterfassungs-Reports</p>
                             </div>
+                            )}
+                            {canSeePrivate('datev_beraternummer') && (
                             <div className="border-t border-border pt-3 mt-3">
                                 <h4 className="text-xs font-semibold text-foreground mb-3">DATEV-Integration</h4>
                                 <div className="grid grid-cols-2 gap-3">
@@ -415,6 +438,7 @@ export default function CompanyInfoEditor() {
                                 </div>
                                 <p className="text-xs text-muted-foreground mt-2">Wird beim DATEV-Export verwendet</p>
                             </div>
+                            )}
                         </TabsContent>
 
                         {/* ── Öffnungszeiten ──────────────────────────── */}

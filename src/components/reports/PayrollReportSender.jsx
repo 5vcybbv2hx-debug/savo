@@ -20,8 +20,11 @@ import {
     AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import PayrollReportHistory from './PayrollReportHistory';
+import { usePermissions } from '@/components/auth/usePermissions';
 
 export default function PayrollReportSender() {
+    // payroll_email ist per Feld-RLS nur für Ersteller und Admins lesbar
+    const { isAdmin } = usePermissions();
     const [showDialog, setShowDialog] = useState(false);
     const [selectedMonth, setSelectedMonth] = useState(new Date());
     const [selectedDay, setSelectedDay] = useState(null);
@@ -120,7 +123,7 @@ export default function PayrollReportSender() {
         },
     });
 
-    if (!company?.payroll_email) {
+    if (isAdmin && !company?.payroll_email) {
         return (
             <Card className="border-status-warn/20 bg-status-warn/5">
                 <CardContent className="pt-6 flex items-start gap-3">
@@ -233,7 +236,7 @@ export default function PayrollReportSender() {
 
                     {/* Empfänger Info */}
                     <div className="bg-secondary/20 p-3 rounded-lg text-xs text-foreground space-y-1">
-                        <p><strong>📧 Empfänger:</strong> {company.payroll_email}</p>
+                        <p><strong>📧 Empfänger:</strong> {company.payroll_email || 'hinterlegte Adresse des Lohnbüros'}</p>
                         <p><strong>🏢 Von:</strong> {company.company_name}</p>
                     </div>
                 </div>
