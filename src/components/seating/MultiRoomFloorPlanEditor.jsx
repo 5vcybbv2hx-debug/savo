@@ -4,11 +4,11 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { cn } from '@/lib/utils';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorkerSrc from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import { Save, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 // Worker wird von Vite mitgebündelt — kein CDN, keine Versionsdrift.
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerSrc;
-import { Save, X } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 
 export default function MultiRoomFloorPlanEditor({ onTableSelect = null }) {
     const [pdfImage, setPdfImage] = useState(null);
