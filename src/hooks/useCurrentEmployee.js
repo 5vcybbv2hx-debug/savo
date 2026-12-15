@@ -26,6 +26,14 @@ export function useCurrentEmployee() {
     return useQuery({
         queryKey: ['current-employee'],
         queryFn: async () => {
+            // Eigene Akte serverseitig laden: enthält auch feldweise geschützte
+            // Angaben (Stundensatz, Kontakt, Kalender-Token) — aber nur die eigene Person.
+            try {
+                const res = await base44.functions.invoke('getMyEmployeeRecord', {});
+                const own = res?.data?.employee ?? null;
+                if (own) return own;
+            } catch { /* Fallback unten */ }
+
             const user = await base44.auth.me();
             const normalizedEmail = (user.email || '').toLowerCase().trim();
 

@@ -54,6 +54,11 @@
               "user_condition": {
                 "role": "admin"
               }
+            },
+            {
+              "user_condition": {
+                "data.is_manager": true
+              }
             }
           ]
         }
@@ -102,6 +107,11 @@
               "user_condition": {
                 "role": "admin"
               }
+            },
+            {
+              "user_condition": {
+                "data.is_manager": true
+              }
             }
           ]
         }
@@ -119,6 +129,11 @@
             {
               "user_condition": {
                 "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "data.is_manager": true
               }
             }
           ]
@@ -146,6 +161,11 @@
               "user_condition": {
                 "role": "admin"
               }
+            },
+            {
+              "user_condition": {
+                "data.is_manager": true
+              }
             }
           ]
         }
@@ -163,6 +183,11 @@
             {
               "user_condition": {
                 "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "data.is_manager": true
               }
             }
           ]
@@ -183,6 +208,11 @@
               "user_condition": {
                 "role": "admin"
               }
+            },
+            {
+              "user_condition": {
+                "data.is_manager": true
+              }
             }
           ]
         }
@@ -201,6 +231,11 @@
               "user_condition": {
                 "role": "admin"
               }
+            },
+            {
+              "user_condition": {
+                "data.is_manager": true
+              }
             }
           ]
         }
@@ -218,6 +253,11 @@
             {
               "user_condition": {
                 "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "data.is_manager": true
               }
             }
           ]
@@ -272,6 +312,11 @@
               "user_condition": {
                 "role": "admin"
               }
+            },
+            {
+              "user_condition": {
+                "data.is_manager": true
+              }
             }
           ]
         }
@@ -290,6 +335,11 @@
               "user_condition": {
                 "role": "admin"
               }
+            },
+            {
+              "user_condition": {
+                "data.is_manager": true
+              }
             }
           ]
         }
@@ -307,6 +357,11 @@
             {
               "user_condition": {
                 "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "data.is_manager": true
               }
             }
           ]
@@ -338,6 +393,11 @@
               "user_condition": {
                 "role": "admin"
               }
+            },
+            {
+              "user_condition": {
+                "data.is_manager": true
+              }
             }
           ]
         }
@@ -356,6 +416,11 @@
               "user_condition": {
                 "role": "admin"
               }
+            },
+            {
+              "user_condition": {
+                "data.is_manager": true
+              }
             }
           ]
         }
@@ -373,6 +438,11 @@
             {
               "user_condition": {
                 "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "data.is_manager": true
               }
             }
           ]
@@ -407,6 +477,11 @@
               "user_condition": {
                 "role": "admin"
               }
+            },
+            {
+              "user_condition": {
+                "data.is_manager": true
+              }
             }
           ]
         }
@@ -424,6 +499,11 @@
             {
               "user_condition": {
                 "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "data.is_manager": true
               }
             }
           ]
@@ -443,6 +523,11 @@
               "user_condition": {
                 "role": "admin"
               }
+            },
+            {
+              "user_condition": {
+                "data.is_manager": true
+              }
             }
           ]
         }
@@ -460,6 +545,11 @@
             {
               "user_condition": {
                 "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "data.is_manager": true
               }
             }
           ]
@@ -479,6 +569,11 @@
               "user_condition": {
                 "role": "admin"
               }
+            },
+            {
+              "user_condition": {
+                "data.is_manager": true
+              }
             }
           ]
         }
@@ -497,6 +592,11 @@
               "user_condition": {
                 "role": "admin"
               }
+            },
+            {
+              "user_condition": {
+                "data.is_manager": true
+              }
             }
           ]
         }
@@ -514,6 +614,11 @@
             {
               "user_condition": {
                 "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "data.is_manager": true
               }
             }
           ]

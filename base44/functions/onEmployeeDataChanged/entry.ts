@@ -37,6 +37,18 @@ Deno.serve(async (req) => {
         const { data, old_data } = payload;
         const employeeName = data?.name || old_data?.name || 'Unbekannt';
 
+        // Managerrechte am Benutzerkonto spiegeln: steuert die feldweisen
+        // Leserechte auf sensible Mitarbeiter- und Firmendaten.
+        const syncEmail = (data?.email || '').toLowerCase().trim();
+        if (syncEmail && data?.role) {
+            const shouldBeManager = data.role === 'Manager' && data.is_active !== false;
+            const accounts = await base44.asServiceRole.entities.User.filter({ email: syncEmail });
+            const account = accounts[0];
+            if (account && account.is_manager !== shouldBeManager) {
+                await base44.asServiceRole.entities.User.update(account.id, { is_manager: shouldBeManager });
+            }
+        }
+
         // Alle aktiven Manager/Orga-Mitarbeiter finden
         const employees = await base44.asServiceRole.entities.Employee.filter({ is_active: true });
         const managerIds = employees

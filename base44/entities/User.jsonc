@@ -6,6 +6,18 @@
       "type": "boolean",
       "default": false,
       "description": "Terminal-Modus aktiviert"
+    },
+    "is_manager": {
+      "type": "boolean",
+      "default": false,
+      "description": "Managerrechte \u2014 steuert die feldweisen Leserechte auf sensible Mitarbeiter- und Firmendaten. Wird aus der Mitarbeiterrolle gespiegelt und kann nicht selbst gesetzt werden.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     }
   },
   "required": []
