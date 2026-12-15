@@ -3,6 +3,22 @@ import { STALE } from '@/lib/queryUtils';
 import { base44 } from '@/api/base44Client';
 
 /**
+ * Der Stundensatz ist feldweise nur für Ersteller und Admins lesbar. Mitarbeiter
+ * holen den eigenen Satz deshalb serverseitig, damit die Verdienst-Anzeige
+ * (Stempeluhr, Zeiterfassung) den tatsächlichen Betrag zeigt.
+ */
+async function withOwnRate(employee) {
+    if (!employee || employee.hourly_rate != null) return employee;
+    try {
+        const res = await base44.functions.invoke('getMyHourlyRate', {});
+        const rate = res?.data?.hourly_rate;
+        return rate != null ? { ...employee, hourly_rate: rate } : employee;
+    } catch {
+        return employee;
+    }
+}
+
+/**
  * Returns the Employee entity record for the currently logged-in user.
  * Normalizes email (lowercase + trim) to avoid mismatch due to casing or whitespace.
  */
@@ -18,12 +34,13 @@ export function useCurrentEmployee() {
                 email: normalizedEmail,
                 is_active: true
             });
-            if (employees[0]) return employees[0];
+            if (employees[0]) return await withOwnRate(employees[0]);
 
             // Fallback: load all active employees and do a loose match
             // (handles cases where stored email has trailing spaces or different casing)
             const all = await base44.entities.Employee.filter({ is_active: true }, 'name', 200);
-            return all.find(e => (e.email || '').toLowerCase().trim() === normalizedEmail) || null;
+            const found = all.find(e => (e.email || '').toLowerCase().trim() === normalizedEmail) || null;
+            return found ? await withOwnRate(found) : null;
         },
         staleTime: STALE.SLOW,
         retry: 1,
