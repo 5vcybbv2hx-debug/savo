@@ -32,9 +32,10 @@ export default function MyProfilePage() {
     const { data: myEmployee, isLoading: employeeLoading, error: employeeError } = useQuery({
         queryKey: ['my-employee', currentUser?.email],
         queryFn: async () => {
-            const email = String(currentUser?.email || '').toLowerCase();
-            const employees = await base44.entities.Employee.list('-created_date', 300);
-            return employees.find(e => String(e.email || '').toLowerCase() === email) || null;
+            // Eigene Akte serverseitig laden: E-Mail/Telefon/Adresse sind feldweise
+            // nur für Ersteller und Admins lesbar und kamen in der Liste nie an.
+            const res = await base44.functions.invoke('getMyEmployeeRecord', {});
+            return res?.data?.employee ?? null;
         },
         enabled: !!currentUser?.email,
         retry: 1,

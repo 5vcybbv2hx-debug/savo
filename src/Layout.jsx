@@ -118,7 +118,8 @@ export default function Layout({ children, currentPageName }) {
     // Badge-Counter für Mehr-Button (ungelesene Notifications) — teilt Query mit NotificationBell
     const { data: notifData = [] } = useQuery({
         queryKey: ['notifications'],
-        queryFn: () => base44.entities.Notification.list('-created_date', 100),
+        // Gleiche Abfrage wie die Glocke: nur eigene + globale Meldungen.
+        queryFn: async () => (await base44.functions.invoke('getMyNotifications', {}))?.data?.notifications ?? [],
         enabled: !!currentUser?.email,
         staleTime: 5 * 60_000,
         refetchInterval: 60_000,

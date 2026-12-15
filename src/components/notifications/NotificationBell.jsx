@@ -38,7 +38,9 @@ export default function NotificationBell({ userEmail, userRole = 'user', employe
 
     const { data: allNotifications = [] } = useQuery({
         queryKey: ['notifications'],
-        queryFn: () => base44.entities.Notification.list('-created_date', 100),
+        // Serverseitig auf eigene + globale Meldungen gefiltert — die Empfänger-Adresse
+        // ist feldweise geschützt und war clientseitig nicht prüfbar.
+        queryFn: async () => (await base44.functions.invoke('getMyNotifications', {}))?.data?.notifications ?? [],
         refetchInterval: open ? 30000 : false,
         staleTime: 60000,
     });
