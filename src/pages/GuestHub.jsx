@@ -10,6 +10,7 @@ import { useQuery } from '@tanstack/react-query'
 import { STALE } from '@/lib/queryUtils';;
 import { format, parseISO } from 'date-fns';
 import { de } from 'date-fns/locale';
+import { getBusinessDay } from '@/lib/businessDay';
 import {
     Plus, Download, Printer,
     ChevronLeft, ChevronRight, Users, Clock
@@ -60,7 +61,8 @@ export default function GuestHub() {
     }, [searchParams, permissions.isLoading, permissions.canEditReservations, setSearchParams]);
 
     // Zentrale Datumsquelle
-    const [filterDate, setFilterDate] = useState(new Date().toISOString().split('T')[0]);
+    // Geschäftstag 05:00–05:00 (Europe/Berlin) — kein UTC-Datum
+    const [filterDate, setFilterDate] = useState(() => getBusinessDay());
 
     // ── Touch: horizontaler Swipe blättert durchs zentrale Datum ──────────────
     const touchStartX = useRef(0);
@@ -131,7 +133,7 @@ export default function GuestHub() {
         updateMutation.mutate({ id, data: { status: 'storniert' } });
 
     // ── Reservierungen des gewählten Tages (chronologisch) ───────────────────
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getBusinessDay();
 
     const dayReservations = useMemo(() =>
         allReservations
