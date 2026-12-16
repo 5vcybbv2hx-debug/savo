@@ -1,0 +1,45 @@
+{
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "0 7 1 * *",
+      "one_time_date": null,
+      "timezone": "Europe/Berlin",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "name": "Gutschein-Guthaben-Report",
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "gutschein_guthaben_report",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "report_balance": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "voucherBalanceReport",
+            "args": {}
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Guthaben auswerten",
+            "description": "Offene Betr\u00e4ge und Altbestand"
+          }
+        }
+      }
+    ]
+  },
+  "description": "Meldet monatlich die offenen Gutschein-Guthaben und wie viel davon seit \u00fcber 12 Monaten ungenutzt ist."
+}

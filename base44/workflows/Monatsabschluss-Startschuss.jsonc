@@ -1,0 +1,45 @@
+{
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "0 8 1 * *",
+      "one_time_date": null,
+      "timezone": "Europe/Berlin",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "name": "Monatsabschluss-Startschuss",
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "monatsabschluss_startschuss",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "check_closing": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "checkMonthlyClosing",
+            "args": {}
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Offene Punkte pr\u00fcfen",
+            "description": "Vormonat: Kasse, Belege, Kassenbuch"
+          }
+        }
+      }
+    ]
+  },
+  "description": "Meldet am 1. des Monats, was f\u00fcr den Abschluss des Vormonats noch fehlt (Kasse, Belege, Kassenbuch)."
+}

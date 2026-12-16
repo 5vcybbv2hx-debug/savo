@@ -1,0 +1,45 @@
+{
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "0 9 * * *",
+      "one_time_date": null,
+      "timezone": "Europe/Berlin",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "name": "Tagesabschluss-W\u00e4chter",
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "tagesabschluss_waechter",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "check_revenue": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "checkMissingDailyRevenue",
+            "args": {}
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Tagesumsatz pr\u00fcfen",
+            "description": "Vortag: Schicht vorhanden, aber kein Z-Abschlag"
+          }
+        }
+      }
+    ]
+  },
+  "description": "Pr\u00fcft jeden Morgen, ob der Tagesumsatz des Vortags gebucht ist, und benachrichtigt sonst die Manager."
+}
