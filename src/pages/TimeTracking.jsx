@@ -312,7 +312,6 @@ export default function TimeTracking() {
             const clockEntryUpdate = {
                 clock_out: clockOutTime.toISOString(),
                 status: 'clocked_out',
-                total_minutes: workedMinutes,
                 break_minutes: breakMinutes,
                 breaks: entry.breaks,
             };

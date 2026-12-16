@@ -33,7 +33,12 @@ export default function PhotoCountSheet({ open, slot, assignments = [], capacity
 
   const { data: articles = [] } = useQuery({
     queryKey: ['photo-count-articles', articleIds.join(',')],
-    queryFn: () => Promise.all(articleIds.map((id) => base44.entities.Article.get(id))),
+    // Ein gebündelter Abruf statt einer Anfrage pro Artikel
+    queryFn: async () => {
+      if (articleIds.length === 0) return [];
+      const page = await base44.entities.Article.filter({ id: { $in: articleIds } }, { limit: 200 });
+      return page.items;
+    },
     enabled: open && articleIds.length > 0,
     staleTime: 5 * 60_000,
   });

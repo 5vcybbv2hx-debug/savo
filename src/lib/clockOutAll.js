@@ -31,7 +31,6 @@ export async function clockOutAll({ entries = [], employees = [] }) {
             await base44.entities.ClockEntry.update(entry.id, {
                 clock_out: clockOutTime.toISOString(),
                 status: 'clocked_out',
-                total_minutes: workedMinutes,
                 break_minutes: breakMinutes,
                 breaks: entry.breaks,
             });
