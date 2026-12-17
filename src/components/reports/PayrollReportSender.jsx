@@ -31,7 +31,7 @@ export default function PayrollReportSender() {
     const [reportType, setReportType] = useState('month'); // 'month' oder 'day'
     const queryClient = useQueryClient();
 
-    const { data: company } = useQuery({
+    const { data: company, isLoading: companyLoading } = useQuery({
         queryKey: ['company-info'],
         queryFn: async () => {
             const res = await base44.entities.CompanyInfo.list('last_updated', 1);
@@ -76,7 +76,7 @@ export default function PayrollReportSender() {
             doc.setFontSize(16);
             doc.text(`Zeiterfassungs-Report ${monthName}`, 10, 10);
             doc.setFontSize(10);
-            doc.text(`Betrieb: ${company.company_name}`, 10, 20);
+            doc.text(`Betrieb: ${company?.company_name || ''}`, 10, 20);
 
             // Eigene Zeile: bezahlte Stunden aus Zuverdienst-Aufgaben (task_id).
             // Sie sind in den Gesamtstunden enthalten und werden nicht herausgerechnet.
@@ -122,6 +122,18 @@ export default function PayrollReportSender() {
             toast.error('Fehler: ' + (err.response?.data?.error || err.message));
         },
     });
+
+    // Solange die Betriebsdaten laden, ist `company` undefined — hier nichts behaupten.
+    if (companyLoading) {
+        return (
+            <Card className="border-border">
+                <CardContent className="pt-6 flex items-center gap-2 text-muted-foreground">
+                    <Loader className="w-4 h-4 animate-spin" />
+                    <span className="text-sm">Lade Betriebsdaten…</span>
+                </CardContent>
+            </Card>
+        );
+    }
 
     if (isAdmin && !company?.payroll_email) {
         return (
@@ -236,8 +248,8 @@ export default function PayrollReportSender() {
 
                     {/* Empfänger Info */}
                     <div className="bg-secondary/20 p-3 rounded-lg text-xs text-foreground space-y-1">
-                        <p><strong>📧 Empfänger:</strong> {company.payroll_email || 'hinterlegte Adresse des Lohnbüros'}</p>
-                        <p><strong>🏢 Von:</strong> {company.company_name}</p>
+                        <p><strong>📧 Empfänger:</strong> {company?.payroll_email || 'hinterlegte Adresse des Lohnbüros'}</p>
+                        <p><strong>🏢 Von:</strong> {company?.company_name || '—'}</p>
                     </div>
                 </div>
 
