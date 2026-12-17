@@ -7,14 +7,15 @@ import { CheckCircle2, AlertCircle, Clock, Info } from 'lucide-react';
  * Änderungen am Datenschutz-Setup müssen deshalb auch hier nachgezogen werden.
  */
 const OPEN_ITEMS = [
-  { name: 'Retention Policies', note: 'Archivierung nach X Jahren' },
   { name: 'Fine-Grained Permissions', note: 'Module-spezifische Rollen' },
   { name: 'PDF Export', note: 'Persondaten als PDF' },
-  { name: 'Data Minimization Audit', note: 'Formulare überprüfen' },
 ];
 
 const PARTIAL_ITEMS = [
   { name: 'Document Access Control', note: 'Signatur + Rate-Limiting' },
+  { name: 'Audit-Log Entity', note: 'Entity vorhanden, geschrieben werden bisher nur Dokument-Zugriffe' },
+  { name: 'Audit-Logging Integration', note: 'AccessLog schreibt Ansehen/Hochladen/Löschen von Dokumenten — nicht alle Module' },
+  { name: 'PrivacyCenter (Datenrechte)', note: 'Auskunft (Export) und Löschantrag ja; Einschränkung und Übertragbarkeit nicht automatisiert' },
 ];
 
 const DONE_ITEMS = [
@@ -23,12 +24,11 @@ const DONE_ITEMS = [
   { name: 'Zustimmungs-Dialog' },
   { name: 'Zustimmungs-Versionierung' },
   { name: 'Einwilligungs-Bestätigung beim Login' },
-  { name: 'PrivacyCenter (Datenrechte)' },
-  { name: 'Audit-Log Entity' },
   { name: 'AGB-Seite' },
   { name: 'Row-Level Security (RLS) für Employee', note: 'checkEmployeeAccess ist in EmployeeProfile verdrahtet' },
   { name: 'RLS für EmployeeDocument', note: 'secureDocumentDownload liefert Signatur-URL, prüft Eigentümer/Manager' },
-  { name: 'Audit-Logging Integration', note: 'Dokument ansehen/hochladen/löschen schreibt in AccessLog' },
+  { name: 'Retention Policies', note: 'Fristen zentral in src/lib/retentionPolicy.js — Karte „Löschfristen" auf der Recht-Seite' },
+  { name: 'Data Minimization Audit', note: 'Prüfliste der Formulare — Karte „Datenminimierung" auf der Recht-Seite' },
 ];
 
 const ComplianceChecklist = () => {

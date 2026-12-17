@@ -5,6 +5,8 @@ import LegalStatusPanel from '@/components/legal/LegalStatusPanel';
 import LegalSettingsPanel from '@/components/legal/LegalSettingsPanel';
 import ComplianceChecklist from '@/components/legal/ComplianceChecklist';
 import CompanyInfoEditor from '@/components/settings/CompanyInfoEditor';
+import RetentionPolicyCard from '@/components/legal/RetentionPolicyCard';
+import DataMinimizationCard from '@/components/legal/DataMinimizationCard';
 import { PrivacyContent, ImprintContent } from '@/components/legal/ConsentDialog';
 import AGBContent from '@/components/legal/AGBContent';
 import { Shield, FileText, Building2, CheckSquare } from 'lucide-react';
@@ -37,6 +39,12 @@ export default function LegalTabContent() {
           <CompanyInfoEditor />
         </Card>
       </section>
+
+      {/* Löschfristen — Quelle: src/lib/retentionPolicy.js, keine automatische Löschung */}
+      <RetentionPolicyCard />
+
+      {/* Datenminimierung — Prüfliste der Formulare, keine Datensätze verändert */}
+      <DataMinimizationCard />
 
       {/* Compliance-Checklist */}
       <section>

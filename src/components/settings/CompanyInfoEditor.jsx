@@ -416,9 +416,9 @@ export default function CompanyInfoEditor() {
                                 </div>
                                 {canSeePrivate('vat_id') && (
                                 <div>
-                                    <Label className="text-xs text-muted-foreground mb-1 block">USt-IdNr. (§27a UStG)</Label>
-                                    <Input value={form.vat_id} onChange={e => set('vat_id', e.target.value)} placeholder="Nur bei bestätigter USt-IdNr. — leer lassen, falls keine vorliegt" />
-                                    <p className="text-[10px] text-muted-foreground mt-1">Nur eintragen, wenn eine bestätigte Umsatzsteuer-Identifikationsnummer vorliegt.</p>
+                                    <Label className="text-xs text-muted-foreground mb-1 block">USt-ID (falls vorhanden)</Label>
+                                    <Input value={form.vat_id} onChange={e => set('vat_id', e.target.value)} placeholder="Leer lassen, falls keine USt-ID vorliegt" />
+                                    <p className="text-[10px] text-muted-foreground mt-1">Für Einzelunternehmer nicht erforderlich, Steuernummer genügt.</p>
                                 </div>
                                 )}
                             </div>
@@ -517,8 +517,9 @@ export default function CompanyInfoEditor() {
                                 </Select>
                             </div>
                             <div>
-                                <Label className="text-xs text-muted-foreground mb-1 block">Datenschutz-Kontakt</Label>
-                                <Input value={form.data_protection_contact} onChange={e => set('data_protection_contact', e.target.value)} placeholder="datenschutz@example.com" />
+                                <Label className="text-xs text-muted-foreground mb-1 block">Datenschutzbeauftragter (nicht erforderlich)</Label>
+                                <Input value={form.data_protection_contact} onChange={e => set('data_protection_contact', e.target.value)} placeholder="Name oder E-Mail — leer lassen" />
+                                <p className="text-[10px] text-muted-foreground mt-1">Pflicht erst ab 20 Personen mit ständiger automatisierter Verarbeitung (§ 38 BDSG).</p>
                             </div>
                             <div className="grid grid-cols-3 gap-3">
                                 <div>
