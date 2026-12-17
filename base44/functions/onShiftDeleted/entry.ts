@@ -30,7 +30,9 @@ Deno.serve(async (req) => {
 
         return Response.json({ success: true, kind: 'delete', ...result });
     } catch (error) {
-        console.error('[onShiftDeleted] Error:', error);
-        return Response.json({ error: error.message }, { status: 500 });
+        // Die Löschung ist längst durch — eine fehlgeschlagene Meldung darf
+        // niemals als Fehler durchschlagen.
+        console.warn('[onShiftDeleted] Meldung fehlgeschlagen:', error?.message || error);
+        return Response.json({ success: false, skipped: 'error', error: error?.message || String(error) });
     }
 });

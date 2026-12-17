@@ -1,29 +1,37 @@
 /**
- * Gemeinsame Logik für die Schicht-Push-Meldungen ("Neue Schicht eingeplant",
- * "Schicht geändert", "Schicht gelöscht") — genutzt von onShiftChanged,
+ * Gemeinsame Logik für die Schicht-Push-Meldungen ("Neue Schicht",
+ * "Schicht geändert", "Schicht abgesagt") — genutzt von onShiftChanged,
  * onShiftDeleted und flushShiftNotifyWindows.
  *
  * Regeln:
  *  - Empfänger ist AUSSCHLIESSLICH der Mitarbeiter der betroffenen Schicht
  *    (shift.employee_id). Kein Broadcast, keine anderen Mitarbeiter.
- *  - BÜNDELUNG: Pro Mitarbeiter läuft ein Fenster von 60 Sekunden. Die erste
- *    Änderung im Fenster geht sofort als Einzel-Push raus. Alle weiteren
- *    Änderungen desselben Mitarbeiters innerhalb des Fensters lösen KEINE
- *    Einzel-Push mehr aus — nach Ablauf des Fensters kommt EINE Sammelnachricht.
- *  - Der Fensterzustand liegt NICHT im Speicher (serverless), sondern in der
- *    Entity ShiftNotifyWindow (ein Datensatz pro Mitarbeiter).
+ *  - Deep-Link: Push mit `url` (absolut) und `data.route` = "/MyShifts" — gleiche
+ *    Logik wie der Helfer lib/oneSignalNotify. Die App springt auf Meine Schichten.
+ *  - Texte: "Neue Schicht: <Datum> <von>–<bis>", "Schicht geändert: …"
+ *    (bei Zeit-/Datumsänderung mit "vorher …"), "Schicht abgesagt: <Datum>".
+ *  - BÜNDELUNG: Pro Mitarbeiter läuft ein gleitendes Fenster von 60 Sekunden.
+ *    Eine einzelne Änderung geht sofort als Push raus. Kommen weitere Änderungen
+ *    dazu, verschiebt sich das Fenster und es kommt nach Ruhe EINE Sammelnachricht.
+ *  - SERIEN: Schichten einer wiederkehrenden Serie lösen KEINE Einzel-Push aus —
+ *    nur eine Push pro Aktion mit Datumsspanne (über das Fenster).
+ *  - SELBST AUSGELÖST: Ändert sich employee_id (Tausch/Übernahme), handelt die
+ *    betroffene Person selbst → keine Push.
  *  - UNDO: Wird eine Schicht gelöscht, die vor weniger als 5 Minuten angelegt
  *    wurde, entsteht GAR KEINE Push und kein Fenster-Eintrag.
  *  - Reine Verwaltungs-/Technikfelder (clockin_reminder_sent, created_by_id,
  *    updated_date, color, recurring-Flags …) lösen KEINE Meldung aus.
+ *  - Push-Fehler werden still abgefangen — das Speichern der Schicht ist längst
+ *    durch und darf nie an einer Benachrichtigung scheitern.
  */
 
 const ONESIGNAL_APP_ID = '664fda20-f8c7-411a-928f-217c855bb2bb';
-const SHIFT_URL = 'https://bar-shift-pro-fc3522b9.base44.app/Calendar';
+const SHIFT_URL = 'https://bar-shift-pro-fc3522b9.base44.app/MyShifts';
+const SHIFT_ROUTE = '/MyShifts';
 
 /** Nur diese Felder rechtfertigen eine "Schicht geändert"-Meldung. */
 export const RELEVANT_SHIFT_FIELDS = [
-    'date', 'start_time', 'end_time', 'shift_type', 'employee_id', 'notes',
+    'date', 'start_time', 'end_time', 'shift_type', 'employee_id', 'notes', 'status',
 ];
 
 /** Bündelungsfenster pro Mitarbeiter. */
@@ -33,10 +41,11 @@ const UNDO_MS = 5 * 60 * 1000;
 /** Zeitfenster, in dem dieselbe Meldung für dieselbe Schicht nur einmal rausgeht. */
 const DEDUP_WINDOW_MS = 120000;
 
-const SINGLE_TITLES = {
-    create: 'Neue Schicht eingeplant',
+const TITLES = {
+    create: 'Neue Schicht',
     update: 'Schicht geändert',
-    delete: 'Schicht gelöscht',
+    cancel: 'Schicht abgesagt',
+    delete: 'Schicht abgesagt',
 };
 
 /**
@@ -68,65 +77,96 @@ export function isRelevantShiftChange(eventType, data, oldData, changedFields) {
     return RELEVANT_SHIFT_FIELDS.some(field => norm(data?.[field]) !== norm(oldData?.[field]));
 }
 
-export function formatShiftMessage(shift) {
-    const dateStr = shift?.date || '';
-    const timeStr = shift?.start_time ? `${shift.start_time}–${shift.end_time || ''}` : '';
-    const typeStr = shift?.shift_type ? ` (${shift.shift_type})` : '';
-    return `${dateStr} ${timeStr}${typeStr}`.trim();
+// ── Texte ────────────────────────────────────────────────────────────────────
+
+/** "2026-11-07" → "07.11.2026". */
+function formatDate(dateStr) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dateStr || ''));
+    return match ? `${match[3]}.${match[2]}.${match[1]}` : String(dateStr || '');
 }
 
-/** "2026-11-07" → "07.11." (kurz, für Sammelnachrichten). */
-function shortDate(dateStr) {
-    if (!dateStr) return '';
-    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dateStr));
-    return match ? `${match[3]}.${match[2]}.` : String(dateStr);
+function timeRange(start, end) {
+    return start ? `${start}–${end || ''}` : '';
 }
 
-function dateRangeLabel(firstDate, lastDate) {
-    const first = shortDate(firstDate);
-    const last = shortDate(lastDate);
-    if (!first && !last) return '';
-    if (!last || first === last) return ` – am ${first}`;
-    return ` – erste am ${first}, letzte am ${last}`;
-}
+/**
+ * Nachrichtentext einer einzelnen Schicht.
+ * Bei Änderung von Datum oder Zeit wird der alte Stand mitgenannt.
+ */
+function shiftMessage(kind, shift, oldShift) {
+    const date = formatDate(shift?.date);
+    if (kind === 'cancel' || kind === 'delete') return date;
 
-/** Wurde die Schicht so kurz vorher angelegt, dass die Löschung ein Undo ist? */
-export function isUndoDeletion(shift) {
-    const created = shift?.created_date;
-    if (!created) return false;
-    const ts = Date.parse(created);
-    if (Number.isNaN(ts)) return false;
-    return Date.now() - ts < UNDO_MS;
-}
+    const range = timeRange(shift?.start_time, shift?.end_time);
+    const current = [date, range].filter(Boolean).join(' ');
 
-/** OneSignal-Push an genau eine Employee-Entity-ID. */
-export async function pushToEmployee(employeeId, title, message, url) {
-    if (!employeeId) return { skipped: true, reason: 'no_employee_id' };
-    const apiKey = Deno.env.get('ONESIGNAL_REST_API_KEY_2');
-    if (!apiKey) throw new Error('OneSignal API-Key fehlt (ONESIGNAL_REST_API_KEY_2)');
-
-    const res = await fetch('https://onesignal.com/api/v1/notifications', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Key ${apiKey}` },
-        signal: AbortSignal.timeout(15000),
-        body: JSON.stringify({
-            app_id: ONESIGNAL_APP_ID,
-            include_aliases: { external_id: [String(employeeId)] },
-            target_channel: 'push',
-            headings: { en: title, de: title },
-            contents: { en: message, de: message },
-            url: url || SHIFT_URL,
-        }),
-    });
-
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-        const errStr = JSON.stringify(data);
-        // Gerät nicht registriert → kein Fehler, nur keine Push
-        if (/invalid_aliases/i.test(errStr)) return { skipped: true, reason: 'invalid_aliases' };
-        throw new Error(`OneSignal API error: ${errStr}`);
+    if (kind === 'update' && oldShift) {
+        const oldDate = formatDate(oldShift.date);
+        const oldRange = timeRange(oldShift.start_time, oldShift.end_time);
+        const dateChanged = oldDate && oldDate !== date;
+        const timeChanged = oldRange && oldRange !== range;
+        if (dateChanged || timeChanged) {
+            const before = [oldDate, oldRange].filter(Boolean).join(' ');
+            return before ? `${current} (vorher ${before})` : current;
+        }
     }
-    return data;
+    return current;
+}
+
+/** Datumsspanne für Sammelnachrichten: "07.11.2026–28.11.2026". */
+function dateSpan(firstDate, lastDate) {
+    const first = formatDate(firstDate);
+    const last = formatDate(lastDate);
+    if (!first) return last;
+    if (!last || first === last) return first;
+    return `${first}–${last}`;
+}
+
+// ── Versand ──────────────────────────────────────────────────────────────────
+
+/**
+ * OneSignal-Push an genau einen Mitarbeiter (external_id = Employee-ID).
+ * Deep-Link wie im Helfer lib/oneSignalNotify: `url` für den Klick,
+ * `data.route` = "/MyShifts" für die Navigation im Vordergrund.
+ * Fehler werden still abgefangen — das Speichern der Schicht ist längst durch.
+ */
+async function pushQuietly(employeeId, title, message) {
+    if (!employeeId) return 'skipped';
+    try {
+        const apiKey = Deno.env.get('ONESIGNAL_REST_API_KEY_2');
+        if (!apiKey) {
+            console.warn('[shiftNotify] OneSignal API-Key fehlt');
+            return 'skipped';
+        }
+        const res = await fetch('https://onesignal.com/api/v1/notifications', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Key ${apiKey}` },
+            signal: AbortSignal.timeout(15000),
+            body: JSON.stringify({
+                app_id: ONESIGNAL_APP_ID,
+                include_aliases: { external_id: [String(employeeId)] },
+                target_channel: 'push',
+                headings: { en: title, de: title },
+                contents: { en: message, de: message },
+                url: SHIFT_URL,
+                data: { route: SHIFT_ROUTE },
+            }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            const errStr = JSON.stringify(data);
+            // Gerät nicht registriert → kein Fehler, nur keine Push
+            if (/invalid_aliases|not subscribed/i.test(errStr)) return 'skipped';
+            console.warn('[shiftNotify] OneSignal Fehler:', errStr);
+            return 'failed';
+        }
+        // Kein registriertes Gerät → keine Push, aber kein Fehler
+        if (typeof data?.recipients === 'number' && data.recipients === 0) return 'skipped';
+        return 'sent';
+    } catch (error) {
+        console.warn('[shiftNotify] Push fehlgeschlagen:', error?.message || error);
+        return 'failed';
+    }
 }
 
 /** Wurde dieselbe Meldung für diese Schicht gerade eben schon verschickt? */
@@ -168,13 +208,13 @@ async function sendToEmployee(base44, { employeeId, title, message, relatedId, e
 
     await base44.asServiceRole.entities.Notification.create(notification);
 
-    const push = await pushToEmployee(employeeId, title, message, SHIFT_URL);
+    const push = await pushQuietly(employeeId, title, message);
 
     return {
         sent: true,
         recipient_employee_id: employeeId,
         recipient_name: employeeName || employee?.name || null,
-        push: push?.skipped ? push.reason : 'sent',
+        push,
     };
 }
 
@@ -233,6 +273,15 @@ function laterDate(a, b) {
     return a >= b ? a : b;
 }
 
+/** Wurde die Schicht so kurz vorher angelegt, dass die Löschung ein Undo ist? */
+export function isUndoDeletion(shift) {
+    const created = shift?.created_date;
+    if (!created) return false;
+    const ts = Date.parse(created);
+    if (Number.isNaN(ts)) return false;
+    return Date.now() - ts < UNDO_MS;
+}
+
 /** Titel + Text der Sammelnachricht — Titel nach überwiegender Art. */
 function summaryMessage(windowRecord) {
     const kinds = String(windowRecord.kinds || '').split(',').filter(Boolean);
@@ -242,15 +291,15 @@ function summaryMessage(windowRecord) {
     }, {});
     const dominant = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0] || 'update';
     const count = windowRecord.count || kinds.length;
-    const range = dateRangeLabel(windowRecord.first_date, windowRecord.last_date);
+    const span = dateSpan(windowRecord.first_date, windowRecord.last_date);
 
+    if (dominant === 'cancel' || dominant === 'delete') {
+        return { title: TITLES.delete, message: count > 1 ? `${span} (${count} Schichten)` : span };
+    }
     if (dominant === 'create') {
-        return { title: 'Mehrere Schichten eingeplant', message: `${count} neue Schichten eingeplant${range}` };
+        return { title: TITLES.create, message: `${span} (${count} Termine)` };
     }
-    if (dominant === 'delete') {
-        return { title: 'Mehrere Schichten gelöscht', message: `${count} Schichten gelöscht${range}` };
-    }
-    return { title: 'Mehrere Schichten aktualisiert', message: `${count} Schichten geändert${range}` };
+    return { title: TITLES.update, message: `${span} (${count} Schichten)` };
 }
 
 async function closeWindow(base44, windowRecord) {
@@ -258,16 +307,19 @@ async function closeWindow(base44, windowRecord) {
         pending: false,
         count: 0,
         kinds: '',
+        series: false,
     });
 }
 
 /**
- * Fenster abschließen: bei mehr als einer Änderung EINE Sammelnachricht senden,
- * bei genau einer ist die Einzel-Push schon raus.
+ * Fenster abschließen: bei mehr als einer Änderung EINE Sammelnachricht senden.
+ * Serien bekommen immer die Sammelnachricht (auch bei nur einem Termin),
+ * weil dort bewusst keine Einzel-Push rausging.
  */
 async function flushWindow(base44, windowRecord) {
     const count = windowRecord.count || 0;
-    if (count < 2) {
+    const series = !!windowRecord.series;
+    if (count < 2 && !series) {
         await closeWindow(base44, windowRecord);
         return { employee_id: windowRecord.employee_id, count, summary: null };
     }
@@ -288,16 +340,30 @@ async function flushWindow(base44, windowRecord) {
  * Zentrale Eintrittstelle: eine Schicht-Änderung melden.
  * kind = 'create' | 'update' | 'delete'
  */
-export async function notifyShiftChange(base44, { shift, kind }) {
+export async function notifyShiftChange(base44, { shift, kind, oldShift }) {
     const employeeId = shift?.employee_id;
     if (!employeeId) return { skipped: true, reason: 'no_employee_id' };
-    if (!SINGLE_TITLES[kind]) return { skipped: true, reason: 'unknown_kind' };
+    if (!TITLES[kind]) return { skipped: true, reason: 'unknown_kind' };
+
+    // Absage per Statuswechsel (z.B. "Frei gegeben") zählt als Absage
+    if (kind === 'update' && shift.status === 'storniert') {
+        if (oldShift?.status === 'storniert') {
+            return { skipped: true, reason: 'already_cancelled' };
+        }
+        kind = 'cancel';
+    }
 
     // Undo-Fall: junge Schicht wird kurz nach dem Anlegen gelöscht
     if (kind === 'delete' && isUndoDeletion(shift)) {
         return { skipped: true, reason: 'undo_within_5min' };
     }
 
+    // Tausch/Übernahme: employee_id ändert sich → die betroffene Person handelt selbst
+    if (kind === 'update' && oldShift && norm(oldShift.employee_id) !== norm(shift.employee_id)) {
+        return { skipped: true, reason: 'self_triggered_swap' };
+    }
+
+    const isSeries = !!(shift.recurring_series_id || shift.is_recurring);
     const now = Date.now();
     const windowRecord = await findWindow(base44, employeeId);
     const windowOpen = isWindowOpen(windowRecord, now);
@@ -314,15 +380,18 @@ export async function notifyShiftChange(base44, { shift, kind }) {
             kinds: [windowRecord.kinds, kind].filter(Boolean).join(','),
             first_date: earlierDate(windowRecord.first_date, shift.date),
             last_date: laterDate(windowRecord.last_date, shift.date),
+            series: !!windowRecord.series || isSeries,
+            // gleitendes Fenster: die Ruhezeit beginnt nach der letzten Änderung
+            window_start: new Date(now).toISOString(),
         });
         return {
             bundled: true,
-            window_start: windowRecord.window_start,
+            window_start: new Date(now).toISOString(),
             window_count: updated?.count ?? (windowRecord.count || 0) + 1,
         };
     }
 
-    // Neues Fenster öffnen — die erste Änderung geht sofort als Einzel-Push raus
+    // Neues Fenster öffnen
     const payload = {
         employee_id: employeeId,
         employee_name: shift.employee_name || '',
@@ -331,6 +400,7 @@ export async function notifyShiftChange(base44, { shift, kind }) {
         kinds: kind,
         first_date: shift.date || '',
         last_date: shift.date || '',
+        series: isSeries,
         pending: true,
     };
     if (windowRecord) {
@@ -339,11 +409,16 @@ export async function notifyShiftChange(base44, { shift, kind }) {
         await base44.asServiceRole.entities.ShiftNotifyWindow.create(payload);
     }
 
-    const title = SINGLE_TITLES[kind];
+    // Serie: keine Einzel-Push — die Sammelnachricht trägt die Datumsspanne
+    if (isSeries) {
+        return { bundled: true, series: true, window_started: true, window_count: 1 };
+    }
+
+    // Einzelne Schicht: sofort eine Push an die betroffene Person
     const result = await notifyShiftEmployee(base44, {
         shift,
-        title,
-        message: formatShiftMessage(shift),
+        title: TITLES[kind],
+        message: shiftMessage(kind, shift, oldShift),
     });
 
     return { ...result, window_started: true, window_count: 1 };

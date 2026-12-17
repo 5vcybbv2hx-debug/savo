@@ -37,11 +37,13 @@ Deno.serve(async (req) => {
         const kind = eventType === 'create' ? 'create' : 'update';
 
         // Bündelung pro Mitarbeiter (60-Sekunden-Fenster) liegt in shared/shiftNotify.ts
-        const result = await notifyShiftChange(base44, { shift: data, kind });
+        const result = await notifyShiftChange(base44, { shift: data, kind, oldShift: oldData });
 
         return Response.json({ success: true, kind, ...result });
     } catch (error) {
-        console.error('[onShiftChanged] Error:', error);
-        return Response.json({ error: error.message }, { status: 500 });
+        // Die Schicht ist längst gespeichert — eine fehlgeschlagene Meldung darf
+        // niemals als Fehler durchschlagen.
+        console.warn('[onShiftChanged] Meldung fehlgeschlagen:', error?.message || error);
+        return Response.json({ success: false, skipped: 'error', error: error?.message || String(error) });
     }
 });

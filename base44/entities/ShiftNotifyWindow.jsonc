@@ -13,7 +13,7 @@
     "window_start": {
       "type": "string",
       "format": "date-time",
-      "description": "Start des 60-Sekunden-Fensters (ISO). Leer/null = kein aktives Fenster."
+      "description": "Start des gleitenden 60-Sekunden-Fensters (ISO). Wird bei jeder weiteren \u00c4nderung nach vorn geschoben."
     },
     "count": {
       "type": "number",
@@ -36,6 +36,11 @@
       "type": "boolean",
       "default": true,
       "description": "true = Fenster ist offen und die Sammelnachricht steht noch aus"
+    },
+    "series": {
+      "type": "boolean",
+      "default": false,
+      "description": "true = \u00c4nderungen einer wiederkehrenden Serie. Dann ging bewusst keine Einzel-Push raus und die Sammelnachricht mit Datumsspanne wird immer gesendet."
     }
   },
   "required": [
