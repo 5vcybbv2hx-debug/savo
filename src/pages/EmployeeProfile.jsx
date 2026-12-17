@@ -122,13 +122,35 @@ export default function EmployeeProfile() {
     staleTime: STALE.MEDIUM,
   });
 
+  // Lohn/Bank liegen ab jetzt in EmployeePayroll (RLS: nur Plattformrolle admin).
+  // Für alle anderen Rollen bleibt Employee die einzige Quelle.
+  const { data: payroll, isLoading: payrollLoading } = useQuery({
+    queryKey: ['employee-payroll', id],
+    queryFn: async () => {
+      const rows = await base44.entities.EmployeePayroll.filter({ employee_id: id }, { limit: 1 });
+      const list = Array.isArray(rows) ? rows : (rows?.items || []);
+      return list[0] || null;
+    },
+    enabled: !!id && !isNew && !!permissions.isAdmin,
+    retry: 0,
+    staleTime: STALE.MEDIUM,
+  });
+
   // Sync employee data into form when loaded (onSuccess removed in React Query v5)
+  // Lohn/Bank bevorzugt aus EmployeePayroll, nur ohne Satz dort aus Employee.
   React.useEffect(() => {
     if (employee) {
-      setForm({ ...BLANK, ...employee });
+      const base = { ...BLANK, ...employee };
+      if (payroll) {
+        ['hourly_rate', 'monthly_salary', 'contract_type', 'tax_id',
+         'health_insurance', 'bank_name', 'iban', 'bic'].forEach(key => {
+          if (payroll[key] !== undefined && payroll[key] !== null) base[key] = payroll[key];
+        });
+      }
+      setForm(base);
       setDirty(false);
     }
-  }, [employee?.id, employee?.updated_date]);
+  }, [employee?.id, employee?.updated_date, payroll?.id, payroll?.updated_date]);
 
   const { data: currentUser } = useQuery({
     queryKey: ['user'],
@@ -168,9 +190,45 @@ export default function EmployeeProfile() {
   const canEdit = !currentUser ? true : (isOwn || permissions.isManager);
 
   // ── Mutations ─────────────────────────────────────────────────────────────
+  // Lohn/Bank-Spiegel: Satz in EmployeePayroll anlegen oder aktualisieren.
+  // RLS lässt nur Admin schreiben; Employee bleibt in diesem Schritt führend,
+  // deshalb darf ein Fehler hier das Speichern nicht blockieren.
+  const savePayrollRow = async (employeeId, data) => {
+    if (!permissions.isAdmin) return;
+    const payload = {
+      employee_id: employeeId,
+      employee_name: data.name || '',
+      hourly_rate: data.hourly_rate === '' ? null : (data.hourly_rate ?? null),
+      monthly_salary: data.monthly_salary === '' ? null : (data.monthly_salary ?? null),
+      contract_type: data.contract_type || null,
+      tax_id: data.tax_id || null,
+      health_insurance: data.health_insurance || null,
+      bank_name: data.bank_name || null,
+      iban: data.iban || null,
+      bic: data.bic || null,
+      is_active: data.is_active !== false,
+    };
+    try {
+      let rowId = payroll?.id;
+      if (!rowId) {
+        const rows = await base44.entities.EmployeePayroll.filter({ employee_id: employeeId }, { limit: 1 });
+        const list = Array.isArray(rows) ? rows : (rows?.items || []);
+        rowId = list[0]?.id;
+      }
+      if (rowId) await base44.entities.EmployeePayroll.update(rowId, payload);
+      else await base44.entities.EmployeePayroll.create(payload);
+    } catch (e) {
+      console.warn('EmployeePayroll nicht gespeichert:', e?.message);
+    }
+  };
+
   const saveMut = useMutation({
     mutationFn: async (data) => {
-      if (isNew) return base44.entities.Employee.create(data);
+      if (isNew) {
+        const created = await base44.entities.Employee.create(data);
+        await savePayrollRow(created.id, data);
+        return created;
+      }
       // Track salary changes
       if (permissions.isManager && employee &&
           (employee.hourly_rate !== data.hourly_rate || employee.contract_type !== data.contract_type)) {
@@ -184,6 +242,7 @@ export default function EmployeeProfile() {
         });
       }
       await base44.entities.Employee.update(id, data);
+      await savePayrollRow(id, data);
       if (isOwn && !permissions.isManager) {
         await createNotification({ type: 'employee_update', title: 'Mitarbeiterdaten geändert', message: `${data.name} hat Profildaten aktualisiert.`, relatedId: id });
       }
@@ -191,6 +250,7 @@ export default function EmployeeProfile() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['employees'] });
       queryClient.invalidateQueries({ queryKey: ['employee', id] });
+      queryClient.invalidateQueries({ queryKey: ['employee-payroll', id] });
       toast.success(isNew ? 'Mitarbeiter angelegt' : 'Gespeichert');
       setDirty(false);
       if (isNew) navigate(-1);
@@ -251,7 +311,9 @@ export default function EmployeeProfile() {
   );
 
   // ── Loading / error states ─────────────────────────────────────────────
-  if (isLoading) return (
+  // Erst rendern, wenn Rolle und Lohnsatz feststehen — sonst überschreibt der
+  // nachgeladene EmployeePayroll-Satz gerade getippte Eingaben.
+  if (isLoading || permissions.isLoading || (permissions.isAdmin && payrollLoading)) return (
     <div className="min-h-screen bg-background flex items-center justify-center">
       <Loader2 className="w-8 h-8 animate-spin text-status-warn" />
     </div>

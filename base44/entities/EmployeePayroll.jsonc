@@ -1,0 +1,80 @@
+{
+  "name": "EmployeePayroll",
+  "type": "object",
+  "properties": {
+    "employee_id": {
+      "type": "string",
+      "description": "Verweis auf Employee.id (ein Satz pro Mitarbeiter)"
+    },
+    "employee_name": {
+      "type": "string",
+      "description": "Name des Mitarbeiters \u2014 nur f\u00fcr die Lesbarkeit"
+    },
+    "hourly_rate": {
+      "type": "number",
+      "description": "Stundensatz in Euro"
+    },
+    "monthly_salary": {
+      "type": "number",
+      "description": "Festgehalt in Euro (monatlich, f\u00fcr Festangestellte)"
+    },
+    "contract_type": {
+      "type": "string",
+      "description": "Vertragsart (Vollzeit, Teilzeit, Minijob \u2026)"
+    },
+    "tax_id": {
+      "type": "string",
+      "description": "Steuer-Identifikationsnummer"
+    },
+    "health_insurance": {
+      "type": "string",
+      "description": "Krankenkasse"
+    },
+    "bank_name": {
+      "type": "string",
+      "description": "Kreditinstitut"
+    },
+    "iban": {
+      "type": "string",
+      "description": "IBAN"
+    },
+    "bic": {
+      "type": "string",
+      "description": "BIC"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Interne Notizen zu Lohn/Bank"
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true,
+      "description": "Satz aktiv"
+    }
+  },
+  "required": [
+    "employee_id"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
