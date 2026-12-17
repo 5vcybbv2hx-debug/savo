@@ -30,7 +30,8 @@
         "Bericht",
         "Handbuch",
         "Sonstiges",
-        "belege"
+        "belege",
+        "beleg"
       ],
       "description": "Kategorie"
     },
@@ -43,7 +44,8 @@
         "Supplier",
         "Keine",
         "DeliveryNote",
-        "PhotoCountSample"
+        "PhotoCountSample",
+        "AccountingReceipt"
       ],
       "description": "Verkn\u00fcpfte Entit\u00e4t"
     },
@@ -54,6 +56,10 @@
     "linked_entity_name": {
       "type": "string",
       "description": "Name/Bezeichnung der verkn\u00fcpften Entit\u00e4t"
+    },
+    "page_order": {
+      "type": "number",
+      "description": "Seitenreihenfolge bei mehrseitigen Belegen (1 = erste Seite)"
     },
     "tags": {
       "type": "array",

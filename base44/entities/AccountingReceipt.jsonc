@@ -90,6 +90,8 @@
       "type": "string",
       "enum": [
         "neu",
+        "auslesung_offen",
+        "auslesung_fehlgeschlagen",
         "ki_erkannt",
         "pruefung",
         "freigegeben",
