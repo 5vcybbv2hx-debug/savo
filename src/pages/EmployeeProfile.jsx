@@ -122,19 +122,42 @@ export default function EmployeeProfile() {
     staleTime: STALE.MEDIUM,
   });
 
-  // Lohn/Bank liegen ab jetzt in EmployeePayroll (RLS: nur Plattformrolle admin).
-  // Für alle anderen Rollen bleibt Employee die einzige Quelle.
-  const { data: payroll, isLoading: payrollLoading } = useQuery({
-    queryKey: ['employee-payroll', id],
+  // Lohn/Bank liegen in EmployeePayroll (RLS bleibt admin-only).
+  // Admin darf direkt auf die Entity, Manager ausschließlich über die Function.
+  const isAdmin = !!permissions.isAdmin;
+  const canManagePayroll = isAdmin || !!permissions.canEditEmployees;
+  const { data: payrollState, isLoading: payrollLoading } = useQuery({
+    queryKey: ['employee-payroll', id, isAdmin ? 'direct' : 'function'],
     queryFn: async () => {
-      const rows = await base44.entities.EmployeePayroll.filter({ employee_id: id }, { limit: 1 });
-      const list = Array.isArray(rows) ? rows : (rows?.items || []);
-      return list[0] || null;
+      if (isAdmin) {
+        const rows = await base44.entities.EmployeePayroll.filter({ employee_id: id }, { limit: 1 });
+        const list = Array.isArray(rows) ? rows : (rows?.items || []);
+        return { row: list[0] || null, loaded: true };
+      }
+      try {
+        const res = await base44.functions.invoke('employeePayroll', { action: 'list', employee_id: id });
+        return { row: res?.data?.row || null, loaded: true };
+      } catch (e) {
+        const status = e?.response?.status ?? e?.status;
+        return {
+          row: null,
+          loaded: false,
+          message: status === 403 ? 'Keine Berechtigung für Lohndaten' : 'Lohndaten konnten nicht geladen werden',
+        };
+      }
     },
-    enabled: !!id && !isNew && !!permissions.isAdmin,
+    enabled: !!id && !isNew && canManagePayroll,
     retry: 0,
     staleTime: STALE.MEDIUM,
   });
+  const payroll = payrollState?.row || null;
+  // Manager ohne geladene Lohndaten dürfen nicht speichern — sonst würden
+  // veraltete Werte aus Employee zurückgeschrieben.
+  const payrollLocked = canManagePayroll && !isAdmin && payrollState?.loaded === false;
+  const [payrollSaveError, setPayrollSaveError] = useState(null);
+  const payrollNotice = payrollSaveError || (payrollLocked ? (payrollState?.message || 'Keine Berechtigung für Lohndaten') : null);
+
+  React.useEffect(() => { setPayrollSaveError(null); }, [id]);
 
   // Sync employee data into form when loaded (onSuccess removed in React Query v5)
   // Lohn/Bank bevorzugt aus EmployeePayroll, nur ohne Satz dort aus Employee.
@@ -190,34 +213,31 @@ export default function EmployeeProfile() {
   const canEdit = !currentUser ? true : (isOwn || permissions.isManager);
 
   // ── Mutations ─────────────────────────────────────────────────────────────
-  // Lohn/Bank-Spiegel: Satz in EmployeePayroll anlegen oder aktualisieren.
-  // RLS lässt nur Admin schreiben; Employee bleibt in diesem Schritt führend,
-  // deshalb darf ein Fehler hier das Speichern nicht blockieren.
+  // Lohn/Bank-Spiegel: Employee und EmployeePayroll parallel schreiben.
+  // Der Schreibvorgang läuft über die Function — sie prüft Admin/Manager
+  // serverseitig und protokolliert die geänderten Felder in AccessLog.
   const savePayrollRow = async (employeeId, data) => {
-    if (!permissions.isAdmin) return;
-    const payload = {
-      employee_id: employeeId,
-      employee_name: data.name || '',
-      hourly_rate: data.hourly_rate === '' ? null : (data.hourly_rate ?? null),
-      monthly_salary: data.monthly_salary === '' ? null : (data.monthly_salary ?? null),
-      contract_type: data.contract_type || null,
-      tax_id: data.tax_id || null,
-      health_insurance: data.health_insurance || null,
-      bank_name: data.bank_name || null,
-      iban: data.iban || null,
-      bic: data.bic || null,
-      is_active: data.is_active !== false,
-    };
+    if (!canManagePayroll) return;
+    setPayrollSaveError(null);
     try {
-      let rowId = payroll?.id;
-      if (!rowId) {
-        const rows = await base44.entities.EmployeePayroll.filter({ employee_id: employeeId }, { limit: 1 });
-        const list = Array.isArray(rows) ? rows : (rows?.items || []);
-        rowId = list[0]?.id;
-      }
-      if (rowId) await base44.entities.EmployeePayroll.update(rowId, payload);
-      else await base44.entities.EmployeePayroll.create(payload);
+      await base44.functions.invoke('employeePayroll', {
+        action: 'upsert',
+        employee_id: employeeId,
+        employee_name: data.name || '',
+        data: {
+          hourly_rate: data.hourly_rate === '' ? null : (data.hourly_rate ?? null),
+          monthly_salary: data.monthly_salary === '' ? null : (data.monthly_salary ?? null),
+          contract_type: data.contract_type || null,
+          tax_id: data.tax_id || null,
+          health_insurance: data.health_insurance || null,
+          bank_name: data.bank_name || null,
+          iban: data.iban || null,
+          bic: data.bic || null,
+        },
+      });
     } catch (e) {
+      const status = e?.response?.status ?? e?.status;
+      setPayrollSaveError(status === 403 ? 'Keine Berechtigung für Lohndaten' : 'Lohndaten nicht gespeichert');
       console.warn('EmployeePayroll nicht gespeichert:', e?.message);
     }
   };
@@ -313,7 +333,7 @@ export default function EmployeeProfile() {
   // ── Loading / error states ─────────────────────────────────────────────
   // Erst rendern, wenn Rolle und Lohnsatz feststehen — sonst überschreibt der
   // nachgeladene EmployeePayroll-Satz gerade getippte Eingaben.
-  if (isLoading || permissions.isLoading || (permissions.isAdmin && payrollLoading)) return (
+  if (isLoading || permissions.isLoading || (canManagePayroll && payrollLoading)) return (
     <div className="min-h-screen bg-background flex items-center justify-center">
       <Loader2 className="w-8 h-8 animate-spin text-status-warn" />
     </div>
@@ -398,7 +418,7 @@ export default function EmployeeProfile() {
           {canEdit && (
             <Button
               onClick={() => saveMut.mutate(form)}
-              disabled={saveMut.isPending || !dirty}
+              disabled={saveMut.isPending || !dirty || payrollLocked}
               className={cn(
                 'shrink-0 min-h-[44px] transition-all',
                 dirty ? 'bg-status-warn/70 hover:bg-status-warn/70 text-white' : 'bg-secondary text-muted-foreground'
@@ -441,6 +461,16 @@ export default function EmployeeProfile() {
                 <ContactRound className="w-4 h-4 shrink-0" /> Kontakt
               </button>
             )}
+          </div>
+        )}
+
+        {payrollNotice && (
+          <div className="flex items-start gap-2 mb-4 p-3 rounded-xl bg-status-danger/10 border border-status-danger/30 text-status-danger text-sm">
+            <Shield className="w-4 h-4 mt-0.5 shrink-0" />
+            <span>
+              {payrollNotice}
+              {payrollLocked ? ' — Speichern ist gesperrt, bis die Lohndaten geladen sind.' : ''}
+            </span>
           </div>
         )}
 
