@@ -21,6 +21,7 @@ import {
     AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { getUserDisplayName } from '@/lib/userDisplayName';
+import TapPlanCard from '@/components/onboarding/TapPlanCard';
 
 // ── Farb-Palette für Kategorien ───────────────────────────────────────────────
 const COLOR_OPTIONS = [
@@ -497,6 +498,9 @@ export default function Onboarding() {
                         </button>
                     )}
                 </div>
+
+                {/* ── Zapfhahn-Plan (Merkzettel für neue Mitarbeiter) ─────── */}
+                <TapPlanCard />
 
                 {/* ── Manager: Mitarbeiter-Picker ─────────────────────────── */}
                 {permissions.isManager && (

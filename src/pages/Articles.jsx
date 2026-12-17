@@ -83,6 +83,12 @@ function ArticleRow({ article, isLowStock, onEdit, onToggleActive, isManager, as
                         {article.content_unit ? ` ${article.content_unit}` : ''}
                         {isLowStock && ' ⚠️'}
                     </span>
+                    {/* Zapfhahn */}
+                    {article.tap_number != null && (
+                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-primary/10 text-primary">
+                            Hahn {article.tap_number}
+                        </span>
+                    )}
                     {/* Lieferant */}
                     {article.supplier_details?.[0]?.supplier_name && (
                         <span className="text-[10px] text-muted-foreground truncate max-w-[100px]">

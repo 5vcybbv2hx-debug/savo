@@ -22,6 +22,10 @@
       "type": "string",
       "description": "Kategorie"
     },
+    "tap_number": {
+      "type": "number",
+      "description": "Zapfhahn an der Zapfanlage (1\u20136). Leer = kein Hahn zugeordnet. Nur f\u00fcr Bier-/Fass-Artikel."
+    },
     "suppliers": {
       "type": "array",
       "items": {

@@ -95,6 +95,7 @@ export default function ArticleModal({ open, onClose, article, onSave, onNavigat
         allergens: '', allergens_list: [], additives: [],
         notes: '', unit: '', quantity: '', content_amount: '', content_unit: '',
         deposit: '', deposit_type: 'kein',
+        tap_number: '',
     };
 
     const [formData, setFormData] = useState(emptyForm);
@@ -158,6 +159,7 @@ export default function ArticleModal({ open, onClose, article, onSave, onNavigat
                 name:             article.name || '',
                 manufacturer:     article.manufacturer || '',
                 category:         article.category || '',
+                tap_number:       article.tap_number != null ? String(article.tap_number) : '',
                 suppliers:        article.suppliers || [],
                 supplier_details: migrateSupplierDetails(article.supplier_details || []),
                 unit:             article.unit || '',
@@ -261,6 +263,7 @@ export default function ArticleModal({ open, onClose, article, onSave, onNavigat
                 current_stock:    formData.current_stock !== '' ? parseFloat(formData.current_stock) : 0,
                 min_stock:        formData.min_stock !== ''     ? parseFloat(formData.min_stock)     : undefined,
                 deposit:          formData.deposit         ? parseFloat(formData.deposit)          : undefined,
+                tap_number:       formData.tap_number !== ''    ? Number(formData.tap_number)        : null,
             };
 
             if (article?.id) {
@@ -387,6 +390,27 @@ export default function ArticleModal({ open, onClose, article, onSave, onNavigat
                                         <Camera className="w-4 h-4" />
                                     </Button>
                                 </div>
+                            </div>
+
+                            {/* Zapfhahn (Bier-/Fass-Artikel) */}
+                            <div>
+                                <Label className="text-xs text-muted-foreground">Zapfhahn</Label>
+                                <Select
+                                    value={formData.tap_number === '' ? 'none' : String(formData.tap_number)}
+                                    onValueChange={v => set('tap_number', v === 'none' ? '' : v)}>
+                                    <SelectTrigger className="h-9 mt-1">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="none">Kein Hahn</SelectItem>
+                                        {[1, 2, 3, 4, 5, 6].map(n => (
+                                            <SelectItem key={n} value={String(n)}>Hahn {n}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                                <p className="text-[10px] text-muted-foreground mt-1 px-1">
+                                    Nur für Bier-/Fass-Artikel an der Zapfanlage
+                                </p>
                             </div>
                         </Section>
 

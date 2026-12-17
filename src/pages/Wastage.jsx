@@ -78,6 +78,15 @@ export default function Wastage() {
         staleTime: STALE.SLOW,
     });
 
+    // Zapfhahn je Barcode — Anzeige an den Schwund-Positionen
+    const tapByBarcode = React.useMemo(() => {
+        const map = new Map();
+        articles.forEach(a => {
+            if (a.tap_number != null && a.barcode) map.set(a.barcode, a.tap_number);
+        });
+        return map;
+    }, [articles]);
+
     const createMutation = useMutation({
         mutationFn: (data) => base44.entities.Wastage.create(data),
         onSuccess: () => {
@@ -296,7 +305,12 @@ export default function Wastage() {
                                         )}
                                         <div>
                                             <p className="font-medium text-foreground">{selectedArticle.name}</p>
-                                            <p className="text-xs text-muted-foreground">{selectedArticle.barcode}</p>
+                                            <p className="text-xs text-muted-foreground">
+                                                {selectedArticle.barcode}
+                                                {selectedArticle.tap_number != null && (
+                                                    <span className="ml-2 font-semibold text-primary">Hahn {selectedArticle.tap_number}</span>
+                                                )}
+                                            </p>
                                         </div>
                                     </div>
                                 )}
@@ -433,6 +447,11 @@ export default function Wastage() {
                                                                 <Badge className={typeConfig?.badgeClass || 'bg-muted text-muted-foreground'}>
                                                                     {typeConfig?.icon} {item.type}
                                                                 </Badge>
+                                                                {tapByBarcode.get(item.barcode) != null && (
+                                                                    <Badge className="bg-primary/10 text-primary border-primary/20">
+                                                                        Hahn {tapByBarcode.get(item.barcode)}
+                                                                    </Badge>
+                                                                )}
                                                             </div>
                                                             <div className="flex items-center gap-2 text-xs text-muted-foreground flex-wrap">
                                                                 <span className="font-semibold text-status-warn">
