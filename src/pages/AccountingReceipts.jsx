@@ -544,22 +544,28 @@ export default function AccountingReceipts() {
             setEditData({ receipt_date: format(new Date(), 'yyyy-MM-dd'), tax_rate: 19 });
         }
 
+        let uploaded = null;
         try {
             const { file_url } = await base44.integrations.Core.UploadFile({ file });
-            setPages(prev => [...prev, { url: file_url }]);
+            uploaded = { url: file_url };
+            setPages(prev => [...prev, uploaded]);
         } catch {
             toast.error('Upload fehlgeschlagen');
         } finally {
             setUploading(false);
         }
+
+        // Einzelner Beleg: KI sofort starten, ohne „Auslesen" zu tippen.
+        // Weitere Seiten (append) laufen erst auf „Auslesen" — nicht nach jeder Seite.
+        if (uploaded && !append) await handleExtract([uploaded]);
     };
 
     const removePage = index => setPages(prev => prev.filter((_, i) => i !== index));
 
     // ── Alle Seiten gemeinsam auslesen ────────────────────────────────────────
-    const handleExtract = async () => {
-        if (pages.length === 0) return;
-        const file_url = pages[0].url;
+    const handleExtract = async (pageList = pages) => {
+        if (pageList.length === 0) return;
+        const file_url = pageList[0].url;
         setAiProcessing(true);
 
         try {
@@ -598,7 +604,7 @@ Positionen (lines): jede Belegzeile in Belegreihenfolge
 - deposit_per_unit: Pfand je Einzeleinheit in Euro
 - line_kind: "artikel" für Warenzeilen, sonst "pfand", "fracht", "energie" oder "rabatt"
 Bei Lieferscheinen (receipt_type "lieferschein") alle Preisfelder leer lassen.`,
-                image_urls: pages.map(p => p.url),
+                image_urls: pageList.map(p => p.url),
                 response_json_schema: {
                     type: 'object',
                     properties: {
