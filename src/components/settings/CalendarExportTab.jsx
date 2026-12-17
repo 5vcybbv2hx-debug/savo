@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { Separator } from '@/components/ui/separator';
 import { usePermissions } from '@/components/auth/usePermissions';
+import { COMPANY_INFO_QUERY_KEY, loadCompanyInfoRecords } from '@/lib/companyInfo';
 import CalendarSubscribeSection from './CalendarSubscribeSection';
 import ShiftPlanPDFSection from './ShiftPlanPDFSection';
 
@@ -23,11 +24,14 @@ export default function CalendarExportTab({ activeTab }) {
         enabled: activeTab === 'calendar' && (permissions.isManager || permissions.isAdmin)
     });
 
-    const { data: company } = useQuery({
-        queryKey: ['company-info'],
-        queryFn: () => base44.entities.CompanyInfo.list().then(r => r[0] || null),
+    // Im gemeinsamen Cache liegt immer eine Liste — hier auf den ersten Satz reduziert.
+    const { data: companyRecords } = useQuery({
+        queryKey: COMPANY_INFO_QUERY_KEY,
+        queryFn: loadCompanyInfoRecords,
+        retry: 0,
         enabled: activeTab === 'calendar'
     });
+    const company = companyRecords?.[0] || null;
 
     return (
         <div className="space-y-6">

@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import PayrollReportHistory from './PayrollReportHistory';
 import { usePermissions } from '@/components/auth/usePermissions';
+import { COMPANY_INFO_QUERY_KEY, loadCompanyInfoRecords } from '@/lib/companyInfo';
 
 export default function PayrollReportSender() {
     // payroll_email ist per Feld-RLS nur für Ersteller und Admins lesbar
@@ -31,13 +32,15 @@ export default function PayrollReportSender() {
     const [reportType, setReportType] = useState('month'); // 'month' oder 'day'
     const queryClient = useQueryClient();
 
-    const { data: company, isLoading: companyLoading } = useQuery({
-        queryKey: ['company-info'],
-        queryFn: async () => {
-            const res = await base44.entities.CompanyInfo.list('last_updated', 1);
-            return res?.[0] || null;
-        },
+    // Wichtig: unter ['company-info'] liegt IMMER eine Liste. Vorher wurde hier ein
+    // einzelnes Objekt (oder null) abgelegt — andere Leser des gleichen Caches
+    // bekamen dadurch "keine Firmendaten" zu sehen.
+    const { data: companyRecords, isLoading: companyLoading } = useQuery({
+        queryKey: COMPANY_INFO_QUERY_KEY,
+        queryFn: loadCompanyInfoRecords,
+        retry: 0,
     });
+    const company = companyRecords?.[0] || null;
 
     const monthStart = format(startOfMonth(selectedMonth), 'yyyy-MM-dd');
     const monthEnd   = format(endOfMonth(selectedMonth), 'yyyy-MM-dd');

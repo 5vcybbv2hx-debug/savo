@@ -211,7 +211,7 @@ export default function ExternalBusiness() {
         queryFn: () => base44.entities.CompanyInfo.list(),
         staleTime: STALE.LONG,
     });
-    const company = companyList[0];
+    const company = companyList?.[0] || null;
     const { data: bankAccounts = [] } = useQuery({
         queryKey: ['bank-accounts'],
         queryFn: () => base44.entities.BankAccount.list(),

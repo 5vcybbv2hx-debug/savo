@@ -39,6 +39,7 @@ import { createNotification } from '@/utils/createNotification';
 import { format, isWithinInterval, parseISO } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { useLongPress } from '@/hooks/useLongPress';
+import { COMPANY_INFO_QUERY_KEY, loadCompanyInfoRecords } from '@/lib/companyInfo';
 import SheetMenu from '@/components/ui/SheetMenu';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -87,11 +88,14 @@ export default function Employees() {
         staleTime: STALE.MEDIUM,
     });
 
-    const { data: companyInfo } = useQuery({
-        queryKey: ['company-info'],
-        queryFn:  async () => { const r = await base44.entities.CompanyInfo.list('-last_updated', 1); return r?.[0] || null; },
+    // Im gemeinsamen Cache liegt immer eine Liste — hier auf den ersten Satz reduziert.
+    const { data: companyRecords } = useQuery({
+        queryKey: COMPANY_INFO_QUERY_KEY,
+        queryFn: loadCompanyInfoRecords,
+        retry: 0,
         staleTime: STALE.SLOW,
     });
+    const companyInfo = companyRecords?.[0] || null;
 
     const { data: currentUser } = useQuery({
         queryKey: ['user'],

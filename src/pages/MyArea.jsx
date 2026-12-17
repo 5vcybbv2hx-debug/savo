@@ -15,7 +15,7 @@ import LegalTabContent from '@/components/legal/LegalTabContent';
 import SettingsTabContent from '@/components/settings/SettingsTabContent';
 import { getOneSignalStatus } from '@/lib/useOneSignal';
 import { useQuery } from '@tanstack/react-query';
-import { base44 } from '@/api/base44Client';
+import { COMPANY_INFO_QUERY_KEY, loadCompanyInfoRecords } from '@/lib/companyInfo';
 
 // ── Push-Status Diagnosezeile (Settings-Tab) ────────────────────────────────
 function PushStatusLine() {
@@ -79,13 +79,13 @@ export default function MyAreaPage() {
         }
     }, [searchParams]);
 
-    const { data: companyInfo } = useQuery({
-        queryKey: ['company-info'],
-        queryFn: async () => {
-            const infos = await base44.entities.CompanyInfo.list();
-            return infos[0] || null;
-        }
+    // Im gemeinsamen Cache liegt immer eine Liste — hier auf den ersten Satz reduziert.
+    const { data: companyRecords } = useQuery({
+        queryKey: COMPANY_INFO_QUERY_KEY,
+        queryFn: loadCompanyInfoRecords,
+        retry: 0,
     });
+    const companyInfo = companyRecords?.[0] || null;
 
     // Tab-Sichtbarkeit nach Permission
     const showVacationTab = permissions.canViewVacation;

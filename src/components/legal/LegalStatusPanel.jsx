@@ -1,42 +1,61 @@
-import React, { useState, useEffect } from 'react';
-import { base44 } from '@/api/base44Client';
+import React, { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
-import { AlertCircle, CheckCircle2, FileText } from 'lucide-react';
+import { AlertCircle, CheckCircle2, FileText, RefreshCw } from 'lucide-react';
 import LegalSetupWizard from './LegalSetupWizard';
 import { getMissingRequiredFields, getCompletionPercentage } from '@/lib/legalContent';
+import { COMPANY_INFO_QUERY_KEY, loadCompanyInfoRecords } from '@/lib/companyInfo';
 import { Link } from 'react-router-dom';
 
 export default function LegalStatusPanel() {
-  const [companyInfo, setCompanyInfo] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
   const [setupOpen, setSetupOpen] = useState(false);
 
-  useEffect(() => {
-    loadData();
-  }, []);
+  // Gleicher Loader wie im CompanyInfoEditor: wiederholt einmal, lädt bei leerer
+  // Liste per id nach. Ein Fehler wird NICHT als "keine Angaben" interpretiert.
+  const { data: records = [], isLoading, isError, error, refetch, isFetching } = useQuery({
+    queryKey: COMPANY_INFO_QUERY_KEY,
+    queryFn: loadCompanyInfoRecords,
+    retry: 0,
+  });
 
-  const loadData = async () => {
-    try {
-      const result = await base44.entities.CompanyInfo.list();
-      if (result.length > 0) {
-        setCompanyInfo(result[0]);
-      } else {
-        setCompanyInfo(null);
-      }
-    } catch (error) {
-      console.error('Error loading company info:', error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const companyInfo = records?.[0] || null;
 
   if (isLoading) {
     return (
       <Card className="bg-card border-border">
         <CardContent className="pt-6 text-center text-muted-foreground text-sm">
           Wird geladen...
+        </CardContent>
+      </Card>
+    );
+  }
+
+  // Fehler ≠ keine Angaben — nur melden, wenn wirklich nichts geladen werden konnte.
+  if (isError && !companyInfo) {
+    return (
+      <Card className="bg-card border-status-danger/40 bg-status-danger/5">
+        <CardHeader className="pb-3">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-5 h-5 text-status-danger" />
+            <CardTitle className="text-base">Firmendaten konnten nicht geladen werden</CardTitle>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-xs text-status-danger break-words">
+            Ursache: {error?.message || 'Unbekannter Fehler bei der Abfrage'}
+          </p>
+          <Button
+            size="sm"
+            variant="outline"
+            className="gap-1.5 min-h-[36px]"
+            onClick={() => refetch()}
+            disabled={isFetching}
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} />
+            {isFetching ? 'Lädt…' : 'Erneut laden'}
+          </Button>
         </CardContent>
       </Card>
     );
@@ -142,7 +161,7 @@ export default function LegalStatusPanel() {
         open={setupOpen}
         onComplete={() => {
           setSetupOpen(false);
-          loadData();
+          refetch();
         }}
       />
     </>

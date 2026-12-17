@@ -41,9 +41,10 @@ export default function WeekContextBar({ weekStart, shifts = [], employees, isMa
     // Weather fetch (reuses WeatherForecastWidget's Open-Meteo logic)
     const { data: companyInfoRaw } = useQuery({
         queryKey: ['company-info'],
+        // Immer eine Liste in den Cache legen — andere Leser erwarten ein Array.
         queryFn: async () => {
             const list = await base44.entities.CompanyInfo.list();
-            return list?.[0];
+            return Array.isArray(list) ? list : (list?.items ?? []);
         },
         staleTime: 30 * 60 * 1000,
         retry: 1,

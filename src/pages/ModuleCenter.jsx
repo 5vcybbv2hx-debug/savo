@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 import { usePermissions } from '@/components/auth/usePermissions';
+import { COMPANY_INFO_QUERY_KEY, loadCompanyInfoRecords } from '@/lib/companyInfo';
 import { toast } from 'sonner';
 
 // ── Modul-Registry ─────────────────────────────────────────────────────────
@@ -409,14 +410,14 @@ export default function ModuleCenter() {
     const [selectedCategory, setSelectedCategory] = useState('alle');
     const chipRef            = useRef(null);
 
-    const { data: companyInfo } = useQuery({
-        queryKey: ['company-info'],
-        queryFn: async () => {
-            const r = await base44.entities.CompanyInfo.list('-last_updated', 1);
-            return r?.[0] || null;
-        },
+    // Im gemeinsamen Cache liegt immer eine Liste — hier auf den ersten Satz reduziert.
+    const { data: companyRecords } = useQuery({
+        queryKey: COMPANY_INFO_QUERY_KEY,
+        queryFn: loadCompanyInfoRecords,
+        retry: 0,
         staleTime: STALE.SLOW,
     });
+    const companyInfo = companyRecords?.[0] || null;
 
     const { isEnabled, setModule, isSaving } = useModuleState(companyInfo);
 

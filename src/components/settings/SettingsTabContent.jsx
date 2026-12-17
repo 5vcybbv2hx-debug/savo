@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { base44 } from '@/api/base44Client';
+import { COMPANY_INFO_QUERY_KEY, loadCompanyInfoRecords } from '@/lib/companyInfo';
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
@@ -38,10 +39,13 @@ export default function SettingsTabContent() {
     const queryClient = useQueryClient();
     const permissions = usePermissions();
 
-    const { data: company } = useQuery({
-        queryKey: ['company-info'],
-        queryFn: () => base44.entities.CompanyInfo.list().then(r => r[0] || null),
+    // Unter ['company-info'] liegt immer eine Liste (gemeinsamer Cache aller Leser).
+    const { data: companyRecords } = useQuery({
+        queryKey: COMPANY_INFO_QUERY_KEY,
+        queryFn: loadCompanyInfoRecords,
+        retry: 0,
     });
+    const company = companyRecords?.[0] || null;
 
     const [theme, setTheme] = useState('system');
     const [timeFormat, setTimeFormat] = useState('24h');

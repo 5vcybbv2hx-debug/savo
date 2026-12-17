@@ -113,15 +113,17 @@ export default function WeatherForecastWidget({ isManager }) {
   const { events: confirmedEvents, reservations } = useStaffingFactors();
   const { data: companyInfoRaw } = useQuery({
     queryKey: ['company-info'],
+    // Immer eine Liste in den Cache legen — andere Leser erwarten ein Array.
+    // (Vorher lag hier ein einzelnes Objekt mit 30 Min staleTime im Cache, was
+    // den CompanyInfoEditor fälschlich "keine Firmendaten" anzeigen ließ.)
     queryFn: async () => {
       const list = await base44.entities.CompanyInfo.list();
-      return list?.[0];
+      return Array.isArray(list) ? list : (list?.items ?? []);
     },
     staleTime: 30 * 60 * 1000,
     retry: 1,
   });
-  // Cache kann entweder ein einzelnes Objekt (diese Query) oder ein Array
-  // (BrandingLoader in App.jsx) sein — beide Formate tolerieren.
+  // Beide Formate tolerieren (Array aus dem gemeinsamen Cache, Objekt aus Altcode).
   const companyInfo = Array.isArray(companyInfoRaw) ? companyInfoRaw[0] : companyInfoRaw;
 
   const { data: dowData } = useDayOfWeekAverages();

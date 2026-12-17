@@ -8,6 +8,7 @@ import { appParams } from '@/lib/app-params';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePermissions } from '@/components/auth/usePermissions';
+import { COMPANY_INFO_QUERY_KEY, loadCompanyInfoRecords } from '@/lib/companyInfo';
 
 export default function LiveSyncInstructions() {
     const [copied, setCopied] = useState(false);
@@ -15,11 +16,14 @@ export default function LiveSyncInstructions() {
     const queryClient = useQueryClient();
 
     // CompanyInfo laden (geteilter Cache mit Layout/Branding)
-    const { data: company } = useQuery({
-        queryKey: ['company-info'],
-        queryFn: () => base44.entities.CompanyInfo.list().then(r => r?.[0] || null),
+    // Im gemeinsamen Cache liegt immer eine Liste — hier auf den ersten Satz reduziert.
+    const { data: companyRecords } = useQuery({
+        queryKey: COMPANY_INFO_QUERY_KEY,
+        queryFn: loadCompanyInfoRecords,
+        retry: 0,
         staleTime: 60_000,
     });
+    const company = companyRecords?.[0] || null;
 
     const { isAdmin } = usePermissions();
     const feedToken = company?.calendar_feed_token;

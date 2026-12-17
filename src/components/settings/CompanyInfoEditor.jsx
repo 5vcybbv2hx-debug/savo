@@ -10,12 +10,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
     Mail, AlertCircle, AlertTriangle, Save, Building2, CreditCard,
-    Clock, FileText, Upload, X, CheckCircle2
+    Clock, FileText, Upload, X, CheckCircle2, RefreshCw
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { usePermissions } from '@/components/auth/usePermissions';
+import { loadCompanyInfoRecords } from '@/lib/companyInfo';
 
 // Felder mit Feld-RLS: nur Ersteller und Admins dürfen sie lesen/schreiben.
 const PRIVATE_COMPANY_FIELDS = [
@@ -42,9 +43,19 @@ export default function CompanyInfoEditor() {
     const [uploading, setUploading]     = useState(false);
     const [dragOver, setDragOver]       = useState(false);
 
-    const { data: companies = [], isLoading } = useQuery({
+    // Der Loader wiederholt Fehler einmal und lädt bei leerer Liste per id nach.
+    // Ein Fehler landet in isError — und wird NICHT als "keine Daten" angezeigt.
+    const {
+        data: companies = [],
+        isLoading,
+        isError,
+        error,
+        refetch,
+        isFetching,
+    } = useQuery({
         queryKey: ['company-info'],
-        queryFn: () => base44.entities.CompanyInfo.list(),
+        queryFn: loadCompanyInfoRecords,
+        retry: 0,
     });
 
     const company      = companies?.[0] || null;
@@ -149,12 +160,37 @@ export default function CompanyInfoEditor() {
         </Card>
     );
 
+    // Fehler ≠ keine Daten: hier stand vorher fälschlich "Betriebsdaten nicht gefunden".
+    // Liegen bereits Daten im Cache, bleiben sie sichtbar.
+    if (isError && !company) return (
+        <Card className="p-4 bg-status-danger/10 border-status-danger/30 flex items-start gap-3">
+            <AlertCircle className="w-5 h-5 text-status-danger shrink-0 mt-0.5" />
+            <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-status-danger">Firmendaten konnten nicht geladen werden</p>
+                <p className="text-xs text-status-danger/80 mt-1 break-words">
+                    Ursache: {error?.message || 'Unbekannter Fehler bei der Abfrage'}
+                </p>
+                <Button
+                    size="sm"
+                    variant="outline"
+                    className="mt-3 gap-1.5 min-h-[36px]"
+                    onClick={() => refetch()}
+                    disabled={isFetching}
+                >
+                    <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} />
+                    {isFetching ? 'Lädt…' : 'Erneut laden'}
+                </Button>
+            </div>
+        </Card>
+    );
+
+    // Nur wenn die Abfrage erfolgreich war und wirklich null Datensätze kamen.
     if (!company) return (
         <Card className="p-4 bg-status-warn/10 border-status-warn/30 flex items-start gap-3">
             <AlertCircle className="w-5 h-5 text-status-warn shrink-0 mt-0.5" />
             <div>
                 <p className="text-sm font-semibold text-status-warn">Betriebsdaten nicht gefunden</p>
-                <p className="text-xs text-status-warn/80 mt-1">Lege hier die ersten Firmendaten an.</p>
+                <p className="text-xs text-status-warn/80 mt-1">Die Abfrage war erfolgreich, es sind keine Firmendaten gespeichert.</p>
             </div>
         </Card>
     );

@@ -1,19 +1,20 @@
 import React, { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { base44 } from '@/api/base44Client';
 import { STALE } from '@/lib/queryUtils';
+import { COMPANY_INFO_QUERY_KEY, loadCompanyInfoRecords } from '@/lib/companyInfo';
 import DigitalBusinessCard from '@/components/company/DigitalBusinessCard';
 import { Building2, Settings } from 'lucide-react';
 
 export default function BusinessCardPage() {
-    const { data: companyInfo, isLoading } = useQuery({
-        queryKey: ['company-info'],
-        queryFn: async () => {
-            const infos = await base44.entities.CompanyInfo.list();
-            return infos[0] || null;
-        },
+    // Unter ['company-info'] liegt immer eine Liste — andere Leser des Caches
+    // verlassen sich darauf (CompanyInfoEditor, Layout, Branding).
+    const { data: companyRecords, isLoading } = useQuery({
+        queryKey: COMPANY_INFO_QUERY_KEY,
+        queryFn: loadCompanyInfoRecords,
+        retry: 0,
         staleTime: STALE.SLOW,
     });
+    const companyInfo = companyRecords?.[0] || null;
 
     // Öffnungszeiten aus CompanyInfo.opening_hours (JSON-String) parsen —
     // Format das CompanyInfoEditor speichert: Array von { day, open_time, close_time, is_open }
