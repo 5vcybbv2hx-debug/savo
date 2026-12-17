@@ -47,27 +47,32 @@ export default function DocumentManager({ employeeId, employeeName, canEdit = tr
     mutationFn: async (data) => {
       if (!selectedFile) throw new Error('Keine Datei ausgewählt');
 
-      const uploadedFile = await base44.integrations.Core.UploadFile({ file: selectedFile });
+      // Personaldokumente liegen im privaten Speicher; ausgegeben wird nur eine
+      // signierte URL (5 Minuten) über secureDocumentDownload.
+      const uploadedFile = await base44.integrations.Core.UploadPrivateFile({ file: selectedFile });
 
-      return base44.entities.EmployeeDocument.create({
+      const created = await base44.entities.EmployeeDocument.create({
         employee_id: employeeId,
         employee_name: employeeName,
         document_type: documentType,
         file_name: selectedFile.name,
-        file_url: uploadedFile.file_url,
+        file_url: uploadedFile.file_uri,
         file_type: selectedFile.type,
         description: description || undefined,
         uploaded_by: currentUser?.email
       });
-    },
-    onSuccess: () => {
+
+      // Protokoll: Dokument- und Mitarbeiter-ID liest die Funktion serverseitig
       base44.functions.invoke('logAccessAction', {
         action: 'upload_document',
         resource_type: 'EmployeeDocument',
-        resource_id: employeeId,
-        status: 'success',
-        notes: 'Dokument hochgeladen',
+        resource_id: created.id,
+        notes: `Hochgeladen: ${selectedFile.name}`,
       }).catch(() => {});
+
+      return created;
+    },
+    onSuccess: () => {
       toast.success('Dokument hochgeladen');
       queryClient.invalidateQueries({ queryKey: ['employeeDocuments', employeeId] });
       setDocumentType('');
@@ -81,15 +86,17 @@ export default function DocumentManager({ employeeId, employeeName, canEdit = tr
 
   // Delete mutation
   const deleteMutation = useMutation({
-    mutationFn: (docId) => base44.entities.EmployeeDocument.delete(docId),
-    onSuccess: () => {
+    mutationFn: async (docId) => {
+      const result = await base44.entities.EmployeeDocument.delete(docId);
       base44.functions.invoke('logAccessAction', {
         action: 'delete_document',
         resource_type: 'EmployeeDocument',
-        resource_id: employeeId,
-        status: 'success',
+        resource_id: docId,
         notes: 'Dokument gelöscht',
       }).catch(() => {});
+      return result;
+    },
+    onSuccess: () => {
       toast.success('Dokument gelöscht');
       queryClient.invalidateQueries({ queryKey: ['employeeDocuments', employeeId] });
     },
@@ -247,12 +254,12 @@ export default function DocumentManager({ employeeId, employeeName, canEdit = tr
                           });
                           const url = response?.data?.signed_url;
                           if (url) {
-                            window.open(url, '_blank');
+                            window.open(url, '_blank', 'noopener');
                           } else {
-                            toast.error('Zugriff verweigert');
+                            toast.error('Download derzeit nicht möglich');
                           }
                         } catch (error) {
-                          toast.error('Fehler beim Abrufen: ' + error.message);
+                          toast.error(error?.response?.data?.error || 'Fehler beim Abrufen');
                         }
                       }}
                       className="p-2 rounded-lg hover:bg-card dark:hover:bg-surface transition-colors"

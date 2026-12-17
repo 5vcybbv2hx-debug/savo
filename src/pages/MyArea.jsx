@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card } from "@/components/ui/card";
-import { User, Umbrella, RepeatIcon, QrCode, Bell, Scale, Settings, FileText, ChevronRight } from 'lucide-react';
+import { User, Umbrella, RepeatIcon, QrCode, Bell, Scale, Settings, FileText, ChevronRight, Shield } from 'lucide-react';
 import { usePermissions } from '@/components/auth/usePermissions';
 
 // Import existing page components
@@ -12,6 +12,7 @@ import ShiftSwapSection from '@/components/shifts/ShiftSwapSection';
 import DigitalBusinessCard from '@/components/company/DigitalBusinessCard';
 import NotificationSettingsPage from '@/components/profile/NotificationSettings';
 import LegalTabContent from '@/components/legal/LegalTabContent';
+import PrivacyCenter from '@/components/privacy/PrivacyCenter';
 import SettingsTabContent from '@/components/settings/SettingsTabContent';
 import { getOneSignalStatus } from '@/lib/useOneSignal';
 import { useQuery } from '@tanstack/react-query';
@@ -60,7 +61,7 @@ export default function MyAreaPage() {
     const permissions = usePermissions();
     const [activeTab, setActiveTab] = useState('profile');
     const [searchParams, setSearchParams] = useSearchParams();
-    const reverseTabMap = { profile: 'profil', vacation: 'urlaub', swaps: 'tauschen', card: 'visitenkarte', notifications: 'benachrichtigungen', legal: 'rechtliches', settings: 'einstellungen' };
+    const reverseTabMap = { profile: 'profil', vacation: 'urlaub', swaps: 'tauschen', card: 'visitenkarte', notifications: 'benachrichtigungen', data: 'daten', legal: 'rechtliches', settings: 'einstellungen' };
 
     // URL-Tab-Parameter auslesen (?tab=profil|urlaub|tauschen|visitenkarte|verfuegbarkeiten|benachrichtigungen|rechtliches)
     useEffect(() => {
@@ -72,6 +73,7 @@ export default function MyAreaPage() {
                 tauschen: 'swaps',
                 visitenkarte: 'card',
                 benachrichtigungen: 'notifications',
+                daten: 'data',
                 rechtliches: 'legal',
                 einstellungen: 'settings',
             };
@@ -92,7 +94,7 @@ export default function MyAreaPage() {
     const showSwapsTab = permissions.canViewShifts;
     const showLegalTab = permissions.canViewSettings;
     const showSettingsTab = permissions.canViewSettings;
-    const visibleTabCount = 4 + (showVacationTab ? 1 : 0) + (showSwapsTab ? 1 : 0) + (showLegalTab ? 1 : 0) + (showSettingsTab ? 1 : 0);
+    const visibleTabCount = 5 + (showVacationTab ? 1 : 0) + (showSwapsTab ? 1 : 0) + (showLegalTab ? 1 : 0) + (showSettingsTab ? 1 : 0);
     const gridColsClass = { 4: 'grid-cols-4', 5: 'grid-cols-5', 6: 'grid-cols-6', 7: 'grid-cols-7', 8: 'grid-cols-8' }[visibleTabCount] || 'grid-cols-8';
 
     return (
@@ -131,6 +133,10 @@ export default function MyAreaPage() {
                             <QrCode className="w-5 h-5 sm:w-4 sm:h-4" />
                             <span className="hidden sm:inline">Karte</span>
                         </TabsTrigger>
+                        <TabsTrigger value="data" className="py-3 sm:py-2.5 text-xs sm:text-sm flex-col sm:flex-row gap-1">
+                            <Shield className="w-5 h-5 sm:w-4 sm:h-4" />
+                            <span className="hidden sm:inline">Daten</span>
+                        </TabsTrigger>
                         {showLegalTab && (
                             <TabsTrigger value="legal" className="py-3 sm:py-2.5 text-xs sm:text-sm flex-col sm:flex-row gap-1">
                                 <Scale className="w-5 h-5 sm:w-4 sm:h-4" />
@@ -167,6 +173,10 @@ export default function MyAreaPage() {
                         <div className="p-4 sm:p-6 rounded-lg bg-card border border-border">
                             <DigitalBusinessCard companyInfo={companyInfo} />
                         </div>
+                    </TabsContent>
+
+                    <TabsContent value="data" className="space-y-0">
+                        <PrivacyCenter />
                     </TabsContent>
 
                     <TabsContent value="legal" className="space-y-0">

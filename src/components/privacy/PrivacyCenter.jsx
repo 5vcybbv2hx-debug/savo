@@ -8,6 +8,7 @@ import { base44 } from '@/api/base44Client';
 import { useMutation } from '@tanstack/react-query';
 import { Download, Trash2, Edit, AlertCircle, Loader2, CheckCircle2, Shield } from 'lucide-react';
 import { toast } from 'sonner';
+import AuskunftCard from '@/components/privacy/AuskunftCard';
 
 export default function PrivacyCenter() {
   const [currentUser, setCurrentUser] = React.useState(null);
@@ -108,6 +109,7 @@ export default function PrivacyCenter() {
         {/* Tab 1: Rights & Info */}
         <TabsContent value="rights" className="space-y-4 mt-6">
           <div className="space-y-3">
+            <AuskunftCard />
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="text-base">📋 Auskunftsrecht (Art. 15 DSGVO)</CardTitle>

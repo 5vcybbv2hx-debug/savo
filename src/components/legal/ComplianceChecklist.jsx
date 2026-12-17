@@ -12,10 +12,9 @@ const OPEN_ITEMS = [
 ];
 
 const PARTIAL_ITEMS = [
-  { name: 'Document Access Control', note: 'Signatur + Rate-Limiting' },
-  { name: 'Audit-Log Entity', note: 'Entity vorhanden, geschrieben werden bisher nur Dokument-Zugriffe' },
-  { name: 'Audit-Logging Integration', note: 'AccessLog schreibt Ansehen/Hochladen/Löschen von Dokumenten — nicht alle Module' },
-  { name: 'PrivacyCenter (Datenrechte)', note: 'Auskunft (Export) und Löschantrag ja; Einschränkung und Übertragbarkeit nicht automatisiert' },
+  { name: 'Row-Level Security (RLS) für Employee', note: 'checkEmployeeAccess ist in EmployeeProfile verdrahtet; Lohnfelder liegen weiter in der Entity' },
+  { name: 'Audit-Log Entity', note: 'AccessLog schreibt Ansehen/Hochladen/Löschen von Dokumenten — nicht alle Module' },
+  { name: 'PrivacyCenter (Datenrechte)', note: 'Auskunft (JSON + PDF) und Löschantrag ja; Einschränkung und Übertragbarkeit nicht automatisiert' },
 ];
 
 const DONE_ITEMS = [
@@ -25,8 +24,9 @@ const DONE_ITEMS = [
   { name: 'Zustimmungs-Versionierung' },
   { name: 'Einwilligungs-Bestätigung beim Login' },
   { name: 'AGB-Seite' },
-  { name: 'Row-Level Security (RLS) für Employee', note: 'checkEmployeeAccess ist in EmployeeProfile verdrahtet' },
-  { name: 'RLS für EmployeeDocument', note: 'secureDocumentDownload liefert Signatur-URL, prüft Eigentümer/Manager' },
+  { name: 'RLS für EmployeeDocument', note: 'Lesen für angemeldete Nutzer, Löschen nur Admin; Ausgabe nur als signierte URL' },
+  { name: 'Audit-Logging Integration', note: 'Ansehen, Hochladen und Löschen schreiben Akteur, Aktion, Dokument- und Mitarbeiter-ID, Zeitpunkt und IP' },
+  { name: 'Document Access Control', note: 'Signierte URL mit 5 Minuten Gültigkeit, höchstens 20 Downloads pro Nutzer und Stunde' },
   { name: 'Retention Policies', note: 'Fristen zentral in src/lib/retentionPolicy.js — Karte „Löschfristen" auf der Recht-Seite' },
   { name: 'Data Minimization Audit', note: 'Prüfliste der Formulare — Karte „Datenminimierung" auf der Recht-Seite' },
 ];

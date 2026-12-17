@@ -55,8 +55,12 @@ Deno.serve(async (req) => {
       // Silently fail audit log (not critical for access)
     }
 
+    // Kein Ablageort im Ergebnis: Downloads laufen ausschließlich über
+    // secureDocumentDownload (signierte URL, 5 Minuten, Rate-Limit).
+    const { file_url: _fileUrl, ...metadata } = doc;
+
     return Response.json({
-      document: doc,
+      document: metadata,
       access_granted: true
     });
   } catch (error) {

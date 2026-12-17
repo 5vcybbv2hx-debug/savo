@@ -7,6 +7,7 @@ import ComplianceChecklist from '@/components/legal/ComplianceChecklist';
 import CompanyInfoEditor from '@/components/settings/CompanyInfoEditor';
 import RetentionPolicyCard from '@/components/legal/RetentionPolicyCard';
 import DataMinimizationCard from '@/components/legal/DataMinimizationCard';
+import AccessLogCard from '@/components/legal/AccessLogCard';
 import { PrivacyContent, ImprintContent } from '@/components/legal/ConsentDialog';
 import AGBContent from '@/components/legal/AGBContent';
 import { Shield, FileText, Building2, CheckSquare } from 'lucide-react';
@@ -45,6 +46,9 @@ export default function LegalTabContent() {
 
       {/* Datenminimierung — Prüfliste der Formulare, keine Datensätze verändert */}
       <DataMinimizationCard />
+
+      {/* Zugriffsprotokoll — letzte 100 Einträge aus AccessLog */}
+      <AccessLogCard />
 
       {/* Compliance-Checklist */}
       <section>

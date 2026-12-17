@@ -11,6 +11,7 @@ import PermissionsManager from '@/components/employees/PermissionsManager';
 import SalaryHistoryModal from '@/components/employees/SalaryHistoryModal';
 import EmployeePersonalFormExport from '@/components/employees/EmployeePersonalFormExport';
 import RVBefreiungExport from '@/components/employees/RVBefreiungExport';
+import DocumentManager from '@/components/employees/DocumentManager';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -720,6 +721,11 @@ export default function EmployeeProfile() {
                 <RVBefreiungExport
                   employee={employee || form}
                   onEmployeeUpdate={updated => queryClient.setQueryData(['employees'], prev => prev?.map(e => e.id === updated.id ? updated : e))}
+                />
+                <DocumentManager
+                  employeeId={id}
+                  employeeName={(employee || form)?.name}
+                  canEdit={permissions.isManager}
                 />
               </>
             )}
