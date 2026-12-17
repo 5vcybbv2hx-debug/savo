@@ -29,6 +29,7 @@ import { useCurrentEmployee } from '@/hooks/useCurrentEmployee';
 import { createNotification } from '@/utils/createNotification';
 import TimeEntryModal from '@/components/timetracking/TimeEntryModal';
 import { findDuplicates, describeDuplicate } from '@/lib/timeEntryDuplicates';
+import { rateForEntry } from '@/lib/rateHistory';
 import MonthlyReportExport from '@/components/timetracking/MonthlyReportExport';
 import { MinijobTeamSummary } from '@/components/timetracking/MinijobLimitCards';
 import PayrollReportSender from '@/components/reports/PayrollReportSender';
@@ -102,6 +103,16 @@ export default function TimeTracking() {
         queryFn: () => base44.entities.Employee.filter({ is_active: true }),
         staleTime: 10 * 60 * 1000,
         refetchOnWindowFocus: false,
+    });
+
+    // Satz-Historie ist per RLS nur für Admins lesbar. Ohne Historie greift in
+    // rateHistory.js der Fallback: Employee.hourly_rate, sonst 16 €.
+    const { data: salaryHistory = [] } = useQuery({
+        queryKey: ['salary-history'],
+        queryFn: () => base44.entities.SalaryHistory.list('-effective_date', 500),
+        staleTime: 5 * 60 * 1000,
+        refetchOnWindowFocus: false,
+        enabled: !!permissions.isAdmin,
     });
 
     const { data: clockEntries = [] } = useQuery({
@@ -517,6 +528,23 @@ export default function TimeTracking() {
     // Pause wird bei SAVO bis 45 Min pro Schicht mitbezahlt → angezeigte/bezahlte Stunden inkl. gedeckelter Pause.
     // total_hours in der DB bleibt netto (ArbZG); hier wird break_minutes/60 wieder addiert.
     const paidHoursOf = (e) => (e.total_hours || 0) + Math.min(e.break_minutes || 0, 45) / 60;
+
+    // Betrag je Zeitkarte: bezahlte Stunden × Satz, der am jeweiligen Arbeitstag galt.
+    // Die eigene Akte (serverseitig geladen) hat Vorrang, weil der Satz in der
+    // Mitarbeiterliste feldweise geschützt ist.
+    const amountByEntryId = useMemo(() => {
+        const employeeMap = new Map(allEmployees.map(e => [e.id, e]));
+        if (currentEmployee?.id) {
+            employeeMap.set(currentEmployee.id, { ...(employeeMap.get(currentEmployee.id) || {}), ...currentEmployee });
+        }
+        const amounts = new Map();
+        for (const e of timeEntries) {
+            const rate = rateForEntry(employeeMap.get(e.employee_id), e, salaryHistory);
+            amounts.set(e.id, paidHoursOf(e) * rate);
+        }
+        return amounts;
+    }, [timeEntries, allEmployees, currentEmployee, salaryHistory]);
+    const formatEuro = (value) => `${(Number(value) || 0).toFixed(2).replace('.', ',')} €`;
     const totalHours    = visibleEntries.reduce((s, e) => s + paidHoursOf(e), 0);
     const approvedHours = visibleEntries.filter(e => e.status === 'genehmigt').reduce((s, e) => s + paidHoursOf(e), 0);
     // Eigene Zeile: bezahlte Stunden aus Zuverdienst-Aufgaben (task_id) — voll in den Gesamtsummen enthalten
@@ -965,6 +993,7 @@ export default function TimeTracking() {
                                                                 </span>
                                                                 {entry.break_minutes > 0 && <span>{entry.break_minutes} Min Pause (max. 45 Min mitbezahlt)</span>}
                                                                 <span className="font-semibold text-status-warn">{paidHoursOf(entry).toFixed(2)}h</span>
+                                                                <span className="font-semibold text-foreground">{formatEuro(amountByEntryId.get(entry.id))}</span>
                                                             </div>
                                                             {taskTitleBySlot[`${entry.date}|${entry.start_time}`] && (
                                                                 <p className="text-[10px] text-muted-foreground mt-1">
