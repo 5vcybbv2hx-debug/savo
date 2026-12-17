@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
+import { employeeNameOf } from '../../shared/employeeName.ts';
 
 // ── Feiertage Baden-Württemberg (inlined — cross-function imports not allowed) ──
 function getEasterSunday(year) {
@@ -152,7 +153,7 @@ Deno.serve(async (req) => {
                 // Erstelle TimeEntry mit 8 Stunden
                 await base44.asServiceRole.entities.TimeEntry.create({
                     employee_id: employee.id,
-                    employee_name: employee.name,
+                    employee_name: employeeNameOf(employee),
                     date: dateStr,
                     start_time: '00:00',
                     end_time: '08:00',

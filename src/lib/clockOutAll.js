@@ -1,6 +1,7 @@
 import { differenceInMinutes, format } from 'date-fns';
 import { base44 } from '@/api/base44Client';
 import { calcTotalBreakMinutes, calcLegalBreak } from '@/lib/timeTrackingHelpers';
+import { cleanEmployeeName, employeeNameOf } from '@/lib/employeeName';
 
 /**
  * Stempelt alle laufenden Einträge (status 'clocked_in') aus — gemeinsam für
@@ -21,7 +22,7 @@ export async function clockOutAll({ entries = [], employees = [] }) {
 
     await Promise.all(active.map(async (entry) => {
         const employee = employees.find(e => e.id === entry.employee_id);
-        const name = employee?.name || entry.employee_name || 'Unbekannt';
+        const name = employeeNameOf(employee) || cleanEmployeeName(entry.employee_name) || 'Unbekannt';
         try {
             const totalMinutes = differenceInMinutes(clockOutTime, new Date(entry.clock_in));
             const breakMinutes = Math.max(calcTotalBreakMinutes(entry.breaks), calcLegalBreak(totalMinutes));

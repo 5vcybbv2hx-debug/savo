@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { formatInTimeZone } from 'npm:date-fns-tz@3.2.0';
+import { employeeNameOf } from '../../shared/employeeName.ts';
 
 const TZ = 'Europe/Berlin';
 
@@ -17,6 +18,10 @@ Deno.serve(async (req) => {
 
     // Alle vorhandenen TimeEntries laden
     const timeEntries = await base44.asServiceRole.entities.TimeEntry.list('-date', 1000);
+
+    // Namen immer aus dem Mitarbeiterdatensatz — der Stempel kann eine alte Schreibweise tragen.
+    const employees = await base44.asServiceRole.entities.Employee.list('-created_date', 500);
+    const employeeMap = new Map(employees.map((e) => [e.id, e]));
 
     // Primärer Dedup-Mechanismus: source_clock_entry_id — bleibt gültig, auch wenn ein
     // Manager Datum/Startzeit eines Eintrags nachträglich korrigiert (z.B. bei falsch
@@ -64,7 +69,7 @@ Deno.serve(async (req) => {
 
       await base44.asServiceRole.entities.TimeEntry.create({
         employee_id: entry.employee_id,
-        employee_name: entry.employee_name,
+        employee_name: employeeNameOf(employeeMap.get(entry.employee_id)) || entry.employee_name,
         date,
         start_time,
         end_time,

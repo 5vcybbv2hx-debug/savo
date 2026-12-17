@@ -3,6 +3,7 @@ import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { format, parseISO, endOfMonth } from 'date-fns';
 import { de } from 'date-fns/locale';
+import { withEmployeeName } from '@/lib/employeeName';
 import { Pencil, Trash2, Save, X, Clock, AlertTriangle, Plus, RefreshCw } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -256,9 +257,13 @@ export default function AdminTimeEditor() {
 
     // Mutations
     const saveTEMutation = useMutation({
-        mutationFn: ({ id, data }) => id
-            ? base44.entities.TimeEntry.update(id, data)
-            : base44.entities.TimeEntry.create(data),
+        mutationFn: ({ id, data }) => {
+            // Name immer aus dem Mitarbeiterdatensatz — nie aus dem Formular.
+            const payload = withEmployeeName(data, employees.find(e => e.id === data.employee_id));
+            return id
+                ? base44.entities.TimeEntry.update(id, payload)
+                : base44.entities.TimeEntry.create(payload);
+        },
         onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['admin-time-entries'] }); setEditTE(null); }
     });
 
@@ -268,7 +273,10 @@ export default function AdminTimeEditor() {
     });
 
     const saveCEMutation = useMutation({
-        mutationFn: ({ id, data }) => base44.entities.ClockEntry.update(id, data),
+        mutationFn: ({ id, data }) => base44.entities.ClockEntry.update(
+            id,
+            withEmployeeName(data, employees.find(e => e.id === data.employee_id))
+        ),
         onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['admin-clock-entries'] }); setEditCE(null); }
     });
 

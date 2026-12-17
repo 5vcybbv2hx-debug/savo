@@ -13,6 +13,7 @@ import { toast } from 'sonner';
 import { queueMutation } from '@/components/utils/offlineSync';
 import { isActiveEntry, formatDuration, calcWorkMinutes } from '@/lib/nightUtils';
 import { calcTotalBreakMinutes, calcLegalBreak } from '@/lib/timeTrackingHelpers';
+import { cleanEmployeeName, employeeNameOf } from '@/lib/employeeName';
 import { haptics } from '@/components/utils/haptics';
 import { startFlow } from '@/lib/frictionLog';
 
@@ -49,7 +50,7 @@ export function useClockInOut(currentEmployee) {
             if (clockEntries.find(e => isActiveEntry(e))) return { skipped: true };
             const payload = {
                 employee_id:   currentEmployee.id,
-                employee_name: currentEmployee.name,
+                employee_name: employeeNameOf(currentEmployee),
                 clock_in:      new Date().toISOString(),
                 status:        'clocked_in',
             };
@@ -124,7 +125,9 @@ export function useClockInOut(currentEmployee) {
                 breaks: entry.breaks || [],
             };
             const timeEntryPayload = {
-                employee_id: entry.employee_id, employee_name: entry.employee_name,
+                employee_id: entry.employee_id,
+                employee_name: employeeNameOf(entry.employee_id === currentEmployee?.id ? currentEmployee : null)
+                    || cleanEmployeeName(entry.employee_name),
                 date:       format(new Date(entry.clock_in), 'yyyy-MM-dd'),
                 start_time: format(new Date(entry.clock_in), 'HH:mm'),
                 end_time:   format(now, 'HH:mm'),

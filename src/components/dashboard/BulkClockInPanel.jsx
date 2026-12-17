@@ -7,6 +7,7 @@ import React, { useState, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { STALE } from '@/lib/queryUtils';;
+import { employeeNameOf } from '@/lib/employeeName';
 import { format } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { UserCheck, Clock, AlertTriangle, X, CheckCircle2, Loader2 } from 'lucide-react';
@@ -55,7 +56,7 @@ export default function BulkClockInPanel({ todayShifts, employees, isManager, cu
             await Promise.all(emps.map(emp =>
                 base44.entities.ClockEntry.create({
                     employee_id: emp.id,
-                    employee_name: emp.name,
+                    employee_name: employeeNameOf(emp),
                     clock_in: isoTime,
                     status: 'clocked_in',
                     notes: `Manuell eingestempelt durch Manager: ${managerName} am ${format(new Date(), 'dd.MM.yyyy HH:mm', { locale: de })}`

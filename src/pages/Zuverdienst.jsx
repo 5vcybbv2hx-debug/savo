@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/card';
 import { useCurrentEmployee } from '@/hooks/useCurrentEmployee';
 import { useZuverdienstAccess } from '@/hooks/useZuverdienstAccess';
 import { STALE } from '@/lib/queryUtils';
+import { cleanEmployeeName, employeeNameOf } from '@/lib/employeeName';
 import { hourlyRateOf, computeNextDue, isRecurring } from '@/lib/todoRecurrence';
 import ZuverdienstCard from '@/components/zuverdienst/ZuverdienstCard';
 import ZuverdienstPersonPicker from '@/components/zuverdienst/ZuverdienstPersonPicker';
@@ -155,7 +156,7 @@ export default function Zuverdienst() {
         haptics.light();
         createClockEntry.mutate({
             employee_id: currentEmployee.id,
-            employee_name: currentEmployee.name,
+            employee_name: employeeNameOf(currentEmployee),
             task_id: todo.id,
             clock_in: new Date().toISOString(),
             status: 'clocked_in',
@@ -179,7 +180,8 @@ export default function Zuverdienst() {
         // Wie jeder andere Stempel: normaler TimeEntry — voll bezahlt, zählt zur Minijob-Grenze.
         await base44.entities.TimeEntry.create({
             employee_id: entry.employee_id,
-            employee_name: entry.employee_name,
+            employee_name: employeeNameOf(entry.employee_id === currentEmployee?.id ? currentEmployee : null)
+                || cleanEmployeeName(entry.employee_name),
             date: format(new Date(entry.clock_in), 'yyyy-MM-dd'),
             start_time: format(new Date(entry.clock_in), 'HH:mm'),
             end_time: format(now, 'HH:mm'),

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { fetchUntilDateCovered } from '@/lib/adaptiveFetch';
+import { cleanEmployeeName, employeeNameOf } from '@/lib/employeeName';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -113,7 +114,7 @@ export default function MissingTimeEntriesCard({ month }) {
         const employee = employeeById[selectedShift.employee_id];
         createMutation.mutate({
             employee_id: selectedShift.employee_id,
-            employee_name: employee?.name || selectedShift.employee_name || 'Unbekannt',
+            employee_name: employeeNameOf(employee) || cleanEmployeeName(selectedShift.employee_name) || 'Unbekannt',
             date: selectedShift.date,
             start_time: form.start_time,
             end_time: form.end_time,

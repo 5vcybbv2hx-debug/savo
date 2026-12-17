@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertTriangle } from 'lucide-react';
 import { conflictTitle, describeDuplicate, findSaveConflicts, isHardBlock } from '@/lib/timeEntryDuplicates';
+import { cleanEmployeeName, employeeNameOf } from '@/lib/employeeName';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { haptics } from "@/components/utils/haptics";
 
@@ -83,8 +84,11 @@ export default function TimeEntryModal({ open, onClose, entry, currentEmployee, 
         e.preventDefault();
         
         const totalHours = calculateHours();
+        // Name immer aus dem Mitarbeiterdatensatz — nie aus dem Formularfeld.
+        const selectedEmployee = allEmployees?.find(emp => emp.id === formData.employee_id);
         const dataToSave = {
             ...formData,
+            employee_name: employeeNameOf(selectedEmployee) || cleanEmployeeName(formData.employee_name),
             break_minutes: Number(formData.break_minutes) || 0,
             total_hours: totalHours
         };

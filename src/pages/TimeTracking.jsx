@@ -30,6 +30,7 @@ import { createNotification } from '@/utils/createNotification';
 import TimeEntryModal from '@/components/timetracking/TimeEntryModal';
 import { findDuplicates, describeDuplicate } from '@/lib/timeEntryDuplicates';
 import { rateForEntry } from '@/lib/rateHistory';
+import { cleanEmployeeName, employeeNameOf, withEmployeeName } from '@/lib/employeeName';
 import MonthlyReportExport from '@/components/timetracking/MonthlyReportExport';
 import { MinijobTeamSummary } from '@/components/timetracking/MinijobLimitCards';
 import PayrollReportSender from '@/components/reports/PayrollReportSender';
@@ -105,6 +106,16 @@ export default function TimeTracking() {
         refetchOnWindowFocus: false,
     });
 
+    // Mitarbeiter werden über die ID aufgelöst — Namen dienen nur noch der Anzeige.
+    // Die eigene Akte (serverseitig geladen) hat Vorrang, weil der Satz feldweise geschützt ist.
+    const employeeMap = useMemo(() => {
+        const map = new Map(allEmployees.map(e => [e.id, e]));
+        if (currentEmployee?.id) {
+            map.set(currentEmployee.id, { ...(map.get(currentEmployee.id) || {}), ...currentEmployee });
+        }
+        return map;
+    }, [allEmployees, currentEmployee]);
+
     // Satz-Historie ist per RLS nur für Admins lesbar. Ohne Historie greift in
     // rateHistory.js der Fallback: Employee.hourly_rate, sonst 16 €.
     const { data: salaryHistory = [] } = useQuery({
@@ -177,15 +188,17 @@ export default function TimeTracking() {
     // ── Mutations ──────────────────────────────────────────────────────────────
     const createMutation = useMutation({
         mutationFn: async (data) => {
-            const warnings = validateArbZG(data, timeEntries);
-            if (warnings.length > 0) data.arbzg_warning = formatWarnings(warnings);
-            await base44.entities.TimeEntry.create(data);
-            if (data.status === 'eingereicht' && !permissions.isManager) {
+            // employee_name kommt ausschließlich aus dem Mitarbeiterdatensatz (getrimmt).
+            const payload = withEmployeeName(data, employeeMap.get(data.employee_id));
+            const warnings = validateArbZG(payload, timeEntries);
+            if (warnings.length > 0) payload.arbzg_warning = formatWarnings(warnings);
+            await base44.entities.TimeEntry.create(payload);
+            if (payload.status === 'eingereicht' && !permissions.isManager) {
                 await createNotification({
                     type: 'general',
                     title: 'Neue Zeiterfassung eingereicht',
-                    message: `${data.employee_name} hat eine Zeiterfassung für ${format(new Date(data.date), 'dd.MM.yyyy', { locale: de })} eingereicht (${data.total_hours}h).`,
-                    relatedId: data.employee_id,
+                    message: `${payload.employee_name} hat eine Zeiterfassung für ${format(new Date(payload.date), 'dd.MM.yyyy', { locale: de })} eingereicht (${payload.total_hours}h).`,
+                    relatedId: payload.employee_id,
                 });
             }
         },
@@ -194,7 +207,16 @@ export default function TimeTracking() {
     });
 
     const updateMutation = useMutation({
-        mutationFn: ({ id, data }) => base44.entities.TimeEntry.update(id, data),
+        mutationFn: ({ id, data }) => {
+            const existing = timeEntries.find(e => e.id === id);
+            const payload = withEmployeeName(data, employeeMap.get(data.employee_id || existing?.employee_id));
+            // Bestehende Einträge: Namen nicht aus dem Formular überschreiben,
+            // wenn er sich nicht vom gespeicherten unterscheidet.
+            if (existing && cleanEmployeeName(payload.employee_name) === cleanEmployeeName(existing.employee_name)) {
+                delete payload.employee_name;
+            }
+            return base44.entities.TimeEntry.update(id, payload);
+        },
         onSuccess: () => { invalidateTimeEntries(); setModalOpen(false); setSelectedEntry(null); toast.success('Zeiteintrag gespeichert'); },
         onError: (err) => toast.error('Fehler beim Speichern: ' + err.message),
     });
@@ -247,10 +269,9 @@ export default function TimeTracking() {
                 e => e.employee_id === employeeId && (e.status === 'clocked_in' || e.status === 'on_break')
             );
             if (alreadyActive) return { entry: alreadyActive, offline: false };
-            const employee = allEmployees.find(e => e.id === employeeId);
             const payload = {
                 employee_id: employeeId,
-                employee_name: employee.name,
+                employee_name: employeeNameOf(employeeMap.get(employeeId)),
                 clock_in: new Date().toISOString(),
                 status: 'clocked_in',
             };
@@ -329,7 +350,7 @@ export default function TimeTracking() {
             const employee = allEmployees.find(e => e.id === entry.employee_id);
             const timeEntryPayload = {
                 employee_id: entry.employee_id,
-                employee_name: employee?.name || entry.employee_name,
+                employee_name: employeeNameOf(employee) || cleanEmployeeName(entry.employee_name),
                 date: tempEntry.date,
                 start_time: tempEntry.start_time,
                 end_time: tempEntry.end_time,
@@ -430,8 +451,8 @@ export default function TimeTracking() {
     };
 
     const handleApprove      = (id) => approveMutation.mutate([id]);
-    const handleApproveEmployee = (name) => {
-        const ids = entriesByEmployee[name]
+    const handleApproveEmployee = (employeeKey) => {
+        const ids = entriesByEmployee[employeeKey]
             ?.filter(e => (e.status === 'eingereicht' || e.employee_confirmed) && e.status !== 'genehmigt')
             .map(e => e.id) || [];
         if (ids.length) approveMutation.mutate(ids);
@@ -533,17 +554,13 @@ export default function TimeTracking() {
     // Die eigene Akte (serverseitig geladen) hat Vorrang, weil der Satz in der
     // Mitarbeiterliste feldweise geschützt ist.
     const amountByEntryId = useMemo(() => {
-        const employeeMap = new Map(allEmployees.map(e => [e.id, e]));
-        if (currentEmployee?.id) {
-            employeeMap.set(currentEmployee.id, { ...(employeeMap.get(currentEmployee.id) || {}), ...currentEmployee });
-        }
         const amounts = new Map();
         for (const e of timeEntries) {
             const rate = rateForEntry(employeeMap.get(e.employee_id), e, salaryHistory);
             amounts.set(e.id, paidHoursOf(e) * rate);
         }
         return amounts;
-    }, [timeEntries, allEmployees, currentEmployee, salaryHistory]);
+    }, [timeEntries, employeeMap, salaryHistory]);
     const formatEuro = (value) => `${(Number(value) || 0).toFixed(2).replace('.', ',')} €`;
     const totalHours    = visibleEntries.reduce((s, e) => s + paidHoursOf(e), 0);
     const approvedHours = visibleEntries.filter(e => e.status === 'genehmigt').reduce((s, e) => s + paidHoursOf(e), 0);
@@ -567,22 +584,34 @@ export default function TimeTracking() {
     }).reduce((s, e) => s + paidHoursOf(e), 0);
 
     const filteredEntries = visibleEntries.filter(e => {
-        const matchEmployee  = !filterEmployee || e.employee_name === filterEmployee;
+        const matchEmployee  = !filterEmployee || e.employee_id === filterEmployee;
         const matchStatus    = !filterStatus   || e.status === filterStatus;
         const matchDate      = !filterDate     || e.date === filterDate;
         const matchDuplicate = !showDuplicatesOnly || duplicateIds.has(e.id);
         return matchEmployee && matchStatus && matchDate && matchDuplicate;
     });
 
-    // Fehlende Namen dürfen die Liste nicht sprengen — sie landen unter „—".
+    // Gruppierung über employee_id — abweichende Schreibweisen können die Liste nicht mehr trennen.
     const entriesByEmployee = filteredEntries.reduce((groups, entry) => {
-        const name = entry.employee_name || '—';
-        if (!groups[name]) groups[name] = [];
-        groups[name].push(entry);
+        const key = entry.employee_id || entry.employee_name || '—';
+        if (!groups[key]) groups[key] = [];
+        groups[key].push(entry);
         return groups;
     }, {});
 
-    const employeeNames = [...new Set(visibleEntries.map(e => e.employee_name).filter(Boolean))].sort();
+    // Anzeigename immer aus dem Mitarbeiterdatensatz; fehlt er, bleibt der gespeicherte Name.
+    const nameOfEntry = (entry) =>
+        employeeNameOf(employeeMap.get(entry?.employee_id)) || cleanEmployeeName(entry?.employee_name) || '—';
+
+    const employeeOptions = useMemo(() => {
+        const map = new Map();
+        for (const e of visibleEntries) {
+            const key = e.employee_id || e.employee_name;
+            if (!key || map.has(key)) continue;
+            map.set(key, employeeNameOf(employeeMap.get(e.employee_id)) || cleanEmployeeName(e.employee_name) || '—');
+        }
+        return [...map.entries()].sort((a, b) => a[1].localeCompare(b[1], 'de'));
+    }, [visibleEntries, employeeMap]);
 
     // ── Permission Guard (aus TimeManagement-Wrapper übernommen) ──────────────
     if (!permissions.canViewOwnTimeEntries && !permissions.isTerminal) {
@@ -876,7 +905,7 @@ export default function TimeTracking() {
                             className="text-sm bg-background border border-border rounded-lg px-2 py-1.5 text-foreground flex-1 min-w-[140px] min-h-[36px]"
                         >
                             <option value="">Alle Mitarbeiter</option>
-                            {employeeNames.map(n => <option key={n} value={n}>{n}</option>)}
+                            {employeeOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
                         </select>
                         <select
                             value={filterStatus}
@@ -929,21 +958,21 @@ export default function TimeTracking() {
 
                 {/* ── EINTRÄGE nach Mitarbeiter ──────────────────────────────── */}
                 <div className="space-y-5">
-                    {Object.entries(entriesByEmployee).map(([employeeName, entries]) => {
+                    {Object.entries(entriesByEmployee).map(([employeeKey, entries]) => {
                         const employeeTotal = entries.reduce((s, e) => s + paidHoursOf(e), 0);
                         const pendingCount  = entries.filter(e =>
                             (e.status === 'eingereicht' || e.employee_confirmed) && e.status !== 'genehmigt'
                         ).length;
                         return (
-                            <div key={employeeName}>
+                            <div key={employeeKey}>
                                 <div className="flex items-center justify-between mb-2">
                                     <div className="flex items-center gap-2">
-                                        <h2 className="text-sm font-semibold text-foreground">{employeeName}</h2>
+                                        <h2 className="text-sm font-semibold text-foreground">{nameOfEntry(entries[0])}</h2>
                                         <span className="text-xs text-muted-foreground">{employeeTotal.toFixed(2)}h</span>
                                     </div>
                                     {permissions.isManager && pendingCount > 0 && (
                                         <Button
-                                            onClick={() => handleApproveEmployee(employeeName)}
+                                            onClick={() => handleApproveEmployee(employeeKey)}
                                             size="sm"
                                             className="bg-status-ok/70 hover:bg-status-ok/70 text-xs h-7"
                                         >
