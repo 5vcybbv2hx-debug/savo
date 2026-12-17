@@ -1,40 +1,12 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { requireAutomationOrAdmin } from '../../shared/functionGuard.ts';
+import { pushPeople } from '../../shared/pushPermissions.ts';
 
 const ONESIGNAL_APP_ID = '664fda20-f8c7-411a-928f-217c855bb2bb';
 const URL_MY_SHIFTS = 'https://bar-shift-pro-fc3522b9.base44.app/MyShifts';
 const TZ = 'Europe/Berlin';
-const REMINDER_GRACE_MS = 45 * 60 * 1000;   // 45 Minuten nach Schicht-Ende
+const REMINDER_GRACE_MS = 30 * 60 * 1000;   // 30 Minuten nach Schicht-Ende
 const FALLBACK_HOURS_MS = 8 * 60 * 60 * 1000; // 8h Fallback bei fehlender Schicht
-
-async function pushToEmployee(employeeId, title, message, url) {
-    if (!employeeId) return null;
-    const apiKey = Deno.env.get('ONESIGNAL_REST_API_KEY_2');
-    if (!apiKey) throw new Error('OneSignal API-Key fehlt (ONESIGNAL_REST_API_KEY_2)');
-    const payload = {
-        app_id: ONESIGNAL_APP_ID,
-        include_aliases: { external_id: [String(employeeId)] },
-        target_channel: 'push',
-        headings: { en: title, de: title },
-        contents: { en: message, de: message }
-    };
-    if (url) {
-        payload.url = url;
-        payload.data = { route: url };
-    }
-    const res = await fetch('https://onesignal.com/api/v1/notifications', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Key ${apiKey}` },
-        body: JSON.stringify(payload)
-    });
-    const data = await res.json();
-    if (!res.ok) {
-        const errStr = JSON.stringify(data);
-        if (/invalid_aliases/i.test(errStr)) return { skipped: true, reason: 'invalid_aliases' };
-        throw new Error(`OneSignal API error: ${errStr}`);
-    }
-    return data;
-}
 
 // ── Europe/Berlin Zeithelfer (DST-sicher) ───────────────────────
 function berlinParts(epoch) {
@@ -148,7 +120,7 @@ Deno.serve(async (req) => {
                 if (endE != null) {
                     if (nowEpoch > endE + REMINDER_GRACE_MS) {
                         shouldPush = true;
-                        message = `Deine Schicht ist seit ${shift.end_time} Uhr vorbei — bitte nicht vergessen auszustempeln.`;
+                        message = `Deine Schicht endete um ${shift.end_time} Uhr — bitte jetzt ausstempeln.`;
                     } else {
                         skippedRecent++; // Schicht noch nicht lange genug vorbei
                     }
@@ -164,9 +136,15 @@ Deno.serve(async (req) => {
             }
 
             if (shouldPush) {
-                const title = '😴 Noch eingestempelt!';
                 try {
-                    await pushToEmployee(entry.employee_id, title, message, URL_MY_SHIFTS);
+                    await pushPeople(base44, [entry.employee_id], {
+                        title: 'Du bist noch eingestempelt',
+                        message,
+                        route: '/MyShifts',
+                        category: 'schicht',
+                        relatedId: entry.id,
+                        dedupeMs: 12 * 60 * 60 * 1000,
+                    });
                     // Flag setzen, damit nicht jeder Workflow-Lauf erneut pusht
                     try {
                         await base44.asServiceRole.entities.ClockEntry.update(

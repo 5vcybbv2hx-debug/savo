@@ -1,0 +1,45 @@
+{
+  "name": "Kein Stempel nach 15 Minuten",
+  "description": "Meldet Managern Schichten, die 15 Minuten nach Start noch keinen Stempel haben.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "*/5 * * * *",
+      "one_time_date": null,
+      "timezone": "Europe/Berlin",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "missing_clock_in_push",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "check_stamps": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "missingClockInPush",
+            "args": {}
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Fehlende Stempel pr\u00fcfen",
+            "description": "15 Minuten nach Schichtstart"
+          }
+        }
+      }
+    ]
+  }
+}

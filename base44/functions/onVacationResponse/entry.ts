@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { requireAutomationOrAdmin } from '../../shared/functionGuard.ts';
+import { pushPeople } from '../../shared/pushPermissions.ts';
 
 const ONESIGNAL_APP_ID = '664fda20-f8c7-411a-928f-217c855bb2bb';
 
@@ -53,26 +54,16 @@ Deno.serve(async (req) => {
             ? `Dein Urlaubsantrag (${period}) wurde ${approved ? 'genehmigt' : 'abgelehnt'}.`
             : `Dein Urlaubsantrag wurde ${approved ? 'genehmigt' : 'abgelehnt'}.`;
 
-        // In-app notification
-        // War 'type: vacation_response' (nicht im Notification-Enum erlaubt)
-        // + fehlendes Pflichtfeld 'category' + fehlende 'recipient_id' — die
-        // create()-Anfrage warf dadurch einen Schema-Fehler OHNE try/catch,
-        // wodurch der pushToEmployee-Aufruf danach nie erreicht wurde. Also
-        // wurden Urlaubs-Genehmigungen/-Ablehnungen bisher WEDER als
-        // In-App-Notification NOCH als Push zugestellt.
-        try {
-            await base44.asServiceRole.entities.Notification.create({
-                type: 'general', category: 'schicht', title, message,
-                related_id: data.id, recipient_id: employeeId, read_by: []
-            });
-        } catch (notifErr) {
-            console.error('[onVacationResponse] Notification.create failed:', notifErr);
-        }
+        // In-App-Meldung + Push über den gemeinsamen Helfer (Duplikatsschutz 1 Min)
+        const result = await pushPeople(base44, [employeeId], {
+            title,
+            message,
+            route: '/MyArea?tab=urlaub',
+            category: 'schicht',
+            relatedId: data.id,
+        });
 
-        // OneSignal push
-        await pushToEmployee(employeeId, title, message, 'https://bar-shift-pro-fc3522b9.base44.app/MyArea?tab=urlaub');
-
-        return Response.json({ success: true });
+        return Response.json({ success: true, ...result });
     } catch (error) {
         console.error('[onVacationResponse] Error:', error);
         return Response.json({ error: error.message }, { status: 500 });

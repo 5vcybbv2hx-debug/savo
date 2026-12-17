@@ -1,0 +1,45 @@
+{
+  "name": "Schicht in 60 Minuten",
+  "description": "Pers\u00f6nliche Push 60 Minuten vor Schichtbeginn \u2014 ersetzt die WhatsApp-Schicht-Erinnerung.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "*/5 * * * *",
+      "one_time_date": null,
+      "timezone": "Europe/Berlin",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "shift_start_60_push",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "send_reminder": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "notifyUpcomingShifts",
+            "args": {}
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Schicht-Erinnerung senden",
+            "description": "60 Minuten vor Schichtbeginn"
+          }
+        }
+      }
+    ]
+  }
+}

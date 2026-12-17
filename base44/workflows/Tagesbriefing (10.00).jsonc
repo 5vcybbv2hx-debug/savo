@@ -1,0 +1,45 @@
+{
+  "name": "Tagesbriefing (10:00)",
+  "description": "Eine Push an alle mit Schicht heute, wenn ein Event oder eine Reservierungsspitze ansteht.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "0 10 * * *",
+      "one_time_date": null,
+      "timezone": "Europe/Berlin",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "daily_briefing_push",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "send_briefing": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "dailyBriefingPush",
+            "args": {}
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Tagesbriefing senden",
+            "description": "Nur bei Event oder vielen Reservierungen"
+          }
+        }
+      }
+    ]
+  }
+}

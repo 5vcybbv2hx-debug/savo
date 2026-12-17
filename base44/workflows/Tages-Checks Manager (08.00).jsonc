@@ -1,0 +1,45 @@
+{
+  "name": "Tages-Checks Manager (08:00)",
+  "description": "Unbesetzte Schichten, Lieferungen, Inventur, Eigenbedarf ohne Beleg, Fristen und Minijob-Grenze.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "0 8 * * *",
+      "one_time_date": null,
+      "timezone": "Europe/Berlin",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "daily_ops_pushes",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_daily_checks": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "dailyOpsPushes",
+            "args": {}
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Tages-Checks ausf\u00fchren",
+            "description": "Personal, Lager, Buchhaltung"
+          }
+        }
+      }
+    ]
+  }
+}
