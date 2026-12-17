@@ -14,8 +14,9 @@ export function limitForMonth(month) {
  * Verdienst im Monat: total_hours × Stundensatz.
  * total_hours enthält den Pausenabzug bereits — nie aus start_time/end_time nachrechnen.
  */
-export function monthEarnings(entries, employee, month) {
-    const rate = rateOf(employee);
+export function monthEarnings(entries, employee, month, rateOverride = null) {
+    // Satz kommt zentral aus EmployeePayroll (rateOverride), sonst Employee/16 €.
+    const rate = Number(rateOverride) > 0 ? Number(rateOverride) : rateOf(employee);
     const sum = (entries || [])
         .filter((entry) => entry?.date?.startsWith(month))
         .reduce((total, entry) => total + (Number(entry.total_hours) || 0) * rate, 0);

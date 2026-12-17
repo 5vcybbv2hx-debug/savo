@@ -29,7 +29,7 @@ import { useCurrentEmployee } from '@/hooks/useCurrentEmployee';
 import { createNotification } from '@/utils/createNotification';
 import TimeEntryModal from '@/components/timetracking/TimeEntryModal';
 import { findDuplicates, describeDuplicate } from '@/lib/timeEntryDuplicates';
-import { rateForEntry } from '@/lib/rateHistory';
+import { usePayroll } from '@/lib/payroll';
 import { cleanEmployeeName, employeeNameOf, withEmployeeName } from '@/lib/employeeName';
 import MonthlyReportExport from '@/components/timetracking/MonthlyReportExport';
 import { MinijobTeamSummary } from '@/components/timetracking/MinijobLimitCards';
@@ -116,15 +116,10 @@ export default function TimeTracking() {
         return map;
     }, [allEmployees, currentEmployee]);
 
-    // Satz-Historie ist per RLS nur für Admins lesbar. Ohne Historie greift in
-    // rateHistory.js der Fallback: Employee.hourly_rate, sonst 16 €.
-    const { data: salaryHistory = [] } = useQuery({
-        queryKey: ['salary-history'],
-        queryFn: () => base44.entities.SalaryHistory.list('-effective_date', 500),
-        staleTime: 5 * 60 * 1000,
-        refetchOnWindowFocus: false,
-        enabled: !!permissions.isAdmin,
-    });
+    // Lohnsatz kommt zentral aus EmployeePayroll (Fallback Employee.hourly_rate,
+    // danach 16 €). Die Satz-Historie gilt weiterhin tagesgenau.
+    const payroll = usePayroll();
+    const { getRate, getBaseRate, hasRate } = payroll;
 
     const { data: clockEntries = [] } = useQuery({
         queryKey: ['clockEntries', currentEmployee?.id, permissions.isManager, format(selectedMonth, 'yyyy-MM')],
@@ -330,7 +325,10 @@ export default function TimeTracking() {
             // paidHours = Nettostunden + Pause (max. 45 Min pro Schicht mitbezahlt).
             // total_hours in der DB bleibt netto (ArbZG), nur Anzeige/Zahltag rechnet brutto.
             const paidHours = ((workedMinutes + breakMinutes) / 60).toFixed(2);
-            const hourlyRate = currentEmployee?.hourly_rate;
+            // Eigener Satz aus EmployeePayroll; ohne hinterlegten Satz kein Betrag.
+            const hourlyRate = hasRate(currentEmployee?.id, currentEmployee)
+                ? getBaseRate(currentEmployee?.id, currentEmployee)
+                : null;
             const earned = hourlyRate ? (paidHours * hourlyRate).toFixed(2) : null;
             const tempEntry = {
                 date: format(new Date(entry.clock_in), 'yyyy-MM-dd'),
@@ -414,7 +412,11 @@ export default function TimeTracking() {
 
     const clockOutAllMutation = useMutation({
         // Gemeinsame Logik mit der Heute-Seite (src/lib/clockOutAll.js)
-        mutationFn: () => clockOutAll({ entries: clockEntries, employees: allEmployees }),
+        mutationFn: () => clockOutAll({
+            entries: clockEntries,
+            employees: allEmployees,
+            rateFor: (emp) => (emp && hasRate(emp.id, emp) ? getBaseRate(emp.id, emp) : null),
+        }),
         onSuccess: ({ payout, errors, successCount }) => {
             queryClient.invalidateQueries({ queryKey: ['clockEntries'] });
             invalidateTimeEntries();
@@ -556,11 +558,11 @@ export default function TimeTracking() {
     const amountByEntryId = useMemo(() => {
         const amounts = new Map();
         for (const e of timeEntries) {
-            const rate = rateForEntry(employeeMap.get(e.employee_id), e, salaryHistory);
+            const rate = getRate(e.employee_id, e.date, employeeMap.get(e.employee_id));
             amounts.set(e.id, paidHoursOf(e) * rate);
         }
         return amounts;
-    }, [timeEntries, employeeMap, salaryHistory]);
+    }, [timeEntries, employeeMap, getRate]);
     const formatEuro = (value) => `${(Number(value) || 0).toFixed(2).replace('.', ',')} €`;
     const totalHours    = visibleEntries.reduce((s, e) => s + paidHoursOf(e), 0);
     const approvedHours = visibleEntries.filter(e => e.status === 'genehmigt').reduce((s, e) => s + paidHoursOf(e), 0);
@@ -1260,7 +1262,7 @@ export default function TimeTracking() {
                                         {e.earned ? (
                                             <p className="text-lg font-bold text-status-ok">{e.earned} €</p>
                                         ) : (
-                                            <p className="text-xs text-muted-foreground">kein Stundensatz hinterlegt</p>
+                                            <p className="text-xs text-muted-foreground">Lohnsatz fehlt</p>
                                         )}
                                     </div>
                                 ))}

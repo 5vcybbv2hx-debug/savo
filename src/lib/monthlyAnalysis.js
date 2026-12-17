@@ -46,9 +46,13 @@ export const weekdayIndex = (iso) => new Date(`${iso}T12:00:00`).getDay();
 export const revenueTotal = (r) =>
     (r?.revenue_cash || 0) + (r?.revenue_ec || 0) + (r?.revenue_other || 0);
 
-export function buildRateMap(employees) {
+export function buildRateMap(employees, payrollMap = null) {
     const map = new Map();
-    for (const e of employees || []) map.set(e.id, e.hourly_rate || 16);
+    for (const e of employees || []) {
+        // Satz zentral aus EmployeePayroll, Employee.hourly_rate → 16 € nur als Fallback.
+        const fromPayroll = Number(payrollMap?.get?.(e.id)?.hourly_rate);
+        map.set(e.id, fromPayroll > 0 ? fromPayroll : (e.hourly_rate || 16));
+    }
     return map;
 }
 

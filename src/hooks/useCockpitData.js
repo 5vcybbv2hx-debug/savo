@@ -15,6 +15,7 @@ import {
     getCockpitPeriod, inRange, sumRevenue, laborCost, monthlyFixedCosts,
     fixedCostsForPeriod, dailyRevenueSeries, pctDelta,
 } from '@/lib/cockpitMetrics';
+import { usePayroll } from '@/lib/payroll';
 
 export function useCockpitData(periodType) {
     const period = useMemo(() => getCockpitPeriod(periodType), [periodType]);
@@ -62,6 +63,9 @@ export function useCockpitData(periodType) {
         staleTime: 30 * 60 * 1000,
     });
 
+    // Lohnsatz zentral aus EmployeePayroll (Fallback Employee.hourly_rate → 16 €).
+    const { payrollMap } = usePayroll();
+
     const kpis = useMemo(() => {
         const revenueRows = revenueQuery.data?.rows || [];
         const timeRows = timeQuery.data?.rows || [];
@@ -75,8 +79,8 @@ export function useCockpitData(periodType) {
 
         const revenue = sumRevenue(revenueRowsNow);
         const prevRevenue = sumRevenue(revenueRowsPrev);
-        const labor = laborCost(timeRowsNow, employees);
-        const prevLabor = laborCost(timeRowsPrev, employees);
+        const labor = laborCost(timeRowsNow, employees, payrollMap);
+        const prevLabor = laborCost(timeRowsPrev, employees, payrollMap);
 
         const fixedMonthly = monthlyFixedCosts(expenses);
         const fixed = fixedCostsForPeriod(fixedMonthly, periodType);
@@ -101,7 +105,7 @@ export function useCockpitData(periodType) {
             hasRevenueData: revenueRowsNow.length > 0,
             series: dailyRevenueSeries(revenueRowsNow, period.from, period.elapsedTo, periodType),
         };
-    }, [period, periodType, revenueQuery.data, timeQuery.data, employeesQuery.data, fixedCostsQuery.data]);
+    }, [period, periodType, revenueQuery.data, timeQuery.data, employeesQuery.data, fixedCostsQuery.data, payrollMap]);
 
     return {
         period,

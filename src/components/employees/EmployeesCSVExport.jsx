@@ -1,8 +1,12 @@
 import React from 'react';
 import { Button } from "@/components/ui/button";
 import { Download } from 'lucide-react';
+import { usePayroll } from '@/lib/payroll';
 
 export default function EmployeesCSVExport({ employees }) {
+    // Lohnsatz zentral aus EmployeePayroll (Fallback Employee.hourly_rate).
+    const payroll = usePayroll();
+
     const handleExport = () => {
         if (!employees || employees.length === 0) {
             alert('Keine Mitarbeiter zum Exportieren vorhanden.');
@@ -53,7 +57,7 @@ export default function EmployeesCSVExport({ employees }) {
             emp.education || '',
             emp.contract_type || '',
             emp.weekly_hours || '',
-            emp.hourly_rate || '',
+            payroll.hasRate(emp.id, emp) ? payroll.getBaseRate(emp.id, emp) : '',
             emp.tshirt_size || '',
             emp.pullover_size || '',
             emp.street || '',

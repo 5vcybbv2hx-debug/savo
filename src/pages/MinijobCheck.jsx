@@ -11,7 +11,7 @@ import { ChevronLeft, ChevronRight, Wallet } from 'lucide-react';
 import { format } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { usePermissions } from '@/components/auth/usePermissions';
-import { getRateOnDate, rateForEntry } from '@/lib/rateHistory';
+import { usePayroll } from '@/lib/payroll';
 
 const round2 = (value) => Math.round((Number(value) || 0) * 100) / 100;
 const euro = (value) => `${(Number(value) || 0).toFixed(2).replace('.', ',')} €`;
@@ -83,23 +83,21 @@ function MinijobCheckInner() {
         staleTime: 5 * 60 * 1000,
     });
 
-    const { data: salaryHistory = [] } = useQuery({
-        queryKey: ['minijob-salary-history'],
-        queryFn: () => base44.entities.SalaryHistory.list('-effective_date', 500),
-        staleTime: 5 * 60 * 1000,
-    });
+    // Lohnsatz zentral aus EmployeePayroll (Fallback Employee.hourly_rate → 16 €).
+    const { getRate, getBaseRate, hasRate } = usePayroll();
 
     const rows = useMemo(() => {
         const minijobber = employees.filter((e) => e.contract_type === 'Minijob');
 
         const list = minijobber.map((employee) => {
-            const rate = getRateOnDate(employee, today, salaryHistory);
+            const rate = getBaseRate(employee.id, employee);
+            const rateKnown = hasRate(employee.id, employee);
             const entries = timeEntries.filter((t) => t.employee_id === employee.id);
 
             const monthEntries = entries.filter((t) => t.date?.startsWith(month));
             const monthHours = monthEntries.reduce((sum, t) => sum + (Number(t.total_hours) || 0), 0);
             const earnings = round2(monthEntries.reduce(
-                (sum, t) => sum + (Number(t.total_hours) || 0) * rateForEntry(employee, t, salaryHistory),
+                (sum, t) => sum + (Number(t.total_hours) || 0) * getRate(employee.id, t.date, employee),
                 0
             ));
 
@@ -108,7 +106,7 @@ function MinijobCheckInner() {
                 const key = t.date?.slice(0, 7);
                 if (!key) return;
                 earningsByMonth[key] =
-                    (earningsByMonth[key] || 0) + (Number(t.total_hours) || 0) * rateForEntry(employee, t, salaryHistory);
+                    (earningsByMonth[key] || 0) + (Number(t.total_hours) || 0) * getRate(employee.id, t.date, employee);
             });
             const yearEarnings = round2(Object.values(earningsByMonth).reduce((sum, v) => sum + v, 0));
             const monthsOver = Object.values(earningsByMonth).filter((v) => round2(v) > limit).length;
@@ -119,7 +117,7 @@ function MinijobCheckInner() {
                     .filter((s) => s.employee_id === employee.id && s.date >= today && s.date <= monthEnd)
                     .reduce(
                         (sum, s) =>
-                            sum + shiftHours(s.start_time, s.end_time) * getRateOnDate(employee, s.date, salaryHistory),
+                            sum + shiftHours(s.start_time, s.end_time) * getRate(employee.id, s.date, employee),
                         0
                     );
                 forecast = round2(earnings + plannedEarnings);
@@ -129,6 +127,7 @@ function MinijobCheckInner() {
                 id: employee.id,
                 name: employee.short_name || employee.name || 'Ohne Namen',
                 rate,
+                rateKnown,
                 monthHours,
                 earnings,
                 rest: round2(limit - earnings),
@@ -144,7 +143,7 @@ function MinijobCheckInner() {
             const bOver = b.earnings > limit ? 1 : 0;
             return bOver - aOver || b.ratio - a.ratio;
         });
-    }, [employees, timeEntries, shifts, salaryHistory, month, currentMonth, limit, today, monthEnd]);
+    }, [employees, timeEntries, shifts, getRate, getBaseRate, hasRate, month, currentMonth, limit, today, monthEnd]);
 
     const isLoading = employeesPending || entriesPending || shiftsPending;
 
@@ -239,6 +238,11 @@ function MinijobCheckInner() {
                                 <p className="text-[11.5px] text-muted-foreground tabular-nums mt-0.5">
                                     Rest {euro(row.rest)} · {hours(row.monthHours)}
                                 </p>
+                                {!row.rateKnown && (
+                                    <p className="text-[11px] text-muted-foreground mt-1">
+                                        Lohnsatz fehlt — gerechnet mit 16 €
+                                    </p>
+                                )}
 
                                 {row.forecast != null && (
                                     <div className="mt-1.5">

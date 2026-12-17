@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/card';
 import { createPageUrl } from '@/utils';
 import { format, parseISO, endOfMonth } from 'date-fns';
 import { monthEarnings, usageOf, limitForMonth } from '@/lib/minijobCalc';
+import { usePayroll } from '@/lib/payroll';
 
 const euro = (value) => `${(Number(value) || 0).toFixed(2).replace('.', ',')} €`;
 const plain = (value) => `${Number(value) || 0}`;
@@ -36,11 +37,12 @@ const useMonthEntries = (month, key, enabled = true) => {
 export function MinijobSelfStrip({ employee, month }) {
     const isMinijob = employee?.contract_type === 'Minijob';
     const { data: entries = [] } = useMonthEntries(month, ['minijob-self', employee?.id, month], isMinijob);
+    const { getBaseRate } = usePayroll();
 
     if (!isMinijob) return null;
 
     const mine = entries.filter((e) => e.employee_id === employee.id);
-    const earnings = monthEarnings(mine, employee, month);
+    const earnings = monthEarnings(mine, employee, month, getBaseRate(employee?.id, employee));
     const limit = limitForMonth(month);
     const { ratio, rest, tone } = usageOf(earnings, limit);
     const width = Math.min(100, Math.round(ratio * 100));
@@ -67,6 +69,7 @@ export function MinijobSelfStrip({ employee, month }) {
 /** Team-Übersicht: wie viele Minijobber über der Monatsgrenze liegen */
 export function MinijobTeamSummary({ month }) {
     const navigate = useNavigate();
+    const { getBaseRate } = usePayroll();
 
     const { data: employees = [] } = useQuery({
         queryKey: ['minijob-team-employees'],
@@ -83,7 +86,7 @@ export function MinijobTeamSummary({ month }) {
     const over = minijobber
         .map((employee) => ({
             name: employee.short_name || employee.name || 'Ohne Namen',
-            earnings: monthEarnings(entries.filter((e) => e.employee_id === employee.id), employee, month),
+            earnings: monthEarnings(entries.filter((e) => e.employee_id === employee.id), employee, month, getBaseRate(employee.id, employee)),
         }))
         .filter((row) => row.earnings > limit)
         .sort((a, b) => b.earnings - a.earnings);

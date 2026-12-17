@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { STALE } from '@/lib/queryUtils';
 import { buildPlan, planKpis } from '@/lib/liquidityPlan';
+import { usePayroll } from '@/lib/payroll';
 import LiquiditaetsKpi from './LiquiditaetsKpi';
 import LiquiditaetsChart from './LiquiditaetsChart';
 import LiquiditaetsSkeleton from './LiquiditaetsSkeleton';
@@ -71,6 +72,9 @@ export default function LiquiditaetTab() {
         staleTime: STALE.MEDIUM,
     });
 
+    // Wochen-Personalkosten buchen mit dem Satz aus EmployeePayroll (Fallback Employee → 16 €).
+    const { getBaseRate } = usePayroll();
+
     const { data: openItems } = useQuery({
         queryKey: ['liq-open-items'],
         queryFn: () => base44.entities.OffenerPosten.list('-betrag', 300),
@@ -107,8 +111,9 @@ export default function LiquiditaetTab() {
             employees: employees || [],
             openItems: openItems || [],
             openingBalance,
+            rateById: new Map((employees || []).map(e => [e.id, getBaseRate(e.id, e)])),
         }),
-        [revenues, timeEntries, employees, openItems, openingBalance]
+        [revenues, timeEntries, employees, openItems, openingBalance, getBaseRate]
     );
 
     // Gesperrte Wochen behalten ihre gespeicherten Werte, alles andere wird fortgeschrieben.

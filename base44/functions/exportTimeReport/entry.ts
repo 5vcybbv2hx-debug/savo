@@ -44,6 +44,19 @@ Deno.serve(async (req) => {
         const allEntries = await base44.asServiceRole.entities.TimeEntry.list('-date');
         const entries = allEntries.filter(e => e.date >= startDate && e.date <= endDate);
 
+        // Lohnsatz aus EmployeePayroll, Employee.hourly_rate nur noch als Fallback.
+        const payrollRows = await base44.asServiceRole.entities.EmployeePayroll.filter({}, { limit: 500 });
+        const payrollByEmployee = new Map(
+            (Array.isArray(payrollRows) ? payrollRows : (payrollRows?.items || []))
+                .filter((row: any) => row.is_active !== false)
+                .map((row: any) => [row.employee_id, row])
+        );
+        const rateOf = (emp: any) => {
+            const fromPayroll = Number(payrollByEmployee.get(emp?.id)?.hourly_rate);
+            if (fromPayroll > 0) return fromPayroll;
+            return Number(emp?.hourly_rate) || 0;
+        };
+
         const employees = await base44.asServiceRole.entities.Employee.filter({ is_active: true });
 
         const allVacations = await base44.asServiceRole.entities.VacationRequest.list('-start_date');
@@ -79,7 +92,7 @@ Deno.serve(async (req) => {
                 employeeData[emp.id] = {
                     name: emp.name,
                     employee_number: emp.employee_number || '-',
-                    hourly_rate: emp.hourly_rate || 0,
+                    hourly_rate: rateOf(emp),
                     contract_type: emp.contract_type || '-',
                     vacation_days_per_year: vacationDaysPerYear,
                     used_vacation_days: usedVacationDays,
@@ -89,7 +102,7 @@ Deno.serve(async (req) => {
                     vacationOpenDays,
                     totalHours,
                     approvedHours,
-                    totalCost: approvedHours * (emp.hourly_rate || 0)
+                    totalCost: approvedHours * rateOf(emp)
                 };
             }
         });

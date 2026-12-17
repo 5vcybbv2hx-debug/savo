@@ -24,7 +24,14 @@ export default async function (req) {
       employee = all.find((e) => (e.email || '').toLowerCase().trim() === email);
     }
 
-    const rate = employee?.hourly_rate;
+    // Lohnsatz aus EmployeePayroll, Employee.hourly_rate nur noch als Fallback.
+    let rate = null;
+    if (employee?.id) {
+      const rows = await base44.asServiceRole.entities.EmployeePayroll.filter({ employee_id: employee.id }, { limit: 1 });
+      const row = (Array.isArray(rows) ? rows : (rows?.items || []))[0] || null;
+      if (typeof row?.hourly_rate === 'number' && row.hourly_rate > 0) rate = row.hourly_rate;
+    }
+    if (rate == null) rate = employee?.hourly_rate ?? null;
     return Response.json({ hourly_rate: typeof rate === 'number' ? rate : null });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });

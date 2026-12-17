@@ -13,7 +13,7 @@ import { cleanEmployeeName, employeeNameOf } from '@/lib/employeeName';
  *
  * @returns {Promise<{payout: Array, errors: Array, successCount: number}>}
  */
-export async function clockOutAll({ entries = [], employees = [] }) {
+export async function clockOutAll({ entries = [], employees = [], rateFor = null }) {
     const active = entries.filter(e => e.status === 'clocked_in' && e.clock_in);
     const clockOutTime = new Date();
     const today = format(clockOutTime, 'yyyy-MM-dd');
@@ -61,7 +61,8 @@ export async function clockOutAll({ entries = [], employees = [] }) {
         if (!byEmployee[key]) {
             byEmployee[key] = {
                 name: te.employee_name || employee?.name || 'Unbekannt',
-                hourlyRate: employee?.hourly_rate,
+                // Satz aus EmployeePayroll (rateFor), sonst Employee.hourly_rate
+                hourlyRate: typeof rateFor === 'function' ? (rateFor(employee) || null) : (employee?.hourly_rate || null),
                 hours: 0,
             };
         }

@@ -84,15 +84,18 @@ const hasDay = (monday, day) => weekDays(monday).some((d) => d.getDate() === day
 const monthKey = (dateStr) => String(dateStr || '').slice(0, 7);
 
 // ── Personal ────────────────────────────────────────────────────────────────
-function staffByWeek(timeEntries, employees, currentWeekStart) {
-    const rateById = new Map((employees || []).map((e) => [e.id, e.hourly_rate || 16]));
+function staffByWeek(timeEntries, employees, currentWeekStart, rateById = null) {
+    // Satz zentral aus EmployeePayroll (rateById); Employee.hourly_rate → 16 € nur als Fallback.
+    const rates = rateById instanceof Map && rateById.size > 0
+        ? rateById
+        : new Map((employees || []).map((e) => [e.id, e.hourly_rate || 16]));
     const map = new Map();
     for (const te of timeEntries || []) {
         const d = parseDate(te.date);
         // Die laufende Woche ist noch nicht vollständig erfasst — nicht als Planbasis nehmen.
         if (!d || ymd(d) >= currentWeekStart) continue;
         const monday = ymd(startOfISOWeek(d));
-        const rate = rateById.get(te.employee_id) ?? 16;
+        const rate = rates.get(te.employee_id) ?? 16;
         map.set(monday, (map.get(monday) || 0) + (te.total_hours || 0) * rate);
     }
     return map;
@@ -192,12 +195,12 @@ function consumeDebt(queue, rate) {
 }
 
 // ── Plan bauen ──────────────────────────────────────────────────────────────
-export function buildPlan({ revenues, timeEntries, employees, openItems, openingBalance }) {
+export function buildPlan({ revenues, timeEntries, employees, openItems, openingBalance, rateById = null }) {
     const revByDate = new Map((revenues || []).map((r) => [r.date, r.revenue || 0]));
     const currentMonday = startOfISOWeek(new Date());
     const trend = revenueTrend(revByDate, currentMonday);
     const fallbackRevenue = recentAverageWeek(revByDate, currentMonday);
-    const staffMap = staffByWeek(timeEntries, employees, ymd(currentMonday));
+    const staffMap = staffByWeek(timeEntries, employees, ymd(currentMonday), rateById);
     const queues = buildDebtQueues(openItems);
     const opening = round2(openingBalance || 0);
 

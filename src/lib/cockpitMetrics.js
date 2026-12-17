@@ -103,11 +103,13 @@ export function entryHours(entry) {
  * Personalkosten aus erfassten Stunden × Employee.hourly_rate (Fallback 16 €).
  * monthly_salary wird bewusst ignoriert.
  */
-export function laborCost(entries, employees) {
-    const rateById = new Map(employees.map(e => [
-        e.id,
-        typeof e.hourly_rate === 'number' && e.hourly_rate > 0 ? e.hourly_rate : FALLBACK_HOURLY_RATE,
-    ]));
+export function laborCost(entries, employees, payrollMap = null) {
+    const rateById = new Map(employees.map(e => {
+        // Satz zentral aus EmployeePayroll, Employee.hourly_rate → 16 € nur als Fallback.
+        const fromPayroll = Number(payrollMap?.get?.(e.id)?.hourly_rate);
+        if (fromPayroll > 0) return [e.id, fromPayroll];
+        return [e.id, typeof e.hourly_rate === 'number' && e.hourly_rate > 0 ? e.hourly_rate : FALLBACK_HOURLY_RATE];
+    }));
 
     let hours = 0;
     let cost = 0;

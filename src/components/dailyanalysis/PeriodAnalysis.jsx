@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 import { TrendingUp, TrendingDown, DollarSign, Users, Gift, CalendarDays, BarChart2, Award, AlertTriangle } from 'lucide-react';
 import { format, parseISO, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfQuarter, endOfQuarter, startOfYear, endOfYear, eachDayOfInterval, subWeeks, subMonths, subQuarters, subYears, isWithinInterval } from 'date-fns';
 import { de } from 'date-fns/locale';
-import { rateForEntry } from '@/lib/rateHistory';
+import { usePayroll } from '@/lib/payroll';
 
 const isDailyPaid = (emp) => emp?.role === 'Aushilfe' || (emp?.hourly_rate > 0 && emp?.contract_type === 'Minijob');
 
@@ -78,10 +78,12 @@ function periodLabel(key, refDate) {
     }
 }
 
-export default function PeriodAnalysis({ period, selectedDate, dailyRevenues, timeEntries, tipDistributions, employees, salaryHistory = [] }) {
+export default function PeriodAnalysis({ period, selectedDate, dailyRevenues, timeEntries, tipDistributions, employees }) {
     const [showDayBreakdown, setShowDayBreakdown] = useState(false);
 
     const employeeMap = useMemo(() => new Map(employees.map(e => [e.id, e])), [employees]);
+    // Lohnsatz zentral aus EmployeePayroll (Fallback Employee.hourly_rate → 16 €).
+    const { getRate } = usePayroll();
 
     const { start, end } = getPeriodRange(period, selectedDate);
     const prevRange = getPrevRange(period, selectedDate);
@@ -113,11 +115,11 @@ export default function PeriodAnalysis({ period, selectedDate, dailyRevenues, ti
     // Labor aggregates
     const enrichedEntries = useMemo(() => periodEntries.map(te => {
         const emp = employeeMap.get(te.employee_id);
-        const rate = rateForEntry(emp, te, salaryHistory);
+        const rate = getRate(te.employee_id, te.date, emp);
         // Pause wird bei SAVO bis 45 Min pro Schicht mitbezahlt
         const paidHours = (te.total_hours || 0) + Math.min(te.break_minutes || 0, 45) / 60;
         return { ...te, _isDaily: emp ? isDailyPaid(emp) : false, cost: paidHours * rate };
-    }), [periodEntries, employeeMap, salaryHistory]);
+    }), [periodEntries, employeeMap, getRate]);
 
     const dailyStaffEntries = enrichedEntries.filter(e => e._isDaily);
     const fullTimeEntries = enrichedEntries.filter(e => !e._isDaily);

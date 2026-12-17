@@ -23,6 +23,7 @@ import WorkTimeModelsManager from '@/components/employees/WorkTimeModelsManager'
 import PersonalFormDigital from '@/components/employees/PersonalFormDigital';
 import PersonalFormUploader from '@/components/employees/PersonalFormUploader';
 import EmployeesCSVExport from '@/components/employees/EmployeesCSVExport';
+import { usePayroll } from '@/lib/payroll';
 import PDFExportButton from '@/components/export/PDFExportButton';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -87,6 +88,9 @@ export default function Employees() {
         queryFn:  () => base44.entities.Employee.list('name', 500),
         staleTime: STALE.MEDIUM,
     });
+
+    // Lohnsatz zentral aus EmployeePayroll (Fallback Employee.hourly_rate → 16 €).
+    const payroll = usePayroll();
 
     // Im gemeinsamen Cache liegt immer eine Liste — hier auf den ersten Satz reduziert.
     const { data: companyRecords } = useQuery({
@@ -245,7 +249,12 @@ export default function Employees() {
                                                 { label: 'Name',        field: 'name'          },
                                                 { label: 'Rolle',       field: 'role'          },
                                                 { label: 'Vertrag',     field: 'contract_type' },
-                                                { label: 'Stundensatz', render: e => e.hourly_rate ? `${e.hourly_rate} €` : '-' },
+                                                {
+                                                    label: 'Stundensatz',
+                                                    render: e => payroll.hasRate(e.id, e)
+                                                        ? `${payroll.getBaseRate(e.id, e)} €`
+                                                        : 'Lohnsatz fehlt',
+                                                },
                                                 { label: 'Email',       field: 'email'         },
                                             ]}
                                         />
@@ -371,6 +380,14 @@ export default function Employees() {
                                             {onVacation && (
                                                 <span className="text-[10px] text-primary font-medium">
                                                     · Urlaub bis {format(parseISO(onVacation.end_date), 'dd.MM.', { locale: de })}
+                                                </span>
+                                            )}
+                                            {permissions.isManager && !payroll.hasRate(emp.id, emp) && (
+                                                <span
+                                                    className="text-[10px] text-muted-foreground/80"
+                                                    title="Kein Lohnsatz in den Lohn-/Bankdaten hinterlegt"
+                                                >
+                                                    · Lohnsatz fehlt
                                                 </span>
                                             )}
                                             {permissions.isManager && (

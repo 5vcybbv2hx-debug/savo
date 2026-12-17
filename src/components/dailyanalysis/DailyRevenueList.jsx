@@ -6,13 +6,13 @@ import { de } from 'date-fns/locale';
 import { Search, SlidersHorizontal, ChevronDown, ChevronRight, FileText, Users, Gift, TrendingDown, X, Trash2 } from 'lucide-react';
 import DayDetailModal from './DayDetailModal';
 import { cn } from '@/lib/utils';
-import { rateForEntry } from '@/lib/rateHistory';
+import { usePayroll } from '@/lib/payroll';
 
 const isDailyPaid = (emp) =>
     emp?.role === 'Aushilfe' || (emp?.hourly_rate > 0 && emp?.contract_type === 'Minijob');
 
 // ── Build enriched day data ────────────────────────────────────────────────
-function buildDayData(rev, timeEntries, tipDistributions, employeeMap, salaryHistory) {
+function buildDayData(rev, timeEntries, tipDistributions, employeeMap, getRate) {
     const dateStr = rev.date;
     const getOpDate = (te) => {
         const h = parseInt(te.start_time?.split(':')[0] || '12');
@@ -28,7 +28,7 @@ function buildDayData(rev, timeEntries, tipDistributions, employeeMap, salaryHis
     const laborCost = dayEntries.reduce((sum, te) => {
         const emp = employeeMap.get(te.employee_id);
         if (!isDailyPaid(emp)) return sum;
-        const rate = emp ? rateForEntry(emp, te, salaryHistory) : (te.hourly_rate || 0);
+        const rate = emp ? getRate(te.employee_id, te.date, emp) : (te.hourly_rate || 0);
         // Pause wird bei SAVO bis 45 Min pro Schicht mitbezahlt
         const paidHours = (te.total_hours || 0) + Math.min(te.break_minutes || 0, 45) / 60;
         return sum + paidHours * rate;
@@ -186,7 +186,7 @@ function Chip({ label, active, onClick }) {
 }
 
 // ── Main component ─────────────────────────────────────────────────────────
-export default function DailyRevenueList({ revenues, timeEntries, tipDistributions, employees = [], salaryHistory = [], onSelectDate, selectedDate, onDelete }) {
+export default function DailyRevenueList({ revenues, timeEntries, tipDistributions, employees = [], onSelectDate, selectedDate, onDelete }) {
     const [detailRevenue, setDetailRevenue] = useState(null);
     const [confirmDelete, setConfirmDelete] = useState(null);
     const [search, setSearch] = useState('');
@@ -196,11 +196,13 @@ export default function DailyRevenueList({ revenues, timeEntries, tipDistributio
     const [expandedMonths, setExpandedMonths] = useState(new Set());
 
     const employeeMap = useMemo(() => new Map(employees.map(e => [e.id, e])), [employees]);
+    // Lohnsatz zentral aus EmployeePayroll (Fallback Employee.hourly_rate → 16 €).
+    const { getRate } = usePayroll();
 
     // Build all day data (all revenues, not just last 30)
     const allDays = useMemo(() =>
-        revenues.map(rev => buildDayData(rev, timeEntries, tipDistributions, employeeMap, salaryHistory))
-    , [revenues, timeEntries, tipDistributions, employeeMap, salaryHistory]);
+        revenues.map(rev => buildDayData(rev, timeEntries, tipDistributions, employeeMap, getRate))
+    , [revenues, timeEntries, tipDistributions, employeeMap, getRate]);
 
     // Apply search + filter
     const filtered = useMemo(() => {

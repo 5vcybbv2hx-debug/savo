@@ -5,6 +5,7 @@ import { fetchUntilDateCovered } from '@/lib/adaptiveFetch';
 import {
     buildRateMap, computeMonth, monthRange, shiftMonthKey,
 } from '@/lib/monthlyAnalysis';
+import { usePayroll } from '@/lib/payroll';
 
 /**
  * Lädt DailyRevenue + TimeEntry für den gewählten Monat UND den Vormonat
@@ -42,7 +43,8 @@ export default function useMonthlyAnalysis(monthKey) {
         staleTime: 10 * 60 * 1000,
     });
 
-    const rateMap = useMemo(() => buildRateMap(employeeQuery.data), [employeeQuery.data]);
+    const { payrollMap } = usePayroll();
+    const rateMap = useMemo(() => buildRateMap(employeeQuery.data, payrollMap), [employeeQuery.data, payrollMap]);
 
     const current = useMemo(
         () => computeMonth(monthKey, revenueQuery.data, timeQuery.data, rateMap),

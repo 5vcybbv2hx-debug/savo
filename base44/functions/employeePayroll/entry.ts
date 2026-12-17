@@ -110,6 +110,14 @@ export default async function (req: Request): Promise<Response> {
     }
 
     const employeeId = body?.employee_id ? String(body.employee_id) : '';
+
+    // list ohne employee_id: alle Sätze auf einmal (zentraler Lohn-Helfer im Frontend).
+    if (action === 'list' && !employeeId) {
+      const all = await db.EmployeePayroll.filter({}, { limit: 500 });
+      const rows = (Array.isArray(all) ? all : (all?.items || [])).filter((row: any) => row.is_active !== false);
+      return Response.json({ rows });
+    }
+
     if (!employeeId) {
       return Response.json({ error: 'employee_id required' }, { status: 400 });
     }
