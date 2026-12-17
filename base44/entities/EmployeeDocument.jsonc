@@ -29,7 +29,7 @@
     },
     "file_url": {
       "type": "string",
-      "description": "URL der hochgeladenen Datei"
+      "description": "Ablageort der Datei (file_uri aus privatem Speicher). Ausgabe nur als signierte URL."
     },
     "file_type": {
       "type": "string",
@@ -72,11 +72,13 @@
     "read": {
       "$or": [
         {
-          "created_by_id": "{{user.id}}"
+          "user_condition": {
+            "role": "admin"
+          }
         },
         {
           "user_condition": {
-            "role": "admin"
+            "role": "user"
           }
         }
       ]

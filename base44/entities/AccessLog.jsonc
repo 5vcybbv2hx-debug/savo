@@ -33,6 +33,10 @@
       ],
       "description": "Typ der Ressource"
     },
+    "employee_id": {
+      "type": "string",
+      "description": "ID des Mitarbeiters, zu dem das Dokument geh\u00f6rt (nur bei EmployeeDocument)"
+    },
     "status": {
       "type": "string",
       "enum": [
