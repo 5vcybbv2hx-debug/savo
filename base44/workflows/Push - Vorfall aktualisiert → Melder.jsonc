@@ -1,0 +1,43 @@
+{
+  "name": "Push: Vorfall aktualisiert \u2192 Melder",
+  "description": "Informiert den Melder, sobald sein Vorfall nachbearbeitet oder abgeschlossen wurde.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "entity",
+      "events": [
+        "update"
+      ],
+      "entity_name": "Incident"
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "incident_status_push",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "notify_reporter": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "onIncidentStatus",
+            "args": {
+              "event_type": "${ .trigger.event_type }",
+              "data": "${ .trigger.data }",
+              "old_data": "${ .trigger.old_data }",
+              "changed_fields": "${ .trigger.changed_fields }"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Melder informieren",
+            "description": "Bei dokumentiert oder abgeschlossen"
+          }
+        }
+      }
+    ]
+  }
+}

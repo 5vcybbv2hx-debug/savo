@@ -1,0 +1,43 @@
+{
+  "name": "Push: Kassenabweichung \u2192 Pierre",
+  "description": "Meldet eine Bargeldabweichung \u00fcber der Schwelle im Tagesabschluss.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "entity",
+      "events": [
+        "update"
+      ],
+      "entity_name": "ClosingSession"
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "closing_cash_check_push",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "check_cash": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "onClosingCashCheck",
+            "args": {
+              "event_type": "${ .trigger.event_type }",
+              "data": "${ .trigger.data }",
+              "old_data": "${ .trigger.old_data }",
+              "changed_fields": "${ .trigger.changed_fields }"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Kasse pr\u00fcfen",
+            "description": "Gez\u00e4hlt gegen erwartet"
+          }
+        }
+      }
+    ]
+  }
+}

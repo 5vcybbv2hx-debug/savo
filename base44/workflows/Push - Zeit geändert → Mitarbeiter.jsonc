@@ -1,0 +1,43 @@
+{
+  "name": "Push: Zeit ge\u00e4ndert \u2192 Mitarbeiter",
+  "description": "Meldet dem Mitarbeiter, wenn sein Zeiteintrag zur\u00fcckgesetzt oder in den Stunden ge\u00e4ndert wurde.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "entity",
+      "events": [
+        "update"
+      ],
+      "entity_name": "TimeEntry"
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "time_entry_changed_push",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "notify_employee": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "onTimeEntryChanged",
+            "args": {
+              "event_type": "${ .trigger.event_type }",
+              "data": "${ .trigger.data }",
+              "old_data": "${ .trigger.old_data }",
+              "changed_fields": "${ .trigger.changed_fields }"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Mitarbeiter informieren",
+            "description": "Nur bei \u00c4nderung oder R\u00fccksetzung"
+          }
+        }
+      }
+    ]
+  }
+}

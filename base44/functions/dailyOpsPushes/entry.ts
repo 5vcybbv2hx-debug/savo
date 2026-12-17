@@ -17,6 +17,7 @@ import { requireAutomationOrAdmin } from '../../shared/functionGuard.ts';
 import {
     berlinToday,
     berlinDatePlus,
+    berlinMinutes,
     weekdayOf,
     formatDE,
     daysBetween,
@@ -52,18 +53,26 @@ Deno.serve(async (req) => {
             const requirements = await db.ShiftRequirement.list();
             const gaps: { date: string; type: string; have: number; need: number }[] = [];
 
-            for (const offset of [0, 1, 2]) {
+            // Ab 20 Uhr ist der laufende Tag durch — dann die nächsten drei Tage prüfen
+            const offsets = berlinMinutes() >= 20 * 60 ? [1, 2, 3] : [0, 1, 2];
+
+            for (const offset of offsets) {
                 const date = berlinDatePlus(offset);
                 const weekday = weekdayOf(date);
                 const shifts = await db.Shift.filter({ date });
+                const staffed = (shifts || []).filter(
+                    (s: any) => s.employee_id && s.status !== 'storniert'
+                );
+
                 for (const req of requirements || []) {
                     if (req.day_of_week !== weekday) continue;
                     const need = Number(req.required_employees) || 0;
                     if (need <= 0) continue;
-                    const have = (shifts || []).filter(
-                        (s: any) => s.shift_type === req.shift_type && s.employee_id && s.status !== 'storniert'
-                    ).length;
-                    if (have < need) gaps.push({ date, type: req.shift_type, have, need });
+                    // Der Bedarf gilt pro Tag; ist eine Schichtart hinterlegt, zählt nur diese
+                    const have = req.shift_type
+                        ? staffed.filter((s: any) => s.shift_type === req.shift_type).length
+                        : staffed.length;
+                    if (have < need) gaps.push({ date, type: req.shift_type || 'Team', have, need });
                 }
             }
 
