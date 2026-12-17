@@ -11,6 +11,11 @@ import {
     Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+    AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+    AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Trash2 } from 'lucide-react';
 import { format, parseISO, endOfMonth } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { toast } from 'sonner';
@@ -62,6 +67,7 @@ export default function MissingTimeEntriesCard({ month }) {
     });
 
     const [selectedShift, setSelectedShift] = useState(null);
+    const [cancelTarget, setCancelTarget] = useState(null);
     const [form, setForm] = useState({
         start_time: '', end_time: '', break_minutes: 0, total_hours: 0, notes: '', status: 'genehmigt',
     });
@@ -77,6 +83,7 @@ export default function MissingTimeEntriesCard({ month }) {
         return (shifts || [])
             .filter((shift) => shift?.date && shift.date.startsWith(month) && shift.date < today)
             .filter((shift) => !booked.has(`${shift.employee_id}|${shift.date}`))
+            .filter((shift) => shift.status !== 'storniert')
             .sort((a, b) => (a.date < b.date ? 1 : -1));
     }, [shifts, entries, month, today]);
 
@@ -107,6 +114,23 @@ export default function MissingTimeEntriesCard({ month }) {
             toast.success('Zeit aus Schichtplan nachgetragen');
             setSelectedShift(null);
         },
+    });
+
+    // Spontan frei: Schicht stornieren, keine Stunden buchen
+    const cancelMutation = useMutation({
+        mutationFn: (shift) => {
+            const note = `spontan frei, von Pierre freigegeben am ${format(new Date(), 'dd.MM.yyyy')}`;
+            return base44.entities.Shift.update(shift.id, {
+                status: 'storniert',
+                notes: [shift.notes, note].filter(Boolean).join(' · '),
+            });
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['missing-shifts', month] });
+            queryClient.invalidateQueries({ queryKey: ['shifts'] });
+            toast.success('Schicht storniert');
+        },
+        onError: () => toast.error('Schicht konnte nicht storniert werden'),
     });
 
     const handleSave = () => {
@@ -154,14 +178,26 @@ export default function MissingTimeEntriesCard({ month }) {
                                         {format(parseISO(shift.date), 'dd.MM.', { locale: de })} · {clock(shift.start_time)}–{clock(shift.end_time)}
                                     </p>
                                 </div>
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    className="h-8 text-xs shrink-0"
-                                    onClick={() => openDialog(shift)}
-                                >
-                                    Übernehmen
-                                </Button>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        className="h-8 text-xs"
+                                        onClick={() => openDialog(shift)}
+                                    >
+                                        Übernehmen
+                                    </Button>
+                                    <Button
+                                        size="icon"
+                                        variant="ghost"
+                                        className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                                        title="Frei gegeben"
+                                        aria-label="Frei gegeben"
+                                        onClick={() => setCancelTarget(shift)}
+                                    >
+                                        <Trash2 className="w-4 h-4" />
+                                    </Button>
+                                </div>
                             </div>
                         );
                     })}
@@ -254,6 +290,26 @@ export default function MissingTimeEntriesCard({ month }) {
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+
+            <AlertDialog open={!!cancelTarget} onOpenChange={(open) => { if (!open) setCancelTarget(null); }}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Schicht stornieren?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Person hat spontan frei bekommen. Die Schicht bleibt im Schichtplan als storniert sichtbar, es werden keine Stunden gebucht.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Abbrechen</AlertDialogCancel>
+                        <AlertDialogAction
+                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                            onClick={() => { cancelMutation.mutate(cancelTarget); setCancelTarget(null); }}
+                        >
+                            Stornieren
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </Card>
     );
 }

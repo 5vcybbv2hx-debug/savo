@@ -48,6 +48,19 @@
       "type": "boolean",
       "default": false,
       "description": "Erinnerungs-Push f\u00fcrs Einstempeln wurde gesendet"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "geplant",
+        "storniert"
+      ],
+      "enumColors": [
+        "green",
+        "gray"
+      ],
+      "default": "geplant",
+      "description": "Schichtstatus \u2014 storniert bleibt im Schichtplan sichtbar, gilt aber nicht als fehlender Stempel."
     }
   },
   "required": [
