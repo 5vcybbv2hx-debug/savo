@@ -49,6 +49,7 @@ import ExternalJobs from './pages/ExternalJobs';
 import Vouchers from './pages/Vouchers';
 import ReserviertSchilder from './pages/ReserviertSchilder';
 import Reibung from './pages/Reibung';
+import Notifications from './pages/Notifications';
 
 const { Pages, CorePages, SpecialPagesWithLayout, PublicPages, Layout, mainPage } = pagesConfig;
 const mainPageKey = mainPage ?? Object.keys(Pages)[0];
@@ -266,6 +267,18 @@ const AuthenticatedApp = () => {
       <Route path="/Vouchers" element={
         <LayoutWrapper currentPageName="Vouchers">
           <Vouchers />
+        </LayoutWrapper>
+      } />
+
+      {/* Benachrichtigungen — für alle Rollen (auch Ziel von Push-Deep-Links) */}
+      <Route path="/Notifications" element={
+        <LayoutWrapper currentPageName="Notifications">
+          <Notifications />
+        </LayoutWrapper>
+      } />
+      <Route path="/notifications" element={
+        <LayoutWrapper currentPageName="Notifications">
+          <Notifications />
         </LayoutWrapper>
       } />
 

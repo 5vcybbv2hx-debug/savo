@@ -241,6 +241,7 @@ export async function pushPeople(base44: any, employeeIds: (string | null | unde
                 title: opts.title,
                 message: opts.message,
                 related_id: opts.relatedId || '',
+                url: opts.route || '',
                 recipient_id: id,
                 read_by: [],
             });

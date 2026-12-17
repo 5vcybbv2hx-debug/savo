@@ -7,7 +7,7 @@ import { PullToRefresh } from '@/components/ui/pull-to-refresh';
 import { useQueryClient, useQuery } from '@tanstack/react-query';
 import { haptics } from '@/components/utils/haptics';
 import { toast } from 'sonner';
-import { ArrowLeft, LogOut, Search, Settings, PanelLeftClose, PanelLeftOpen, Pin, PinOff } from 'lucide-react';
+import { ArrowLeft, LogOut, Search, Settings, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Bell } from 'lucide-react';
 import { mainNavigation, additionalPages, tabPages, allPages } from '@/components/navigation/navigationConfig';
 import { sidebarPages } from '@/components/navigation/sidebarConfig';
 // Kurzbeschreibungen der Hub-Bereiche für den mobilen Mehr-Drawer
@@ -17,6 +17,7 @@ const HUB_DESCRIPTIONS = {
     BetriebHub: 'Gäste, Aufgaben & Betrieb',
     Warehouse: 'Bestand, Bestellung & Inventur',
     Settings: 'App, Profil & Daten',
+    Notifications: 'Alle Meldungen',
 };
 
 import { useActiveNavigation } from '@/components/navigation/useActiveNavigation';
@@ -574,7 +575,19 @@ export default function Layout({ children, currentPageName }) {
                                     <p className="text-sm text-muted-foreground py-6 text-center">Keine Treffer für „{menuSearch.trim()}“</p>
                                 )}
                             </div>
-                        ) : leanNav ? null : (
+                        ) : leanNav ? (
+                            <Link
+                                to={createPageUrl('Notifications')}
+                                onClick={() => { haptics.selection(); setSettingsOpen(false); }}
+                                className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-secondary/60 active:bg-secondary transition-colors"
+                            >
+                                <Bell className="w-4 h-4 text-muted-foreground shrink-0" />
+                                <span className="text-sm font-medium text-foreground flex-1">Benachrichtigungen</span>
+                                {unreadNotifCount > 0 && (
+                                    <span className="text-[11px] font-semibold text-primary">{unreadNotifCount}</span>
+                                )}
+                            </Link>
+                        ) : (
                             <div className="space-y-1.5">
                                 {hubItems.map(item => {
                                     const pinned = isPinned(item.page);

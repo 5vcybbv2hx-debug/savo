@@ -46,6 +46,10 @@
       "type": "string",
       "description": "ID des zugeh\u00f6rigen Objekts"
     },
+    "url": {
+      "type": "string",
+      "description": "Zielseite beim Klick, z.B. /MyShifts (leer = kein Sprungziel)"
+    },
     "recipient_id": {
       "type": "string",
       "description": "Employee-ID des Empf\u00e4ngers (leer = globale Nachricht an alle)"
