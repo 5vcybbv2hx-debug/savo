@@ -23,7 +23,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
     Camera, Upload, Sparkles, Receipt, Trash2, ExternalLink,
-    Plus, Search, X, ChevronLeft, ChevronRight, ImageOff, Pencil, AlertCircle, Files, RefreshCw, BarChart3
+    Plus, Search, X, ChevronLeft, ChevronRight, ImageOff, Pencil, AlertCircle, Files, RefreshCw, BarChart3, Printer
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { format, subMonths, addMonths } from 'date-fns';
@@ -41,6 +41,9 @@ import {
     buildLineDecisions, isExpenseReceipt, kindLabel, lineUnitsPerPack,
     parseReceiptMeta, receiptTypeForKind, withReceiptMeta,
 } from '@/lib/receiptMeta';
+import { linesFromDecisions, loadReceiptLines, saveReceiptLines } from '@/lib/receiptLines';
+import { downloadReceiptPdf } from '@/lib/receiptPdf';
+import { loadCompanyInfoRecords } from '@/lib/companyInfo';
 
 // ── Konstanten ────────────────────────────────────────────────────────────────
 const TAX_RATES = ['0', '7', '19'];
@@ -313,6 +316,7 @@ export default function AccountingReceipts() {
     const [editOpen,      setEditOpen]      = useState(false);
     const [deleteTarget,  setDeleteTarget]  = useState(null);
     const [selected,      setSelected]      = useState(null);
+    const [storedLines,   setStoredLines]   = useState(null);
     const [editData,      setEditData]      = useState({});
     const [uploading,     setUploading]     = useState(false);
     const [aiProcessing,  setAiProcessing]  = useState(false);
@@ -485,6 +489,7 @@ export default function AccountingReceipts() {
         mutationFn: async ({ receipt, decisions, pageList }) => {
             const created = await base44.entities.AccountingReceipt.create(receipt);
             await createPageDocuments(created, pageList);
+            await saveReceiptLines(created, decisions);
             await applyPriceUpdates(decisions, receipt);
             return created;
         },
@@ -519,6 +524,7 @@ export default function AccountingReceipts() {
     const saveDraftMutation = useMutation({
         mutationFn: async ({ id, payload, decisions }) => {
             const updated = await base44.entities.AccountingReceipt.update(id, payload);
+            await saveReceiptLines(updated, decisions);
             await applyPriceUpdates(decisions, payload);
             return updated;
         },
@@ -862,7 +868,9 @@ Bei Lieferscheinen (receipt_type "lieferschein") alle Preisfelder leer lassen.`,
             energy_fee: meta.energy_fee,
             discount_total: meta.discount_total,
         });
+        setStoredLines(null);
         setEditOpen(true);
+        loadReceiptLines(receipt.id).then(setStoredLines).catch(() => {});
     };
 
     const handleSaveNew = () => {
@@ -893,6 +901,22 @@ Bei Lieferscheinen (receipt_type "lieferschein") alle Preisfelder leer lassen.`,
         setDraftPages(docs);
     };
 
+    // Auslesen für einen gespeicherten Beleg öffnen — inklusive erster Seite,
+    // damit die Positionen nachträglich am Beleg landen.
+    const openExtractionFor = async receipt => {
+        setSelected(null);
+        setDraft(receipt);
+        setEditData({ ...receipt, kind: parseReceiptMeta(receipt).kind });
+        setExtractState('idle');
+        setStep('pages');
+        setUploadOpen(true);
+        const docs = await loadDraftPages(receipt);
+        const own = receipt.file_url
+            ? [{ id: 'main', file_url: receipt.file_url, name: 'Seite 1' }]
+            : [];
+        setDraftPages([...own, ...docs]);
+    };
+
     // Bild → gleicher Zuschnitt-Schritt, PDF → direkt als Seite
     const handlePickedFile = file => {
         if (!file) return;
@@ -910,6 +934,21 @@ Bei Lieferscheinen (receipt_type "lieferschein") alle Preisfelder leer lassen.`,
                 notes: withReceiptMeta(editData.notes, editData),
             }
         });
+    };
+
+    // ── PDF ───────────────────────────────────────────────────────────────────
+    const printReceipt = async (receipt, lines) => {
+        const company = await loadCompanyInfoRecords().then(rows => rows[0]).catch(() => null);
+        await downloadReceiptPdf(receipt, lines, company);
+    };
+
+    const printStoredPdf = () => {
+        if (!selected) return;
+        printReceipt(selected, storedLines || []);
+    };
+
+    const printDraftPdf = () => {
+        printReceipt(editData, linesFromDecisions(editData, lineDecisions));
     };
 
     if (!permissions.canViewAccounting) {
@@ -1123,6 +1162,12 @@ Bei Lieferscheinen (receipt_type "lieferschein") alle Preisfelder leer lassen.`,
                             <Button variant="outline" onClick={resetNewReceipt}>
                                 Abbrechen
                             </Button>
+                            {lineDecisions.length > 0 && (
+                                <Button variant="outline" onClick={printDraftPdf}
+                                    title="Beleg als PDF drucken" className="px-3">
+                                    <Printer className="w-4 h-4" />
+                                </Button>
+                            )}
                             <Button onClick={handleSaveNew}
                                 disabled={createMutation.isPending || saveDraftMutation.isPending}
                                 className="bg-status-warn/70 hover:bg-status-warn/70 text-white flex-1">
@@ -1155,12 +1200,24 @@ Bei Lieferscheinen (receipt_type "lieferschein") alle Preisfelder leer lassen.`,
                             </div>
                         )}
                         <ReceiptForm data={editData} onChange={setEditData} duplicate={duplicateReceipt} />
+                        {storedLines?.length === 0 && selected?.file_url && (
+                            <button
+                                onClick={() => { setEditOpen(false); openExtractionFor(selected); }}
+                                className="ghost-link"
+                            >
+                                <Sparkles className="w-3.5 h-3.5" /> Positionen auslesen
+                            </button>
+                        )}
                     </div>
                     <DialogFooter className="gap-2 flex-row">
                         <Button variant="outline" size="sm"
                             onClick={() => setDeleteTarget(selected?.id)}
                             className="text-destructive border-destructive/30 hover:bg-destructive/10 h-9">
                             <Trash2 className="w-3.5 h-3.5 mr-1.5" />Löschen
+                        </Button>
+                        <Button variant="outline" size="sm" onClick={printStoredPdf}
+                            title="Beleg als PDF drucken" className="h-9 px-3">
+                            <Printer className="w-3.5 h-3.5" />
                         </Button>
                         <Button onClick={handleSaveEdit}
                             disabled={updateMutation.isPending}

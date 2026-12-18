@@ -47,7 +47,7 @@ const INK = [30, 30, 32];           // Haupttext (kein reines Schwarz — wirkt 
 
 // Lädt ein Bild und liefert Data-URL + Originalmaße, damit das Seitenverhältnis
 // beim Platzieren im PDF exakt erhalten bleibt (kein Verzerren/Quetschen).
-async function loadImageWithSize(url) {
+export async function loadImageWithSize(url) {
     return new Promise((resolve) => {
         const img = new Image();
         img.crossOrigin = 'anonymous';
