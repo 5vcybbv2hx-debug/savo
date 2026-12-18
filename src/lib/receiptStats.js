@@ -20,13 +20,46 @@ export const lineNet = line => num(line?.line_net);
 export const isDeposit = line => !!line?.is_deposit;
 export const isGoods = line => !line?.is_deposit && !line?.is_non_goods;
 
-/** Netto-Preis je Einzeleinheit — bei Gebinden über unit_size umgerechnet. */
+/** Gebindegröße einer Position — 1,0 = Einzelstück. */
+export const unitSize = line => {
+    const size = Number(line?.unit_size);
+    return Number.isFinite(size) && size > 0 ? size : 1;
+};
+
+/**
+ * Netto-Preis je Einzeleinheit: immer unit_price_net ÷ unit_size.
+ * Nie line_net ÷ quantity — sonst werden Gebinde und Einzelstücke gemischt.
+ */
 export function baseUnitPrice(line) {
     const price = Number(line?.unit_price_net);
     if (!Number.isFinite(price) || price <= 0) return null;
-    const size = Number(line?.unit_size);
-    return size > 0 ? price / size : price;
+    return price / unitSize(line);
 }
+
+/** Einheit der Belegzeile (Kürzel vom Lieferanten, z. B. KI, NE, ST, Ka). */
+export const lineUnit = line => String(line?.unit || '').trim() || 'St';
+
+/**
+ * Einheiten, bei denen unit_size ein Gewicht in Kilogramm ist.
+ * Getränkegebinde (Ka, Fl, Do, Fa, Ba …) tragen dort Liter und bleiben außen vor.
+ */
+const WEIGHT_UNITS = new Set(['kg', 'KI', 'Kt', 'KT', 'KS', 'NE', 'PG', 'ST', 'St', 'Gl', 'GL']);
+
+export const isWeightLine = line => WEIGHT_UNITS.has(lineUnit(line)) && Number(line?.unit_size) > 0;
+
+/** Netto-Preis je kg: line_net ÷ (quantity × unit_size) — nur bei Gewichtsgebinden. */
+export function pricePerKg(line) {
+    if (!isWeightLine(line)) return null;
+    const quantity = num(line?.quantity);
+    const size = Number(line?.unit_size);
+    if (!(quantity > 0) || !(size > 0)) return null;
+    const total = lineNet(line) > 0 ? lineNet(line) : num(line?.unit_price_net) * quantity;
+    if (!(total > 0)) return null;
+    return total / (quantity * size);
+}
+
+/** Ab dieser Veränderung gilt ein Sprung als Ausreißer (Einheit prüfen). */
+export const OUTLIER_PCT = 50;
 
 /** Schlüssel einer Position: Artikel-ID, sonst die Belegbezeichnung. */
 export function articleKey(line) {
@@ -149,19 +182,33 @@ export function articleIndex(lines = []) {
         .sort((a, b) => b.last_date.localeCompare(a.last_date));
 }
 
-/** Preisverlauf je Einheit für einen Artikel. */
-export function priceSeries(lines = [], key) {
+/** Kennung einer Preisgruppe: gleicher Lieferant und gleiche Einheit. */
+export const priceGroupId = line => `${supplierOf(line)}|${lineUnit(line)}`;
+
+/**
+ * Preisverläufe je Artikel — getrennt nach Lieferant und Einheit.
+ * Eine Edeka-Position (Stück) läuft nie gegen eine Metro-Position (Kiste).
+ */
+export function priceGroups(lines = [], key) {
     if (!key) return [];
-    return lines
-        .filter(line => isGoods(line) && articleKey(line) === key)
-        .map(line => ({
-            date: String(line.receipt_date || ''),
-            price: baseUnitPrice(line),
-            supplier: supplierOf(line),
-        }))
-        .filter(point => point.date && point.price != null)
-        .sort((a, b) => a.date.localeCompare(b.date))
-        .map(point => ({ ...point, price: round4(point.price) }));
+    const map = new Map();
+
+    lines.filter(line => isGoods(line) && articleKey(line) === key).forEach(line => {
+        const price = baseUnitPrice(line);
+        const date = String(line.receipt_date || '');
+        if (price == null || !date) return;
+        const id = priceGroupId(line);
+        const entry = map.get(id) || { id, supplier: supplierOf(line), unit: lineUnit(line), points: [] };
+        entry.points.push({ date, price: round4(price), supplier: supplierOf(line) });
+        map.set(id, entry);
+    });
+
+    return [...map.values()]
+        .map(entry => {
+            const series = entry.points.sort((a, b) => a.date.localeCompare(b.date));
+            return { ...entry, series, change: priceChange(series) };
+        })
+        .sort((a, b) => b.series.length - a.series.length || a.supplier.localeCompare(b.supplier));
 }
 
 /** Veränderung des letzten gegenüber dem ersten Preis in Prozent. */
@@ -170,26 +217,66 @@ export function priceChange(series = []) {
     const first = series[0];
     const last = series[series.length - 1];
     if (!first.price) return null;
+    const pct = round2(((last.price - first.price) / first.price) * 100);
     return {
-        pct: round2(((last.price - first.price) / first.price) * 100),
+        pct,
         first: first.price,
         last: last.price,
         firstDate: first.date,
         lastDate: last.date,
+        outlier: Math.abs(pct) > OUTLIER_PCT,
     };
 }
 
-/** Artikel, deren Preis je Einheit um mehr als `threshold` Prozent gestiegen ist. */
+/**
+ * Preissprünge über `threshold` Prozent — je Lieferant und Einheit gerechnet.
+ * Sprünge über 50 % sind meist eine falsche Einheit und werden als Ausreißer markiert.
+ */
 export function priceIncreases(lines = [], threshold = 10) {
     return articleIndex(lines)
-        .map(article => {
-            const change = priceChange(priceSeries(lines, article.key));
-            return change && change.pct > threshold
-                ? { key: article.key, name: article.name, ...change }
-                : null;
+        .flatMap(article => priceGroups(lines, article.key)
+            .map(group => {
+                const change = group.change;
+                if (!change || change.pct <= threshold) return null;
+                return {
+                    key: `${article.key}::${group.id}`,
+                    articleKey: article.key,
+                    groupId: group.id,
+                    name: article.name,
+                    supplier: group.supplier,
+                    unit: group.unit,
+                    ...change,
+                };
+            })
+            .filter(Boolean))
+        .sort((a, b) => Number(a.outlier) - Number(b.outlier) || b.pct - a.pct);
+}
+
+/**
+ * Vergleichsbasis zwischen Lieferanten: Preis je kg (nur Gewichtsgebinde).
+ * Je Lieferant der letzte bekannte Kilopreis samt Veränderung.
+ */
+export function kgComparison(lines = [], key) {
+    if (!key) return [];
+    const map = new Map();
+
+    lines.filter(line => isGoods(line) && articleKey(line) === key).forEach(line => {
+        const perKg = pricePerKg(line);
+        const date = String(line.receipt_date || '');
+        if (perKg == null || !date) return;
+        const supplier = supplierOf(line);
+        const entry = map.get(supplier) || { supplier, points: [] };
+        entry.points.push({ date, price: round4(perKg) });
+        map.set(supplier, entry);
+    });
+
+    return [...map.values()]
+        .map(entry => {
+            const points = entry.points.sort((a, b) => a.date.localeCompare(b.date));
+            const last = points[points.length - 1];
+            return { supplier: entry.supplier, points, price: last.price, date: last.date, change: priceChange(points) };
         })
-        .filter(Boolean)
-        .sort((a, b) => b.pct - a.pct);
+        .sort((a, b) => a.price - b.price);
 }
 
 /** Artikel, die bei mehreren Lieferanten gekauft wurden — mit günstigstem Preis. */
