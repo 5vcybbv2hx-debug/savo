@@ -1,0 +1,123 @@
+{
+  "name": "ReceiptLine",
+  "type": "object",
+  "properties": {
+    "receipt_id": {
+      "type": "string",
+      "description": "Verweis auf AccountingReceipt.id"
+    },
+    "receipt_number": {
+      "type": "string",
+      "description": "Belegnummer (Kopie f\u00fcr die Auswertung)"
+    },
+    "receipt_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Belegdatum"
+    },
+    "supplier_name": {
+      "type": "string",
+      "description": "Lieferant / Absender"
+    },
+    "supplier_article_no": {
+      "type": "string",
+      "description": "Artikelnummer beim Lieferanten"
+    },
+    "description": {
+      "type": "string",
+      "description": "Bezeichnung auf dem Beleg"
+    },
+    "article_id": {
+      "type": "string",
+      "description": "Verkn\u00fcpfter Artikel (Article.id) \u2014 leer = noch offen"
+    },
+    "group": {
+      "type": "string",
+      "description": "Warengruppe, z. B. Obst & Gem\u00fcse, Wurst, AFG, Tabakwaren, Drogerie, Kostenartikel"
+    },
+    "quantity": {
+      "type": "number",
+      "description": "Menge"
+    },
+    "unit": {
+      "type": "string",
+      "description": "Einheit (Kasten, Flasche, kg \u2026)"
+    },
+    "unit_size": {
+      "type": "number",
+      "description": "Einheiten je Gebinde, z. B. 24 f\u00fcr einen Kasten"
+    },
+    "unit_price_net": {
+      "type": "number",
+      "description": "Nettopreis je Einheit (Gebinde)"
+    },
+    "line_net": {
+      "type": "number",
+      "description": "Nettobetrag der Position"
+    },
+    "tax_rate": {
+      "type": "number",
+      "description": "Steuersatz %"
+    },
+    "is_deposit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Pfand / Leergut \u2014 z\u00e4hlt nie zum Wareneinsatz"
+    },
+    "is_non_goods": {
+      "type": "boolean",
+      "default": false,
+      "description": "Tabak, Durchlaufposten, Drogerie \u2014 nicht Wareneinsatz"
+    },
+    "match_status": {
+      "type": "string",
+      "enum": [
+        "zugeordnet",
+        "offen",
+        "nicht_unser_artikel"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "gray"
+      ],
+      "default": "offen",
+      "description": "Zuordnung zum Artikelstamm"
+    }
+  },
+  "required": [
+    "receipt_id"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "update": null,
+    "delete": null
+  }
+}

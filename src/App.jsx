@@ -20,6 +20,7 @@ import EventLanding from './pages/EventLanding';
 import AccountingDashboard from './pages/AccountingDashboard';
 import AccountingCashbook from './pages/AccountingCashbook';
 import AccountingReceipts from './pages/AccountingReceipts';
+import AccountingReceiptStats from './pages/AccountingReceiptStats';
 import AccountingPayables from './pages/AccountingPayables';
 import AccountingExport from './pages/AccountingExport';
 import ExternalBusiness from './pages/ExternalBusiness';
@@ -286,6 +287,7 @@ const AuthenticatedApp = () => {
       <Route path="/AccountingDashboard" element={<LayoutWrapper currentPageName="AccountingDashboard"><RoleGuard permission="canViewAccounting"><AccountingDashboard /></RoleGuard></LayoutWrapper>} />
       <Route path="/AccountingCashbook" element={<LayoutWrapper currentPageName="AccountingCashbook"><RoleGuard permission="canViewAccountingCashbook"><AccountingCashbook /></RoleGuard></LayoutWrapper>} />
       <Route path="/AccountingReceipts" element={<LayoutWrapper currentPageName="AccountingReceipts"><RoleGuard permission="canViewAccountingReceipts"><AccountingReceipts /></RoleGuard></LayoutWrapper>} />
+      <Route path="/AccountingReceiptStats" element={<LayoutWrapper currentPageName="AccountingReceiptStats"><RoleGuard permission="canViewAccountingCashbook"><AccountingReceiptStats /></RoleGuard></LayoutWrapper>} />
       <Route path="/AccountingPayables" element={<LayoutWrapper currentPageName="AccountingPayables"><RoleGuard permission="canViewAccountingCreditors"><AccountingPayables /></RoleGuard></LayoutWrapper>} />
       <Route path="/AccountingCreditors" element={<Navigate to="/AccountingPayables" replace />} />
       <Route path="/ExternalBusiness" element={<LayoutWrapper currentPageName="ExternalBusiness"><RoleGuard permission="canViewAccounting"><ExternalBusiness /></RoleGuard></LayoutWrapper>} />

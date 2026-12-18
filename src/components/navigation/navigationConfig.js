@@ -41,6 +41,7 @@ export const tabPages = [
     { page: 'Wusa',           name: 'Wurstsalat',        icon: Utensils,      permission: 'canViewDashboard' },
     { page: 'DrinkMenu',      name: 'Getränkekarte',      icon: Wine,          permission: 'canViewDrinkMenu' },
     { page: 'AccountingDashboard', name: 'Buchhaltung',   icon: Calculator,    permission: 'canViewAccounting' },
+    { page: 'AccountingReceiptStats', name: 'Belege-Statistik', icon: BarChart3, permission: 'canViewAccountingCashbook' },
     { page: 'Employees',      name: 'Mitarbeiter',        icon: Users,         permission: 'canViewEmployees' },
     { page: 'Calendar',       name: 'Schichtplan',        icon: Calendar,      permission: 'canViewShifts' },
     { page: 'TimeManagement', name: 'Zeiterfassung',      icon: Clock,         permission: 'canViewOwnTimeEntries' },

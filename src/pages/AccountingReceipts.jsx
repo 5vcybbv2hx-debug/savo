@@ -23,8 +23,9 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
     Camera, Upload, Sparkles, Receipt, Trash2, ExternalLink,
-    Plus, Search, X, ChevronLeft, ChevronRight, ImageOff, Pencil, AlertCircle, Files, RefreshCw
+    Plus, Search, X, ChevronLeft, ChevronRight, ImageOff, Pencil, AlertCircle, Files, RefreshCw, BarChart3
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { format, subMonths, addMonths } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { toast } from 'sonner';
@@ -944,6 +945,23 @@ Bei Lieferscheinen (receipt_type "lieferschein") alle Preisfelder leer lassen.`,
                         </Button>
                     </div>
                 </div>
+
+                {/* ── Einstieg Statistik ───────────────────────────────────── */}
+                {permissions.canViewAccountingCashbook && (
+                    <Link
+                        to="/AccountingReceiptStats"
+                        className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 transition-colors hover:border-primary/40"
+                    >
+                        <span className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                            <BarChart3 className="w-4 h-4" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                            <span className="block text-[13.5px] font-medium text-foreground">Statistik</span>
+                            <span className="block text-[11px] text-muted-foreground truncate">Wareneinsatz, Preise, Lieferanten, Pfand</span>
+                        </span>
+                        <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
+                    </Link>
+                )}
 
                 {/* ── Monatsnavigation + Summe ─────────────────────────────── */}
                 <div className="flex items-center justify-between">

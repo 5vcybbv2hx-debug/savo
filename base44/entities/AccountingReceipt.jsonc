@@ -37,6 +37,14 @@
       "type": "number",
       "description": "Nettobetrag"
     },
+    "deposit_net": {
+      "type": "number",
+      "description": "Leergut netto (Pfandanteil des Belegs)"
+    },
+    "goods_net": {
+      "type": "number",
+      "description": "Warenwert netto (ohne Pfand und ohne Nicht-Ware)"
+    },
     "tax_rate": {
       "type": "number",
       "description": "Steuersatz %"
