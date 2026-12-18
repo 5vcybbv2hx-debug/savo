@@ -23,7 +23,7 @@ const toneBar = {
     over: 'bg-destructive',
 };
 
-const useMonthEntries = (month, key, enabled = true) => {
+export const useMonthEntries = (month, key, enabled = true) => {
     const { from, to } = monthRange(month);
     return useQuery({
         queryKey: key,

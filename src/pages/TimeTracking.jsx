@@ -32,7 +32,7 @@ import { findDuplicates, describeDuplicate } from '@/lib/timeEntryDuplicates';
 import { usePayroll } from '@/lib/payroll';
 import { cleanEmployeeName, employeeNameOf, withEmployeeName } from '@/lib/employeeName';
 import MonthlyReportExport from '@/components/timetracking/MonthlyReportExport';
-import { MinijobTeamSummary } from '@/components/timetracking/MinijobLimitCards';
+import MinijobLimitBoard from '@/components/timetracking/MinijobLimitBoard';
 import PayrollReportSender from '@/components/reports/PayrollReportSender';
 import { validateArbZG, formatWarnings } from '@/components/timetracking/ArbZGValidator';
 import { fetchUntilDateCovered } from '@/lib/adaptiveFetch';
@@ -850,9 +850,6 @@ export default function TimeTracking() {
                             <span className="text-[11.5px] text-muted-foreground">Stunden ohne Umsatz (Zuverdienst)</span>
                             <span className="text-[13px] font-semibold text-foreground tabular-nums">{taskHours.toFixed(1)}h</span>
                         </div>
-                        {permissions.isManager && permissions.canViewMinijob && (
-                            <MinijobTeamSummary month={format(selectedMonth, 'yyyy-MM')} />
-                        )}
                     </details>
                 )}
 
@@ -896,6 +893,11 @@ export default function TimeTracking() {
                         </div>
                     )}
                 </div>
+
+                {/* ── MINIJOB-GRENZE ─────────────────────────────────────────── */}
+                {permissions.canViewMinijob && (
+                    <MinijobLimitBoard month={format(selectedMonth, 'yyyy-MM')} />
+                )}
 
                 {/* ── FILTER — nur für Manager ───────────────────────────────── */}
                 {permissions.isManager && (
