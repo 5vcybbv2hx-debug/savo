@@ -6,6 +6,7 @@
  */
 import { base44 } from '@/api/base44Client';
 import { lineUnitsPerPack, lineUnitPriceNet, NON_ARTICLE_KINDS } from '@/lib/receiptMeta';
+import { rememberSupplierArticleName } from '@/lib/supplierArticleNames';
 
 const round2 = n => Math.round((Number(n) || 0) * 100) / 100;
 const key = s => String(s || '').toLowerCase().trim();
@@ -76,4 +77,11 @@ export async function saveReceiptLines(receipt, decisions = []) {
         await base44.entities.ReceiptLine.deleteMany({ receipt_id: receipt.id });
     }
     await base44.entities.ReceiptLine.bulkCreate(merged);
+
+    // Manuell zugeordnete Positionen: abweichende Lieferantenbezeichnung am Artikel merken
+    const manual = (decisions || []).filter(d => d.article_id && d.match_source === 'manuell');
+    for (const decision of manual) {
+        const article = await base44.entities.Article.get(decision.article_id);
+        if (article) await rememberSupplierArticleName(article, decision.line, receipt?.supplier_name);
+    }
 }

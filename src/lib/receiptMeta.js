@@ -67,8 +67,8 @@ export function parseReceiptMeta(receipt) {
 export const isExpenseReceipt = receipt => parseReceiptMeta(receipt).kind !== 'lieferschein';
 
 // ── Artikelabgleich ────────────────────────────────────────────────────────────
-const normalize = s => String(s || '').toLowerCase().replace(/[^0-9a-zäöü]+/g, ' ').trim();
-const compact = s => normalize(s).replace(/\s+/g, '');
+export const normalizeName = s => String(s || '').toLowerCase().replace(/[^0-9a-zäöü]+/g, ' ').trim();
+const compact = s => normalizeName(s).replace(/\s+/g, '');
 
 /**
  * Artikelnummern eines Lieferanten als Einzelnummern.
@@ -82,8 +82,8 @@ const splitNumbers = value => (Array.isArray(value) ? value : [value])
 
 function supplierNumbers(article, supplierName) {
     const map = article.supplier_article_numbers || {};
-    const wanted = normalize(supplierName);
-    const ownKey = Object.keys(map).find(key => normalize(key) === wanted);
+    const wanted = normalizeName(supplierName);
+    const ownKey = Object.keys(map).find(key => normalizeName(key) === wanted);
     const out = [];
     Object.entries(map).forEach(([key, value]) => {
         splitNumbers(value).forEach((num, index) => {
@@ -92,6 +92,22 @@ function supplierNumbers(article, supplierName) {
     });
     // Hauptnummern zuerst, damit ein Haupttreffer einen Alternativtreffer schlägt
     return out.sort((a, b) => Number(b.primary) - Number(a.primary));
+}
+
+/**
+ * Beim Lieferanten hinterlegte Artikelbezeichnungen.
+ * Der Lieferant des Belegs steht vorn, damit er gleichnamige Einträge schlägt.
+ */
+function supplierNames(article, supplierName) {
+    const wanted = normalizeName(supplierName);
+    const details = Array.isArray(article.supplier_details) ? article.supplier_details : [];
+    return details
+        .map(entry => ({
+            name: normalizeName(entry?.supplier_article_name),
+            own: !!wanted && normalizeName(entry?.supplier_name) === wanted,
+        }))
+        .filter(entry => entry.name.length > 0)
+        .sort((a, b) => Number(b.own) - Number(a.own));
 }
 
 export function matchArticleForLine(line, articles, supplierName) {
@@ -103,16 +119,26 @@ export function matchArticleForLine(line, articles, supplierName) {
             return { article: byNumber, source: hit?.primary ? 'artikelnummer' : 'artikelnummer_alternativ' };
         }
     }
-    const name = normalize(line?.description);
-    if (name.length >= 3) {
-        const exact = articles.find(a => normalize(a.name) === name);
-        if (exact) return { article: exact, source: 'name' };
-        const loose = articles.find(a => {
-            const articleName = normalize(a.name);
-            return articleName.length >= 5 && (name.includes(articleName) || articleName.includes(name));
-        });
-        if (loose) return { article: loose, source: 'name' };
-    }
+
+    const name = normalizeName(line?.description);
+    if (name.length < 3) return null;
+
+    // Lieferantenbezeichnung: so heißt der Artikel auf der Lieferantenrechnung
+    const bySupplierName = articles.find(a => supplierNames(a, supplierName).some(n => n.name === name));
+    if (bySupplierName) return { article: bySupplierName, source: 'lieferantenbezeichnung' };
+
+    const bySupplierNameLoose = articles.find(a => supplierNames(a, supplierName).some(n => (
+        n.name.length >= 5 && (name.includes(n.name) || n.name.includes(name))
+    )));
+    if (bySupplierNameLoose) return { article: bySupplierNameLoose, source: 'lieferantenbezeichnung' };
+
+    const exact = articles.find(a => normalizeName(a.name) === name);
+    if (exact) return { article: exact, source: 'name' };
+    const loose = articles.find(a => {
+        const articleName = normalizeName(a.name);
+        return articleName.length >= 5 && (name.includes(articleName) || articleName.includes(name));
+    });
+    if (loose) return { article: loose, source: 'name' };
     return null;
 }
 

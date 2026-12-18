@@ -51,6 +51,10 @@
             "type": "string",
             "description": "Art.-Nr. beim Lieferanten"
           },
+          "supplier_article_name": {
+            "type": "string",
+            "description": "Artikelbezeichnung beim Lieferanten (optional) \u2014 so hei\u00dft der Artikel auf der Lieferantenrechnung"
+          },
           "notes": {
             "type": "string",
             "description": "Lieferanten-Notiz"

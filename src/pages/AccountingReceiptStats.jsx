@@ -17,6 +17,7 @@ import SupplierComparison from '@/components/accounting/receipt-stats/SupplierCo
 import DepositBalance from '@/components/accounting/receipt-stats/DepositBalance';
 import OpenMatching from '@/components/accounting/receipt-stats/OpenMatching';
 import ArticleAssignDialog from '@/components/accounting/receipt-stats/ArticleAssignDialog';
+import { rememberSupplierArticleName } from '@/lib/supplierArticleNames';
 
 const currentMonth = () => format(new Date(), 'yyyy-MM');
 
@@ -72,11 +73,14 @@ export default function AccountingReceiptStats() {
     const increases = useMemo(() => priceIncreases(lines), [lines]);
     const unmatched = useMemo(() => openLines(monthLines), [monthLines]);
 
-    const handlePickArticle = article => {
+    const handlePickArticle = async article => {
         updateLine.mutate({
             id: assignTarget.id,
             data: { article_id: article.id, match_status: 'zugeordnet' },
         });
+        // Abweichende Bezeichnung als Lieferantenbezeichnung am Artikel merken
+        await rememberSupplierArticleName(article, assignTarget, assignTarget.supplier_name);
+        queryClient.invalidateQueries({ queryKey: ['articles-for-matching'] });
         setAssignTarget(null);
     };
 

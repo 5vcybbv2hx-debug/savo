@@ -60,7 +60,9 @@ export default function ReceiptLinesReview({ decisions = [], articles = [], onCh
                                 {d.match_source === 'artikelnummer'
                                     ? 'Nr.-Treffer'
                                     : d.match_source === 'artikelnummer_alternativ' ? 'Alternativartikel'
-                                        : d.match_source === 'name' ? 'Namens-Treffer' : 'kein Artikel'}
+                                        : d.match_source === 'lieferantenbezeichnung' ? 'Lieferantenname'
+                                            : d.match_source === 'manuell' ? 'manuell zugeordnet'
+                                                : d.match_source === 'name' ? 'Namens-Treffer' : 'kein Artikel'}
                             </span>
                         </div>
 
@@ -87,7 +89,7 @@ export default function ReceiptLinesReview({ decisions = [], articles = [], onCh
                                     <span className="text-[13px] text-foreground">Preis übernehmen</span>
                                 </label>
                             ) : (
-                                <Select value="" onValueChange={v => onChange(i, { article_id: v, checked: d.unit_price_net > 0 })}>
+                                <Select value="" onValueChange={v => onChange(i, { article_id: v, match_source: 'manuell', checked: d.unit_price_net > 0 })}>
                                     <SelectTrigger className="h-9 w-[150px]"><SelectValue placeholder="Artikel wählen" /></SelectTrigger>
                                     <SelectContent>
                                         {articles.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}

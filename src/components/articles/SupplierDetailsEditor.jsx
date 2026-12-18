@@ -363,6 +363,7 @@ export default function SupplierDetailsEditor({ value = [], onChange, availableS
         const newS = {
             supplier_name:      trimmed,
             article_number:     '',
+            supplier_article_name: '',
             notes:              '',
             is_primary:         value.length === 0,
             packaging_options:  [],
@@ -444,10 +445,18 @@ export default function SupplierDetailsEditor({ value = [], onChange, availableS
                         {isOpen && (
                             <div className="border-t border-border/50 px-3 py-3 space-y-3">
 
-                                {/* Art.-Nr. + Notiz */}
-                                <div className="grid grid-cols-2 gap-2">
+                                {/* Lieferant · Nummer · Bezeichnung */}
+                                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                                     <div className="space-y-1">
-                                        <Label className="text-xs text-muted-foreground">Art.-Nr. beim Lieferanten</Label>
+                                        <Label className="text-xs text-muted-foreground">Lieferant</Label>
+                                        <Input
+                                            value={supplier.supplier_name || ''}
+                                            onChange={e => updateSupplier(idx, { ...supplier, supplier_name: e.target.value })}
+                                            className="h-8 text-xs"
+                                        />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <Label className="text-xs text-muted-foreground">Lieferantennummer</Label>
                                         <Input
                                             value={supplier.article_number || ''}
                                             onChange={e => updateSupplier(idx, { ...supplier, article_number: e.target.value })}
@@ -455,15 +464,29 @@ export default function SupplierDetailsEditor({ value = [], onChange, availableS
                                             className="h-8 text-xs font-mono"
                                         />
                                     </div>
-                                    <div className="space-y-1">
-                                        <Label className="text-xs text-muted-foreground">Lieferanten-Notiz</Label>
+                                    <div className="space-y-1 col-span-2 sm:col-span-1">
+                                        <Label className="text-xs text-muted-foreground">Lieferantenbezeichnung</Label>
                                         <Input
-                                            value={supplier.notes || ''}
-                                            onChange={e => updateSupplier(idx, { ...supplier, notes: e.target.value })}
-                                            placeholder="z.B. nur Mo-Fr"
+                                            value={supplier.supplier_article_name || ''}
+                                            onChange={e => updateSupplier(idx, { ...supplier, supplier_article_name: e.target.value })}
+                                            placeholder="optional"
                                             className="h-8 text-xs"
                                         />
+                                        <p className="text-[10px] text-muted-foreground leading-tight">
+                                            So heißt der Artikel auf der Lieferantenrechnung
+                                        </p>
                                     </div>
+                                </div>
+
+                                {/* Lieferanten-Notiz */}
+                                <div className="space-y-1">
+                                    <Label className="text-xs text-muted-foreground">Lieferanten-Notiz</Label>
+                                    <Input
+                                        value={supplier.notes || ''}
+                                        onChange={e => updateSupplier(idx, { ...supplier, notes: e.target.value })}
+                                        placeholder="z.B. nur Mo-Fr"
+                                        className="h-8 text-xs"
+                                    />
                                 </div>
 
                                 {/* Gebinde-Optionen */}
