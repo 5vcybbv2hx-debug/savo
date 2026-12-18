@@ -199,7 +199,6 @@ export default function Heute() {
         ? [
             { key: 'umsatz', label: 'Umsatz', icon: Euro, to: '/DailyAnalysis', permission: 'canViewAnalytics' },
             { key: 'personal', label: 'Personal', icon: Users, to: '/Employees', permission: 'canViewEmployees' },
-            { key: 'minijob', label: 'Minijob', icon: Clock, to: '/TimeTracking', permission: 'canViewMinijob' },
             { key: 'plan', label: 'Plan', icon: Calendar, to: '/Calendar', permission: 'canViewShifts' },
         ]
         : [
