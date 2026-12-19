@@ -200,6 +200,7 @@ export default function AccountingDashboard() {
         { label: 'Fixkosten',       icon: Euro,         href: '/AccountingFixedCosts', color: 'text-primary', bg: 'bg-primary/10' },
         { label: 'Bankkonten',      icon: Banknote,     href: '/AccountingBank',       color: 'text-primary', bg: 'bg-primary/10' },
         { label: 'Außenaufträge',   icon: Receipt,      href: '/ExternalBusiness',     color: 'text-primary', bg: 'bg-primary/10' },
+        { label: 'Verkaufsanalyse', icon: TrendingUp,   href: '/SalesAnalysis',        color: 'text-primary', bg: 'bg-primary/10', sub: 'Umsatz, Artikel, Zeiträume' },
     ];
 
     return (
@@ -315,6 +316,9 @@ export default function AccountingDashboard() {
                                     </div>
                                     <div className="flex-1 min-w-0">
                                         <p className="text-sm font-semibold text-foreground">{item.label}</p>
+                                        {item.sub && (
+                                            <p className="text-[11px] text-muted-foreground truncate">{item.sub}</p>
+                                        )}
                                     </div>
                                     <ChevronRight className="w-4 h-4 text-muted-foreground/40 group-hover:text-muted-foreground/70 transition-colors shrink-0" />
                                 </Card>
