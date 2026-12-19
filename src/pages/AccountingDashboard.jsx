@@ -6,7 +6,7 @@
  *  2. Was noch zu tun ist (Alerts)
  *  3. Schnellzugriff auf die 4 Kernbereiche
  */
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { STALE } from '@/lib/queryUtils';
 import { base44 } from '@/api/base44Client';
@@ -25,7 +25,7 @@ import { Button } from '@/components/ui/button';
 import {
     BookOpen, Receipt, TrendingDown, Download, TrendingUp,
     RefreshCw, AlertTriangle, CheckCircle2, ChevronRight,
-    Euro, Banknote, ArrowDownUp, ReceiptText, Ticket
+    Euro, Banknote, ArrowDownUp, ReceiptText, Ticket, Eye, EyeOff
 } from 'lucide-react';
 import { format, startOfMonth, endOfMonth, isAfter, subMonths } from 'date-fns';
 import { de } from 'date-fns/locale';
@@ -37,6 +37,8 @@ const fmt = n => (n ?? 0).toLocaleString('de-DE', { minimumFractionDigits: 2, ma
 export default function AccountingDashboard() {
     const permissions = usePermissions();
     const navigate    = useNavigate();
+    // Umsatzzahl standardmäßig verdeckt — Zustand nur im Speicher, nach Neuladen wieder verdeckt.
+    const [revenueHidden, setRevenueHidden] = useState(true);
     // Bereich des Moduls: Übersicht (Standard) oder Cockpit — per ?tab=cockpit teilbar
     const [searchParams, setSearchParams] = useSearchParams();
     // „Schulden & Fahrplan" sind sensible Finanzdaten — ausschließlich App-Rolle 'Admin'.
@@ -261,8 +263,20 @@ export default function AccountingDashboard() {
                     <div className="flex items-center gap-4 mt-3 pt-3 border-t border-border/40">
                         <div className="flex items-center gap-1.5">
                             <div className="w-2 h-2 rounded-full bg-status-ok/70" />
-                            <span className="text-xs text-muted-foreground">
-                                Einnahmen <span className="font-semibold text-foreground">{fmt(stats.totalRevenue)} €</span>
+                            <span className="text-xs text-muted-foreground flex items-center gap-1">
+                                Einnahmen{' '}
+                                <span className="font-semibold text-foreground tabular-nums">
+                                    {revenueHidden ? '•••• €' : `${fmt(stats.totalRevenue)} €`}
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={() => setRevenueHidden(v => !v)}
+                                    aria-label={revenueHidden ? 'Betrag anzeigen' : 'Betrag verbergen'}
+                                    title={revenueHidden ? 'Betrag anzeigen' : 'Betrag verbergen'}
+                                    className="shrink-0 rounded-md p-0.5 text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors"
+                                >
+                                    {revenueHidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                                </button>
                             </span>
                         </div>
                         <div className="flex items-center gap-1.5">
