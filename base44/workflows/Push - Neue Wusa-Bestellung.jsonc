@@ -1,0 +1,41 @@
+{
+  "name": "Push: Neue Wusa-Bestellung",
+  "description": "Meldet eine neue Wurstsalat-Bestellung an Pierre (im Urlaub: an Marco). Nur bei Neuanlage.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "entity",
+      "events": [
+        "create"
+      ],
+      "entity_name": "WusaOrder"
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "wusa_order_created_push",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "notify_wusa_order": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "onWusaOrderCreated",
+            "args": {
+              "event_type": "${ .trigger.event_type }",
+              "data": "${ .trigger.data }"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Bestellung melden",
+            "description": "Empf\u00e4nger nach Urlaub w\u00e4hlen"
+          }
+        }
+      }
+    ]
+  }
+}
