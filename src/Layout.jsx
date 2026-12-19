@@ -663,8 +663,8 @@ export default function Layout({ children, currentPageName }) {
                 {/* Desktop Schnellzugriff-Leiste */}
                 <DesktopQuickBar />
 
-                {/* Anruf-Button — für alle Mitarbeiter */}
-                <CallButton />
+                {/* Anruf-Button — auf "Heute" sitzt der Hörer bereits in der Kopfzeile */}
+                {currentPageName !== 'Heute' && <CallButton />}
 
                 {/* Olli-Reaktionen (Hüpfer/Nicken + Spruch) */}
                 <OlliReactions />
