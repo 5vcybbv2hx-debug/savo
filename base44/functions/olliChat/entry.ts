@@ -34,9 +34,17 @@ export default async function (req) {
     if (!question) return Response.json({ error: 'question is required' }, { status: 400 });
 
     const email = (user.email || '').toLowerCase().trim();
-    const employee = email
-      ? (await base44.asServiceRole.entities.Employee.filter({ email, is_active: true }))[0] || null
-      : null;
+    // E-Mail-Vergleich in JS (klein geschrieben) — gespeicherte Adressen sind
+    // nicht immer durchgehend klein, ein DB-Filter würde dann nichts finden.
+    // Inaktive Einträge werden mitgenommen, damit auch ausgeschiedene oder
+    // gerade deaktivierte Personen ihre Schichten sehen.
+    const allEmployees = email
+      ? await base44.asServiceRole.entities.Employee.list('-created_date', 500)
+      : [];
+    const myEmployees = allEmployees.filter(
+      (e) => String(e.email || '').toLowerCase().trim() === email
+    );
+    const employee = myEmployees.find((e) => e.is_active !== false) || myEmployees[0] || null;
     const role = employee?.role || null;
     const isManager = user.role === 'admin' || role === MANAGER;
     const canSeeStock = isManager || STOCK_ROLES.includes(role);
@@ -45,10 +53,12 @@ export default async function (req) {
     const monthStart = `${today.slice(0, 7)}-01`;
 
     const [shiftsRes, clockRes, timeRes, todoRes, hoursRes, recipesRes, articlesRes] = await Promise.allSettled([
+      // Kein status-Filter: ältere Schichten haben kein status-Feld und würden
+      // sonst komplett fehlen. Stornierte werden unten aussortiert.
       employee
         ? base44.asServiceRole.entities.Shift.filter(
-            { employee_id: employee.id, date: { $gte: today }, status: 'geplant' },
-            { sort: 'date', limit: 8 }
+            { employee_id: employee.id, date: { $gte: today } },
+            { sort: 'date', limit: 12 }
           )
         : Promise.resolve([]),
       employee
@@ -76,9 +86,12 @@ export default async function (req) {
 
     const unwrap = (r) => (r.status === 'fulfilled' ? (r.value?.items ?? r.value ?? []) : []);
 
-    const shifts = unwrap(shiftsRes).map((s) => ({
-      datum: s.date, von: s.start_time, bis: s.end_time, art: s.shift_type || null,
-    }));
+    const shifts = unwrap(shiftsRes)
+      .filter((s) => s.status !== 'storniert')
+      .slice(0, 8)
+      .map((s) => ({
+        datum: s.date, von: s.start_time, bis: s.end_time, art: s.shift_type || null,
+      }));
 
     const activeClock = unwrap(clockRes)[0] || null;
 
@@ -154,6 +167,7 @@ REGELN (strikt):
 - Antworte auf Deutsch, kurz und konkret: höchstens 3 Sätze.
 - Nutze ausschließlich die DATEN unten. Erfinde nichts, rechne nichts dazu, rate nicht.
 - Fehlt eine Information in den DATEN, sage das ehrlich ("Das sehe ich hier nicht") und verweise auf die passende Seite in der App oder die Leitung.
+- "eigene_schichten" ist chronologisch: der erste Eintrag ist die nächste Schicht. Nenne bei Fragen nach der nächsten Schicht Datum, Von und Bis.
 - Gib niemals Auskunft über Löhne, Gehälter, Bankdaten, Personalakten, Krankmeldungen, andere Mitarbeiter oder interne Finanzen. Bei solchen Fragen freundlich ablehnen und an die Leitung verweisen.
 - Keine Rechts-, Steuer- oder Gesundheitsberatung.
 - Wenn du Bestand nennst, nenne nur Artikel aus den DATEN und nur, wenn Lagerzugriff besteht.
