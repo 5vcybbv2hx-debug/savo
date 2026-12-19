@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { format, subDays, parseISO } from 'date-fns';
 import { de } from 'date-fns/locale';
 import {
@@ -52,6 +52,7 @@ export default function Heute() {
     const [noteOpen, setNoteOpen] = useState(false);
     const [callOpen, setCallOpen] = useState(false);
     const [olliOpen, setOlliOpen] = useState(false);
+    const navigate = useNavigate();
 
     // Geschäftstag der Bar (05:00–05:00): nach Mitternacht gehört die Schicht
     // vom Abend davor noch zu "heute".
@@ -201,22 +202,30 @@ export default function Heute() {
     const assignedTo = manager?.email || manager?.name;
 
     // Ollis Satz zur Lage — nur echte Daten, Name aus dem Personalstamm.
+    // `to` ist das Ziel beim Antippen: Aufgaben → /Todos, eigene Schicht → /MyShifts,
+    // ohne Ziel öffnet der Tipp den Olli-Chat.
     const olliLine = useMemo(() => {
         const nick = (currentEmployee?.short_name || currentEmployee?.name || user?.full_name || '')
             .trim().split(/\s+/)[0];
         const hi = nick ? `Servus ${nick}` : 'Servus';
-        if (myShift?.end_time) return `${hi}, deine Schicht läuft bis ${myShift.end_time}.`;
+        if (myShift?.end_time) return { text: `${hi}, deine Schicht läuft bis ${myShift.end_time}.`, to: '/MyShifts' };
         if (todayTodos.length > 0) {
-            return todayTodos.length === 1
-                ? 'Eine Aufgabe ist heute noch offen.'
-                : `${todayTodos.length} Aufgaben sind heute offen.`;
+            return {
+                text: todayTodos.length === 1
+                    ? 'Eine Aufgabe ist heute noch offen.'
+                    : `${todayTodos.length} Aufgaben sind heute offen.`,
+                to: '/Todos',
+            };
         }
-        if (permissions.canViewShifts && todayShifts.length === 0) return 'Heute ist Ruhetag.';
+        if (permissions.canViewShifts && todayShifts.length === 0) return { text: 'Heute ist Ruhetag.' };
         const openCleaning = dueCleaningTasks.length - cleaningDone;
         if (permissions.canViewCleaning && openCleaning > 0) {
-            return openCleaning === 1 ? 'Eine Putzaufgabe ist noch offen.' : `${openCleaning} Putzaufgaben sind noch offen.`;
+            return {
+                text: openCleaning === 1 ? 'Eine Putzaufgabe ist noch offen.' : `${openCleaning} Putzaufgaben sind noch offen.`,
+                to: '/Cleaning',
+            };
         }
-        return `${hi}, heute ist alles im Griff.`;
+        return { text: `${hi}, heute ist alles im Griff.` };
     }, [currentEmployee, user, myShift, todayTodos.length, todayShifts.length, permissions.canViewShifts, permissions.canViewCleaning, dueCleaningTasks.length, cleaningDone]);
 
     const tiles = (isManager
@@ -255,7 +264,10 @@ export default function Heute() {
                     <p className="text-[12px] text-muted-foreground mt-0.5">
                         {format(parseISO(today), 'EEEE, d. MMMM', { locale: de })}
                     </p>
-                    <OlliBubble text={olliLine} onClick={() => setOlliOpen(true)} />
+                    <OlliBubble
+                        text={olliLine.text}
+                        onClick={() => (olliLine.to ? navigate(olliLine.to) : setOlliOpen(true))}
+                    />
                     {isManager && (
                         <Link to="/Dashboard" className="ghost-link mt-1 text-[12px]">
                             <LayoutDashboard className="w-3.5 h-3.5" />
