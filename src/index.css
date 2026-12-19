@@ -248,6 +248,13 @@
 :root:not(.dark) .bg-zinc-950,
 :root:not(.dark) .bg-gray-950 { background-color: hsl(var(--background)) !important; }
 
+/* ── Olli-Sprechblase (Heute) — dunkle Blase, SAVO-blauer Rand ───────────── */
+.olli-bubble {
+  background-color: #0a1520;
+  border: 1px solid hsl(var(--primary) / 0.55);
+  color: #eef5fa;
+}
+
 /* ── Olli-Reaktionen ─────────────────────────────────────────────────────── */
 @keyframes olliHop {
   0%   { transform: translateY(0) scale(1); }

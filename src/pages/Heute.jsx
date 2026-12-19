@@ -24,6 +24,7 @@ import HeuteTiles from '@/components/heute/HeuteTiles';
 import NoteToBossSheet from '@/components/heute/NoteToBossSheet';
 import CallHub from '@/components/emergency/CallHub';
 import OlliAssistant from '@/components/olli/OlliAssistant';
+import OlliBubble from '@/components/olli/OlliBubble';
 
 /** Info vom Chef nur zeigen, wenn aktiv, nicht erledigt und im Anzeigefenster. */
 function isNewsVisible(item, now = new Date()) {
@@ -50,6 +51,7 @@ export default function Heute() {
     const { data: currentEmployee } = useCurrentEmployee();
     const [noteOpen, setNoteOpen] = useState(false);
     const [callOpen, setCallOpen] = useState(false);
+    const [olliOpen, setOlliOpen] = useState(false);
 
     // Geschäftstag der Bar (05:00–05:00): nach Mitternacht gehört die Schicht
     // vom Abend davor noch zu "heute".
@@ -198,6 +200,25 @@ export default function Heute() {
     const manager = employees.find(e => e.role === 'Manager');
     const assignedTo = manager?.email || manager?.name;
 
+    // Ollis Satz zur Lage — nur echte Daten, Name aus dem Personalstamm.
+    const olliLine = useMemo(() => {
+        const nick = (currentEmployee?.short_name || currentEmployee?.name || user?.full_name || '')
+            .trim().split(/\s+/)[0];
+        const hi = nick ? `Servus ${nick}` : 'Servus';
+        if (myShift?.end_time) return `${hi}, deine Schicht läuft bis ${myShift.end_time}.`;
+        if (todayTodos.length > 0) {
+            return todayTodos.length === 1
+                ? 'Eine Aufgabe ist heute noch offen.'
+                : `${todayTodos.length} Aufgaben sind heute offen.`;
+        }
+        if (permissions.canViewShifts && todayShifts.length === 0) return 'Heute ist Ruhetag.';
+        const openCleaning = dueCleaningTasks.length - cleaningDone;
+        if (permissions.canViewCleaning && openCleaning > 0) {
+            return openCleaning === 1 ? 'Eine Putzaufgabe ist noch offen.' : `${openCleaning} Putzaufgaben sind noch offen.`;
+        }
+        return `${hi}, heute ist alles im Griff.`;
+    }, [currentEmployee, user, myShift, todayTodos.length, todayShifts.length, permissions.canViewShifts, permissions.canViewCleaning, dueCleaningTasks.length, cleaningDone]);
+
     const tiles = (isManager
         ? [
             { key: 'umsatz', label: 'Umsatz', icon: Euro, to: '/DailyAnalysis', permission: 'canViewAnalytics' },
@@ -234,6 +255,7 @@ export default function Heute() {
                     <p className="text-[12px] text-muted-foreground mt-0.5">
                         {format(parseISO(today), 'EEEE, d. MMMM', { locale: de })}
                     </p>
+                    <OlliBubble text={olliLine} onClick={() => setOlliOpen(true)} />
                     {isManager && (
                         <Link to="/Dashboard" className="ghost-link mt-1 text-[12px]">
                             <LayoutDashboard className="w-3.5 h-3.5" />
@@ -242,7 +264,7 @@ export default function Heute() {
                     )}
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                    <OlliAssistant />
+                    <OlliAssistant open={olliOpen} onOpenChange={setOlliOpen} />
                     <button
                         type="button"
                         onClick={() => setCallOpen(true)}
