@@ -17,6 +17,7 @@ import { cleanEmployeeName, employeeNameOf } from '@/lib/employeeName';
 import { haptics } from '@/components/utils/haptics';
 import { startFlow } from '@/lib/frictionLog';
 import { usePayroll } from '@/lib/payroll';
+import { olliReact } from '@/lib/olli';
 
 export function useClockInOut(currentEmployee) {
     const queryClient = useQueryClient();
@@ -74,6 +75,8 @@ export function useClockInOut(currentEmployee) {
             if (!result || result.skipped) { clockFlowRef.current?.abandon(); haptics.error(); return; }
             clockFlowRef.current?.finish('done');
             haptics.success();
+            // Olli: kurzer Jubel beim Einstempeln (max. 2 s, nicht blockierend)
+            olliReact({ kind: 'clock_in' });
             if (result.offline) {
                 queryClient.setQueryData(['clock-entries', currentEmployee?.id], (old = []) => [...old, result.entry]);
                 toast.success('Eingestempelt (offline) ⚡ — wird synchronisiert sobald wieder online');
@@ -199,6 +202,10 @@ export function useClockInOut(currentEmployee) {
             }
             setShiftSummary(summary);
             haptics.success();
+            // Olli: „Feierabend!" mit Stunden und Verdienst
+            if (summary) {
+                olliReact({ kind: 'clock_out', hours: summary.paidHours, earned: summary.earned });
+            }
         },
         onError: () => { clockFlowRef.current?.error('unknown'); haptics.error(); toast.error('Ausstempeln fehlgeschlagen'); },
     });

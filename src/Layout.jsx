@@ -41,6 +41,7 @@ import DesktopQuickBar from '@/components/navigation/DesktopQuickBar';
 import { useOneSignal, oneSignalLogout } from '@/lib/useOneSignal';
 import PushPermissionPrompt from '@/components/pwa/PushPermissionPrompt';
 import CallButton from '@/components/emergency/CallButton';
+import OlliReactions from '@/components/olli/OlliReactions';
 
 export default function Layout({ children, currentPageName }) {
     // ── State ────────────────────────────────────────────────────────────────
@@ -664,6 +665,9 @@ export default function Layout({ children, currentPageName }) {
 
                 {/* Anruf-Button — für alle Mitarbeiter */}
                 <CallButton />
+
+                {/* Olli-Reaktionen (Hüpfer/Nicken + Spruch) */}
+                <OlliReactions />
 
                 {/* Main Content */}
                 <main className={`transition-all duration-300 ${sidebarCollapsed ? 'md:pl-16' : 'md:pl-72'} pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-12`}>

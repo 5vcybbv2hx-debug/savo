@@ -17,6 +17,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import BackupManager from '@/components/backup/BackupManager';
 import { usePermissions } from '@/components/auth/usePermissions';
 import LiveSyncInstructions from '@/components/calendar/LiveSyncInstructions';
+import { isOlliEnabled, setOlliEnabled } from '@/lib/olli';
 
 const notificationTypes = [
     { key: 'tasks_assigned', icon: CheckSquare, title: 'Aufgaben zugewiesen', description: 'Benachrichtigung wenn dir eine neue Aufgabe zugewiesen wurde', color: 'text-primary' },
@@ -58,6 +59,7 @@ export default function SettingsTabContent() {
     const [soundEnabled, setSoundEnabled] = useState(true);
     const [vibrationEnabled, setVibrationEnabled] = useState(true);
     const [barcodeSoundEnabled, setBarcodeSoundEnabled] = useState(true);
+    const [olliEnabled, setOlliEnabledState] = useState(() => isOlliEnabled());
     const [notifPreferences, setNotifPreferences] = useState({
         tasks_assigned: true, tasks_deadline: true, shifts_reminder: true, shifts_swap: true,
         cleaning_overdue: true, inventory_low: true, maintenance_due: true, general_updates: true
@@ -357,6 +359,18 @@ export default function SettingsTabContent() {
                             <Switch checked={barcodeSoundEnabled} onCheckedChange={setBarcodeSoundEnabled} />
                         </div>
                         <p className="text-xs text-muted-foreground mt-1">Ton beim Scannen von Barcodes abspielen</p>
+                    </Card>
+                    <Card className="p-4 bg-card border-border">
+                        <div className="flex items-center justify-between">
+                            <Label className="text-sm font-medium text-foreground">Olli-Reaktionen</Label>
+                            <Switch
+                                checked={olliEnabled}
+                                onCheckedChange={(v) => { setOlliEnabled(v); setOlliEnabledState(v); }}
+                            />
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-1">
+                            Kurze Reaktionen beim Ein-/Ausstempeln und beim Abhaken von Aufgaben
+                        </p>
                     </Card>
                 </div>
             </section>

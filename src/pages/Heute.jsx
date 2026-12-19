@@ -22,6 +22,7 @@ import TeamClockRow from '@/components/heute/TeamClockRow';
 import HeuteRow from '@/components/heute/HeuteRow';
 import HeuteTiles from '@/components/heute/HeuteTiles';
 import NoteToBossSheet from '@/components/heute/NoteToBossSheet';
+import OlliAssistant from '@/components/olli/OlliAssistant';
 
 /** Info vom Chef nur zeigen, wenn aktiv, nicht erledigt und im Anzeigefenster. */
 function isNewsVisible(item, now = new Date()) {
@@ -377,6 +378,9 @@ export default function Heute() {
                 assignedTo={assignedTo}
                 currentUserEmail={user.email}
             />
+
+            {/* Olli — runder Avatar unten rechts, öffnet den Chat */}
+            <OlliAssistant />
         </div>
     );
 }

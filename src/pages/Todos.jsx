@@ -27,6 +27,7 @@ import TodoCard from '@/components/todos/TodoCard';
 import TodoModal from '@/components/todos/TodoModal';
 import { cn } from '@/lib/utils';
 import { getUserDisplayName } from '@/lib/userDisplayName';
+import { olliReact } from '@/lib/olli';
 import { PullToRefresh } from '@/components/ui/pull-to-refresh';
 import SwipeRow from '@/components/ui/SwipeRow';
 import { useShake } from '@/hooks/useShake';
@@ -234,6 +235,8 @@ export default function Todos() {
                 toast.success(`Nächster Termin: ${new Date(updates.next_due).toLocaleDateString('de-DE')}`);
             }
             haptics.light();
+            // Olli: kurzes Nicken (max. 1,5 s, nie über Formularen)
+            olliReact({ kind: 'task_done' });
             // Undo-Eintrag: vorherigen Status wiederherstellen
             lastUndoRef.current = {
                 id: todo.id,
