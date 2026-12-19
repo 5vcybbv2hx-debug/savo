@@ -207,6 +207,9 @@ function IncidentCapture({ onClose }) {
 export default function CallHub({ open, onClose }) {
     const [showMedical, setShowMedical] = useState(false);
     const [showIncident, setShowIncident] = useState(false);
+    // Chef-Nummer kommt aus den hinterlegten Kontaktdaten (Manager im Team,
+    // bevorzugt der in den Firmendaten eingetragene Inhaber). Fehlt sie, entfällt der Eintrag.
+    const [chefPhone, setChefPhone] = useState(null);
 
     useEffect(() => {
         if (!open) return;
@@ -214,7 +217,24 @@ export default function CallHub({ open, onClose }) {
         setShowIncident(false);
     }, [open]);
 
-    const chefPhone = '+491737486992'; // Pierre
+    useEffect(() => {
+        if (!open) return;
+        let cancelled = false;
+        Promise.all([
+            base44.entities.CompanyInfo.list('-created_date', 1),
+            base44.entities.Employee.filter({ role: 'Manager' }),
+        ])
+            .then(([companies, managers]) => {
+                if (cancelled) return;
+                const company = Array.isArray(companies) ? companies[0] : companies?.items?.[0];
+                const ownerFirst = (company?.owner_name || '').trim().toLowerCase().split(/[\s-]+/)[0];
+                const withPhone = (managers || []).filter(m => m.phone);
+                const chef = (ownerFirst && withPhone.find(m => (m.name || '').toLowerCase().split(/\s+/)[0] === ownerFirst)) || withPhone[0];
+                setChefPhone(chef?.phone || null);
+            })
+            .catch(() => { if (!cancelled) setChefPhone(null); });
+        return () => { cancelled = true; };
+    }, [open]);
 
     return (
         <AnimatePresence>
@@ -241,12 +261,8 @@ export default function CallHub({ open, onClose }) {
                         {/* Zone 1: Alltäglich — Chef + Taxi */}
                         <div className="space-y-2 mb-5">
                             <p className="text-xs font-bold text-white/50 uppercase tracking-wide mb-1">Alltäglich</p>
-                            {chefPhone ? (
+                            {chefPhone && (
                                 <CallRow href={`tel:${chefPhone}`} icon={User} label="Chef anrufen" subtitle={chefPhone} color="green" />
-                            ) : (
-                                <div className="rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-xs text-white/50">
-                                    Chef-Telefonnummer in Firmeneinstellungen hinterlegen
-                                </div>
                             )}
                             <CallRow href="tel:074336666" icon={Car} label="Taxi" subtitle="07433 6666" color="green" />
                         </div>

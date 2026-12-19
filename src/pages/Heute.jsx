@@ -6,7 +6,7 @@ import { de } from 'date-fns/locale';
 import {
     Ticket, Users, Siren, ClipboardList, Megaphone, Phone, RefreshCw,
     Sparkles, TrendingDown, Boxes, ReceiptText, Newspaper, MessageSquare,
-    BookOpen, Clock, Calendar, Euro, LayoutDashboard, ArrowLeftRight,
+    BookOpen, Clock, Calendar, Euro, LayoutDashboard, ArrowLeftRight, PenLine,
 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { usePermissions } from '@/components/auth/usePermissions';
@@ -22,6 +22,7 @@ import TeamClockRow from '@/components/heute/TeamClockRow';
 import HeuteRow from '@/components/heute/HeuteRow';
 import HeuteTiles from '@/components/heute/HeuteTiles';
 import NoteToBossSheet from '@/components/heute/NoteToBossSheet';
+import CallHub from '@/components/emergency/CallHub';
 import OlliAssistant from '@/components/olli/OlliAssistant';
 
 /** Info vom Chef nur zeigen, wenn aktiv, nicht erledigt und im Anzeigefenster. */
@@ -48,6 +49,7 @@ export default function Heute() {
     const permissions = usePermissions();
     const { data: currentEmployee } = useCurrentEmployee();
     const [noteOpen, setNoteOpen] = useState(false);
+    const [callOpen, setCallOpen] = useState(false);
 
     // Geschäftstag der Bar (05:00–05:00): nach Mitternacht gehört die Schicht
     // vom Abend davor noch zu "heute".
@@ -241,17 +243,15 @@ export default function Heute() {
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                     <OlliAssistant />
-                    {permissions.canNoteToBoss && (
-                        <button
-                            type="button"
-                            onClick={() => setNoteOpen(true)}
-                            aria-label="Notiz an Chef"
-                            title="Notiz an Chef"
-                            className="w-10 h-10 rounded-full bg-surface border border-border flex items-center justify-center text-foreground active:scale-95 transition-transform"
-                        >
-                            <Phone className="w-[18px] h-[18px]" />
-                        </button>
-                    )}
+                    <button
+                        type="button"
+                        onClick={() => setCallOpen(true)}
+                        aria-label="Anrufen"
+                        title="Anrufen"
+                        className="w-10 h-10 rounded-full bg-surface border border-border flex items-center justify-center text-foreground active:scale-95 transition-transform"
+                    >
+                        <Phone className="w-[18px] h-[18px]" />
+                    </button>
                 </div>
             </div>
 
@@ -307,6 +307,14 @@ export default function Heute() {
                         title="Info vom Chef"
                         subtitle={bossInfo.title}
                         to="/Todos"
+                    />
+                )}
+                {permissions.canNoteToBoss && (
+                    <HeuteRow
+                        icon={PenLine}
+                        title="Notiz an Chef"
+                        subtitle="Kurze Nachricht ans Management"
+                        onClick={() => setNoteOpen(true)}
                     />
                 )}
             </Section>
@@ -386,6 +394,9 @@ export default function Heute() {
                 assignedTo={assignedTo}
                 currentUserEmail={user.email}
             />
+
+            {/* Anruf-Auswahl: Chef, Taxi, Notruf — Nummern aus den Kontaktdaten */}
+            <CallHub open={callOpen} onClose={() => setCallOpen(false)} />
         </div>
     );
 }
