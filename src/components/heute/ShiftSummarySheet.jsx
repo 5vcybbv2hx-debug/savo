@@ -51,16 +51,16 @@ export default function ShiftSummarySheet({ summary, onClose }) {
                                 </p>
                             </div>
 
-                            {/* Verdienst — volle Breite */}
-                            {summary.earned && (
-                                <div className="col-span-2 rounded-2xl bg-status-ok/10 p-4 text-center space-y-1">
-                                    <Euro className="w-5 h-5 mx-auto text-status-ok" />
-                                    <p className="text-3xl font-bold text-status-ok tabular-nums">{summary.earned} €</p>
-                                    <p className="text-[12px] text-muted-foreground leading-snug">
-                                        {summary.paidHours} h × {summary.hourlyRate} €/h (Pause bis 45 Min mitbezahlt)
-                                    </p>
-                                </div>
-                            )}
+                            {/* Verdienst — volle Breite, immer sichtbar */}
+                            <div className="col-span-2 rounded-2xl bg-status-ok/10 p-4 text-center space-y-1">
+                                <Euro className="w-5 h-5 mx-auto text-status-ok" />
+                                <p className="text-3xl font-bold text-status-ok tabular-nums">
+                                    {(Number(summary.earned) || 0).toFixed(2).replace('.', ',')} €
+                                </p>
+                                <p className="text-[12px] text-muted-foreground leading-snug">
+                                    {summary.paidHours} h × {Number(summary.hourlyRate) || 16} €/h (Pause bis 45 Min mitbezahlt)
+                                </p>
+                            </div>
                         </div>
 
                         {/* Pausen-Details */}
