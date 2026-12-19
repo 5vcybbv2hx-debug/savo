@@ -10,36 +10,15 @@
 
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 import { requireAutomationOrAdmin } from '../../shared/functionGuard.ts';
-import { parseEntityPayload, pushPeople, berlinToday } from '../../shared/pushPermissions.ts';
+import { parseEntityPayload, pushPeople } from '../../shared/pushPermissions.ts';
+import { pickDutyRecipient } from '../../shared/dutyRecipient.ts';
 
-const PIERRE = '6956ee399bcc60ae02132395';
-const MARCO = '695534ed911b0cd26dbbdbdd';
 const ROUTE = '/Wusa';
 const TITLE = 'Neue Wusa-Bestellung';
 
 function isTestOrder(order: any) {
     return [order?.customer_name, order?.salad_name, order?.created_by_name]
         .some((v) => /test/i.test(String(v || '')));
-}
-
-async function isOnVacation(base44: any, employeeId: string) {
-    const today = berlinToday();
-    const list = await base44.asServiceRole.entities.VacationRequest.filter({
-        employee_id: employeeId,
-        type: 'Urlaub',
-        status: 'genehmigt',
-    });
-    return (list || []).some((v: any) => {
-        const start = String(v.start_date || '').slice(0, 10);
-        const end = String(v.end_date || '').slice(0, 10);
-        return start && end && start <= today && today <= end;
-    });
-}
-
-async function pickRecipient(base44: any) {
-    if (!(await isOnVacation(base44, PIERRE))) return PIERRE;
-    if (!(await isOnVacation(base44, MARCO))) return MARCO;
-    return PIERRE;
 }
 
 function buildMessage(order: any) {

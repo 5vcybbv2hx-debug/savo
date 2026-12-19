@@ -1,7 +1,18 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+/**
+ * notifyNewReservation — Meldung bei einer neuen Reservierung.
+ *
+ * Empfänger ist eine Person: Pierre (im Urlaub: Marco) — kein Push an das Team.
+ * Notification + Push laufen über `pushPeople` (setzt url und data.route auf
+ * die Reservierungsliste, damit der Klick per Router ohne Reload öffnet).
+ * Nur bei Neuanlage — Änderungen lösen keinen zweiten Push aus.
+ */
 
-const ONESIGNAL_APP_ID = '664fda20-f8c7-411a-928f-217c855bb2bb';
-const MANAGER_ROLES = ['admin', 'Manager', 'manager'];
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { requireAutomationOrAdmin } from '../../shared/functionGuard.ts';
+import { parseEntityPayload, pushPeople } from '../../shared/pushPermissions.ts';
+import { pickDutyRecipient } from '../../shared/dutyRecipient.ts';
+
+const ROUTE = '/GuestHub';
 
 function formatDate(dateStr: string) {
     if (!dateStr) return '';
@@ -10,124 +21,58 @@ function formatDate(dateStr: string) {
     return `${parts[2]}.${parts[1]}.${parts[0]}`;
 }
 
-async function sendPush(employeeIds: string[], title: string, message: string) {
-    if (!employeeIds || employeeIds.length === 0) return null;
-    const apiKey = Deno.env.get('ONESIGNAL_REST_API_KEY_2');
-    if (!apiKey) throw new Error('OneSignal API-Key fehlt (ONESIGNAL_REST_API_KEY_2)');
-
-    const res = await fetch('https://onesignal.com/api/v1/notifications', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Key ${apiKey}` },
-        body: JSON.stringify({
-            app_id: ONESIGNAL_APP_ID,
-            include_aliases: { external_id: employeeIds.map(String) },
-            target_channel: 'push',
-            headings: { en: title, de: title },
-            contents: { en: message, de: message },
-            url: 'https://bar-shift-pro-fc3522b9.base44.app/GuestHub',
-        }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(`OneSignal API error: ${JSON.stringify(data)}`);
-    return data;
+async function creatorName(base44: any, reservation: any) {
+    if (reservation.created_by_name) return reservation.created_by_name;
+    if (!reservation.created_by_id) return 'Unbekannt';
+    try {
+        const users = await base44.asServiceRole.entities.User.list();
+        const user = (users || []).find((u: any) => u.id === reservation.created_by_id);
+        const email = String(user?.email || '').toLowerCase();
+        if (email) {
+            const employees = await base44.asServiceRole.entities.Employee.filter({ email });
+            const emp = (employees || [])[0];
+            if (emp) return emp.short_name || emp.name || 'Unbekannt';
+        }
+        return user?.full_name || 'Unbekannt';
+    } catch {
+        return 'Unbekannt';
+    }
 }
 
 Deno.serve(async (req) => {
     try {
         const base44 = createClientFromRequest(req);
+        const denied = await requireAutomationOrAdmin(base44);
+        if (denied) return denied;
 
-        let user = null;
-        try {
-            user = await base44.auth.me();
-        } catch {
-            user = null;
-        }
-        if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-        if (user.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
-
-        const payload = await req.json().catch(() => ({}));
-        const reservation = payload?.data || payload?.reservation || null;
-        if (!reservation || !reservation.customer_name) {
+        const { eventType, data } = parseEntityPayload(await req.json());
+        if (eventType && eventType !== 'create') return Response.json({ skipped: 'not_create' });
+        if (!data || !data.customer_name) {
             return Response.json({ ok: true, message: 'Keine Reservierungsdaten' });
         }
 
-        const employees = await base44.asServiceRole.entities.Employee.list();
-        const employeeByEmail = {};
-        for (const emp of employees || []) {
-            if (emp?.email) employeeByEmail[String(emp.email).toLowerCase()] = emp;
-        }
+        const guests = Number(data.guests) || 0;
+        const tables = Array.isArray(data.tables) && data.tables.length > 0
+            ? data.tables.filter(Boolean).join(', ')
+            : (data.table || '—');
 
-        // created_by (E-Mail) wird nicht mehr ausgeliefert → Namen über created_by_id auflösen.
-        let creatorName = reservation.created_by_name || '';
-        if (!creatorName && reservation.created_by_id) {
-            const users = await base44.asServiceRole.entities.User.list().catch(() => []);
-            const creatorUser = (users || []).find(u => u.id === reservation.created_by_id);
-            const creatorEmployee = creatorUser?.email
-                ? employeeByEmail[String(creatorUser.email).toLowerCase()]
-                : null;
-            creatorName = creatorEmployee?.short_name || creatorEmployee?.name || creatorUser?.full_name || '';
-        }
-        creatorName = creatorName || 'Unbekannt';
+        const title = `Neue Reservierung: ${data.customer_name}`;
+        const message = `${formatDate(data.date)} ${data.time || ''}, ${guests} ${guests === 1 ? 'Person' : 'Personen'}, Tisch ${tables} – eingetragen von ${await creatorName(base44, data)}`;
 
-        const guests = Number(reservation.guests) || 0;
-        const tables = Array.isArray(reservation.tables) && reservation.tables.length > 0
-            ? reservation.tables.filter(Boolean).join(', ')
-            : (reservation.table || '—');
+        const recipientId = await pickDutyRecipient(base44);
 
-        const title = `Neue Reservierung: ${reservation.customer_name}`;
-        const baseMessage = `${formatDate(reservation.date)} ${reservation.time || ''}, ${guests} ${guests === 1 ? 'Person' : 'Personen'}, Tisch ${tables} – eingetragen von ${creatorName}`;
-
-        const notification = await base44.asServiceRole.entities.Notification.create({
-            type: 'general',
+        const result = await pushPeople(base44, [recipientId], {
             title,
-            message: baseMessage,
+            message,
+            route: ROUTE,
+            type: 'general',
             category: 'reservierung',
-            related_id: reservation.id || '',
-            target_roles: ['admin', 'Manager'],
-            read_by: [],
+            priority: 'wichtig',
+            relatedId: data.id || '',
         });
 
-        // Push nur an Manager/Inhaber, die die Kategorie "reservierung" nicht deaktiviert haben.
-        const [users, settingsRows] = await Promise.all([
-            base44.asServiceRole.entities.User.list(),
-            base44.asServiceRole.entities.NotificationSettings.list(),
-        ]);
-
-        const settingsByEmail = {};
-        for (const row of settingsRows || []) {
-            if (row?.user_email) settingsByEmail[String(row.user_email).toLowerCase()] = row;
-        }
-
-        const targets = (users || []).filter(u => MANAGER_ROLES.includes(u.role) && u.email);
-        const ownIds = [];
-        const otherIds = [];
-
-        for (const manager of targets) {
-            const emailKey = String(manager.email).toLowerCase();
-            const settings = settingsByEmail[emailKey];
-            // Kein Einstellungs-Datensatz → Reservierungen sind standardmäßig aktiv.
-            const wantsPush = settings ? settings?.categories?.reservierung !== false : true;
-            if (!wantsPush) continue;
-
-            const employee = employeeByEmail[emailKey];
-            if (!employee?.id) continue;
-
-            if (creatorEmail && emailKey === String(creatorEmail).toLowerCase()) ownIds.push(employee.id);
-            else otherIds.push(employee.id);
-        }
-
-        let pushed = 0;
-        if (otherIds.length > 0) {
-            await sendPush(otherIds, title, baseMessage);
-            pushed += otherIds.length;
-        }
-        if (ownIds.length > 0) {
-            await sendPush(ownIds, title, `${baseMessage} (von dir eingetragen)`);
-            pushed += ownIds.length;
-        }
-
-        return Response.json({ ok: true, notification_id: notification?.id, pushed });
-    } catch (error) {
+        return Response.json({ ok: true, recipient_id: recipientId, ...result });
+    } catch (error: any) {
         return Response.json({ error: error.message }, { status: 500 });
     }
 });
