@@ -15,12 +15,15 @@ export default function OlliAssistant() {
                 onClick={() => setOpen(true)}
                 aria-label="Olli fragen"
                 title="Olli fragen"
-                className="fixed right-4 bottom-[calc(9.5rem+env(safe-area-inset-bottom))] md:bottom-24 z-40 w-14 h-14 rounded-full bg-card border border-border shadow-lg flex items-center justify-center overflow-hidden active:scale-95 transition-transform"
+                className="fixed right-4 bottom-[calc(9.5rem+env(safe-area-inset-bottom))] md:bottom-24 z-40 w-14 h-14 rounded-full bg-transparent flex items-center justify-center overflow-visible active:scale-95 transition-transform"
             >
                 <img
                     src={OLLI_IMAGE}
                     alt="Olli"
-                    className="w-full h-full object-contain p-0.5"
+                    width="56"
+                    height="56"
+                    draggable={false}
+                    className="w-14 h-14 object-contain drop-shadow-lg select-none"
                 />
             </button>
             <OlliSheet open={open} onOpenChange={setOpen} />
