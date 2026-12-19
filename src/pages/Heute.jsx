@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { format, subDays, parseISO } from 'date-fns';
 import { de } from 'date-fns/locale';
 import {
-    Ticket, Users, Siren, ClipboardList, Megaphone, PenLine, RefreshCw,
+    Ticket, Users, Siren, ClipboardList, Megaphone, Phone, RefreshCw,
     Sparkles, TrendingDown, Boxes, ReceiptText, Newspaper, MessageSquare,
     BookOpen, Clock, Calendar, Euro, LayoutDashboard, ArrowLeftRight,
 } from 'lucide-react';
@@ -225,8 +225,8 @@ export default function Heute() {
 
     return (
         <div className="max-w-2xl mx-auto px-5 pt-2 pb-28 space-y-3">
-            {/* Kopf: Titel, Datum, Stempel */}
-            <div className="flex items-start justify-between gap-3">
+            {/* Kopfzeile: Titel links, Olli + Hörer rechts */}
+            <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
                     <h1 className="text-[20px] font-semibold leading-[1.2] tracking-tight text-foreground">Heute</h1>
                     <p className="text-[12px] text-muted-foreground mt-0.5">
@@ -239,8 +239,24 @@ export default function Heute() {
                         </Link>
                     )}
                 </div>
-                <StampButton currentEmployee={currentEmployee} />
+                <div className="flex items-center gap-2 shrink-0">
+                    <OlliAssistant />
+                    {permissions.canNoteToBoss && (
+                        <button
+                            type="button"
+                            onClick={() => setNoteOpen(true)}
+                            aria-label="Notiz an Chef"
+                            title="Notiz an Chef"
+                            className="w-10 h-10 rounded-full bg-surface border border-border flex items-center justify-center text-foreground active:scale-95 transition-transform"
+                        >
+                            <Phone className="w-[18px] h-[18px]" />
+                        </button>
+                    )}
+                </div>
             </div>
+
+            {/* Stempel — volle Breite, direkt unter der Kopfzeile */}
+            <StampButton currentEmployee={currentEmployee} />
 
             {/* Meine Schicht */}
             <ShiftCard shift={myShift} colleagues={colleagues} responsible={responsible} />
@@ -291,14 +307,6 @@ export default function Heute() {
                         title="Info vom Chef"
                         subtitle={bossInfo.title}
                         to="/Todos"
-                    />
-                )}
-                {permissions.canNoteToBoss && (
-                    <HeuteRow
-                        icon={PenLine}
-                        title="Notiz an Chef"
-                        subtitle="Kurze Nachricht an die Leitung"
-                        onClick={() => setNoteOpen(true)}
                     />
                 )}
             </Section>
@@ -378,9 +386,6 @@ export default function Heute() {
                 assignedTo={assignedTo}
                 currentUserEmail={user.email}
             />
-
-            {/* Olli — runder Avatar unten rechts, öffnet den Chat */}
-            <OlliAssistant />
         </div>
     );
 }

@@ -25,7 +25,7 @@ export default function StampButton({ currentEmployee }) {
                 <button
                     onClick={() => clockIn()}
                     disabled={isClockingIn}
-                    className="h-[52px] shrink-0 px-5 rounded-[14px] bg-primary text-primary-foreground text-[13.5px] font-semibold flex items-center gap-2 transition-transform active:scale-[0.97] disabled:opacity-60 btn-primary-glow"
+                    className="h-[52px] w-full justify-center px-5 rounded-[14px] bg-primary text-primary-foreground text-[13.5px] font-semibold flex items-center gap-2 transition-transform active:scale-[0.97] disabled:opacity-60 btn-primary-glow"
                 >
                     <LogIn className="w-4 h-4" />
                     {isClockingIn ? 'Stempelt…' : 'Einstempeln'}
@@ -41,7 +41,7 @@ export default function StampButton({ currentEmployee }) {
                 onClick={() => clockOut(active.id)}
                 disabled={isClockingOut}
                 title="Tippen zum Ausstempeln"
-                className="h-[44px] shrink-0 px-4 rounded-full bg-status-ok/15 border border-status-ok/40 text-status-ok text-[12.5px] font-medium flex items-center gap-2 transition-transform active:scale-[0.97] disabled:opacity-60"
+                className="h-[44px] w-full justify-center px-4 rounded-full bg-status-ok/15 border border-status-ok/40 text-status-ok text-[12.5px] font-medium flex items-center gap-2 transition-transform active:scale-[0.97] disabled:opacity-60"
             >
                 <span className="w-2 h-2 rounded-full bg-status-ok animate-pulse" />
                 {isClockingOut ? 'Stempelt aus…' : `Eingestempelt seit ${format(new Date(active.clock_in), 'HH:mm')}`}
