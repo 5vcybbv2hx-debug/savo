@@ -1,18 +1,23 @@
 /**
  * notifyNewReservation — Meldung bei einer neuen Reservierung.
  *
- * Empfänger ist eine Person: Pierre (im Urlaub: Marco) — kein Push an das Team.
+ * Empfänger sind fest zwei Personen: Pierre und Marco — kein Push an das Team.
+ * Keine Urlaubslogik (anders als bei Wusa-Bestellungen).
  * Notification + Push laufen über `pushPeople` (setzt url und data.route auf
- * die Reservierungsliste, damit der Klick per Router ohne Reload öffnet).
+ * die Reservierungsliste, damit der Klick per Router ohne Reload öffnet;
+ * je Empfänger entsteht ein eigener Notification-Eintrag).
  * Nur bei Neuanlage — Änderungen lösen keinen zweiten Push aus.
  */
 
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 import { requireAutomationOrAdmin } from '../../shared/functionGuard.ts';
 import { parseEntityPayload, pushPeople } from '../../shared/pushPermissions.ts';
-import { pickDutyRecipient } from '../../shared/dutyRecipient.ts';
 
 const ROUTE = '/GuestHub';
+const RECIPIENTS = [
+    '6956ee399bcc60ae02132395', // Pierre Hugendubel
+    '695534ed911b0cd26dbbdbdd', // Marco Monachino
+];
 
 function formatDate(dateStr: string) {
     if (!dateStr) return '';
@@ -59,9 +64,7 @@ Deno.serve(async (req) => {
         const title = `Neue Reservierung: ${data.customer_name}`;
         const message = `${formatDate(data.date)} ${data.time || ''}, ${guests} ${guests === 1 ? 'Person' : 'Personen'}, Tisch ${tables} – eingetragen von ${await creatorName(base44, data)}`;
 
-        const recipientId = await pickDutyRecipient(base44);
-
-        const result = await pushPeople(base44, [recipientId], {
+        const result = await pushPeople(base44, RECIPIENTS, {
             title,
             message,
             route: ROUTE,
@@ -71,7 +74,7 @@ Deno.serve(async (req) => {
             relatedId: data.id || '',
         });
 
-        return Response.json({ ok: true, recipient_id: recipientId, ...result });
+        return Response.json({ ok: true, recipients: RECIPIENTS, ...result });
     } catch (error: any) {
         return Response.json({ error: error.message }, { status: 500 });
     }
