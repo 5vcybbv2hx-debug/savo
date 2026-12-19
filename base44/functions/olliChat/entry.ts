@@ -80,7 +80,9 @@ export default async function (req) {
           )
         : Promise.resolve([]),
       base44.asServiceRole.entities.OpeningHours.list('day_of_week', 20),
-      base44.asServiceRole.entities.Recipe.list('name', 60),
+      // Alle Rezepte laden — die Kartei ist größer als eine Seite, sonst fehlen
+      // Rezepte am Ende des Alphabets. Zutaten kommen nur für die gefragten mit.
+      base44.asServiceRole.entities.Recipe.list('name', 500),
       canSeeStock ? base44.asServiceRole.entities.Article.filter({ is_active: true }, '-created_date', 300) : Promise.resolve([]),
     ]);
 
@@ -123,15 +125,31 @@ export default async function (req) {
       sonderfall: h.is_special_day ? (h.special_date || 'Sondertag') : null,
     }));
 
-    const recipes = unwrap(recipesRes).map((r) => {
+    const allRecipes = unwrap(recipesRes);
+    const recipeNames = allRecipes.map((r) => r.name).filter(Boolean);
+    // Gefragtes Rezept erkennen: Name kommt in der Frage vor, oder alle
+    // Namenswörter der Frage tauchen im Rezeptnamen auf.
+    const qLower = question.toLowerCase();
+    const mentionedRecipes = allRecipes.filter((r) => {
+      const name = String(r.name || '').toLowerCase();
+      if (!name) return false;
+      if (qLower.includes(name)) return true;
+      const words = name.split(/\s+/).filter((w) => w.length > 2);
+      return words.length > 1 && words.every((w) => qLower.includes(w));
+    });
+    const recipes = (mentionedRecipes.length ? mentionedRecipes : []).slice(0, 5).map((r) => {
       const ingredients = Array.isArray(r.ingredients)
-        ? r.ingredients.slice(0, 8).map((i) => `${i.display_name || i.article_name || '?'}${i.amount ? ` ${i.amount}${i.unit ? ` ${i.unit}` : ''}` : ''}`)
+        ? r.ingredients.slice(0, 12).map((i) => `${i.display_name || i.article_name || '?'}${i.amount ? ` ${i.amount}${i.unit ? ` ${i.unit}` : ''}` : ''}`)
         : [];
       return {
         name: r.name,
         kategorie: r.category || null,
         zutaten: ingredients,
         glasmenge: r.servings || null,
+        glas: r.glass_type || null,
+        garnitur: r.garnish || null,
+        zubereitung: r.preparation ? String(r.preparation).slice(0, 600) : null,
+        notiz: r.notes || null,
       };
     });
 
@@ -152,7 +170,8 @@ export default async function (req) {
       eigene_stunden_diesen_monat: monthHours,
       eigene_offene_aufgaben: todos,
       oeffnungszeiten: openingHours,
-      rezepte: canSeeStock || recipes.length ? recipes : [],
+      rezepte_details: recipes,
+      rezepte_namen: recipeNames,
       artikel_anzahl: canSeeStock ? articles.length : null,
       artikel_unter_mindestbestand: canSeeStock ? lowStock : [],
     };
@@ -168,6 +187,7 @@ REGELN (strikt):
 - Nutze ausschließlich die DATEN unten. Erfinde nichts, rechne nichts dazu, rate nicht.
 - Fehlt eine Information in den DATEN, sage das ehrlich ("Das sehe ich hier nicht") und verweise auf die passende Seite in der App oder die Leitung.
 - "eigene_schichten" ist chronologisch: der erste Eintrag ist die nächste Schicht. Nenne bei Fragen nach der nächsten Schicht Datum, Von und Bis.
+- Rezepte: "rezepte_details" enthält das erfragte Rezept mit Zutaten und Zubereitung, "rezepte_namen" die vollständige Liste aller Rezeptnamen. Steht ein Rezept in rezepte_namen, existiert es — sage dann nie, du sähest es nicht.
 - Gib niemals Auskunft über Löhne, Gehälter, Bankdaten, Personalakten, Krankmeldungen, andere Mitarbeiter oder interne Finanzen. Bei solchen Fragen freundlich ablehnen und an die Leitung verweisen.
 - Keine Rechts-, Steuer- oder Gesundheitsberatung.
 - Wenn du Bestand nennst, nenne nur Artikel aus den DATEN und nur, wenn Lagerzugriff besteht.
