@@ -267,7 +267,7 @@ const AuthenticatedApp = () => {
       {/* Verkaufs-Analyse — Zeitraum-Auswertung, nur Manager/Admin */}
       <Route path="/SalesAnalysis" element={
         <LayoutWrapper currentPageName="SalesAnalysis">
-          <RoleGuard permission="isManager">
+          <RoleGuard permission={['isManager', 'canViewAnalytics']}>
             <SalesAnalysis />
           </RoleGuard>
         </LayoutWrapper>

@@ -460,6 +460,33 @@ function TodayTab({ currentUser, currentEmployee, permissions, employees, todayE
             {/* 7. Schichtwechsel-Inbox */}
             {currentEmployee && <ShiftSwapInboxCard currentEmployee={currentEmployee} />}
 
+            {/* 7b. Auswertungen — für Manager immer sichtbar */}
+            {isManager && (
+                <div>
+                    <p className="text-[12px] font-medium text-muted-foreground mb-2 px-1">Auswertungen</p>
+                    <div className="grid grid-cols-2 gap-2">
+                        {[
+                            { page: 'RevenueHistory', icon: TrendingUp, label: 'Monatsanalyse', sub: 'Umsatz, Personal & Zahlarten' },
+                            { page: 'SalesAnalysis', icon: BarChart3, label: 'Verkaufs-Analyse', sub: '7/30/90 Tage & Monat' },
+                            { page: 'StaffingAnalysis', icon: Target, label: 'Personalplanung', sub: 'Personalquote & Bedarf' },
+                            { page: 'Reibung', icon: Gauge, label: 'Reibung', sub: 'Abbrüche & Klicks' },
+                        ].map(item => (
+                            <Link key={item.page} to={createPageUrl(item.page)}>
+                                <Card className="border bg-card border-border/50 card-pressable transition-colors h-full">
+                                    <CardContent className="p-3">
+                                        <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-primary/10 text-primary">
+                                            <item.icon className="w-4 h-4" />
+                                        </div>
+                                        <p className="text-sm font-semibold text-foreground mt-2 truncate">{item.label}</p>
+                                        <p className="text-xs text-muted-foreground truncate">{item.sub}</p>
+                                    </CardContent>
+                                </Card>
+                            </Link>
+                        ))}
+                    </div>
+                </div>
+            )}
+
             {/* 8. Mehr anzeigen — aufklappbarer Rest (standardmäßig zu) */}
             {hasMore && (
                 <div className="space-y-3">
@@ -518,33 +545,6 @@ function TodayTab({ currentUser, currentEmployee, permissions, employees, todayE
                                         </CardContent>
                                     </Card>
                                 </Link>
-                            )}
-
-                            {/* Auswertungen — nur für Manager */}
-                            {isManager && (
-                                <div>
-                                    <p className="text-[12px] font-medium text-muted-foreground mb-2 px-1">Auswertungen</p>
-                                    <div className="grid grid-cols-2 gap-2">
-                                        {[
-                                            { page: 'RevenueHistory', icon: TrendingUp, label: 'Monatsanalyse', sub: 'Umsatz, Personal & Zahlarten' },
-                                            { page: 'SalesAnalysis', icon: BarChart3, label: 'Verkaufs-Analyse', sub: '7/30/90 Tage & Monat' },
-                                            { page: 'StaffingAnalysis', icon: Target, label: 'Personalplanung', sub: 'Personalquote & Bedarf' },
-                                            { page: 'Reibung', icon: Gauge, label: 'Reibung', sub: 'Abbrüche & Klicks' },
-                                        ].map(item => (
-                                            <Link key={item.page} to={createPageUrl(item.page)}>
-                                                <Card className="border bg-card border-border/50 card-pressable transition-colors h-full">
-                                                    <CardContent className="p-3">
-                                                        <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-primary/10 text-primary">
-                                                            <item.icon className="w-4 h-4" />
-                                                        </div>
-                                                        <p className="text-sm font-semibold text-foreground mt-2 truncate">{item.label}</p>
-                                                        <p className="text-xs text-muted-foreground truncate">{item.sub}</p>
-                                                    </CardContent>
-                                                </Card>
-                                            </Link>
-                                        ))}
-                                    </div>
-                                </div>
                             )}
 
                             {/* Waren & Lager — kompakte Einzeiler */}

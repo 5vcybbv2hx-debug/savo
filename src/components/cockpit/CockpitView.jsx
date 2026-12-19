@@ -17,6 +17,9 @@ import { fmtEUR, fmtHours, SAVO_BLUE } from '@/lib/cockpitMetrics';
 
 export default function CockpitView() {
     const [periodType, setPeriodType] = useState('month');
+    // Monatsumsatz standardmäßig verdeckt — bewusst nur im Speicher,
+    // nach jedem Neuladen der Seite ist er wieder verdeckt.
+    const [revenueHidden, setRevenueHidden] = useState(true);
     const { period, kpis, isLoading, error } = useCockpitData(periodType);
 
     return (
@@ -73,7 +76,7 @@ export default function CockpitView() {
                                     )}
                                 </p>
                                 <p className="text-[11px]">
-                                    Umsatz {fmtEUR(kpis.revenue)} · Personal {fmtEUR(kpis.labor.cost)} · Fixkosten {fmtEUR(kpis.fixed)}
+                                    Umsatz {revenueHidden ? '•••• €' : fmtEUR(kpis.revenue)} · Personal {fmtEUR(kpis.labor.cost)} · Fixkosten {fmtEUR(kpis.fixed)}
                                 </p>
                             </>
                         }
@@ -84,6 +87,8 @@ export default function CockpitView() {
                         <CockpitKpiCard
                             label="Umsatz"
                             value={fmtEUR(kpis.revenue)}
+                            masked={revenueHidden}
+                            onToggleMask={() => setRevenueHidden(v => !v)}
                             icon={TrendingUp}
                             sub={
                                 <p>
