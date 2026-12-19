@@ -43,6 +43,7 @@ import DataQuality from './pages/DataQuality';
 import StaffingAnalysis from './pages/StaffingAnalysis';
 import MinijobCheck from './pages/MinijobCheck';
 import RevenueHistory from './pages/RevenueHistory';
+import SalesAnalysis from './pages/SalesAnalysis';
 import MenuReview from './pages/MenuReview';
 import LieferscheinScanner from './pages/LieferscheinScanner';
 import Storage from './pages/Storage';
@@ -259,6 +260,15 @@ const AuthenticatedApp = () => {
         <LayoutWrapper currentPageName="RevenueHistory">
           <RoleGuard permission="isManager">
             <RevenueHistory />
+          </RoleGuard>
+        </LayoutWrapper>
+      } />
+
+      {/* Verkaufs-Analyse — Zeitraum-Auswertung, nur Manager/Admin */}
+      <Route path="/SalesAnalysis" element={
+        <LayoutWrapper currentPageName="SalesAnalysis">
+          <RoleGuard permission="isManager">
+            <SalesAnalysis />
           </RoleGuard>
         </LayoutWrapper>
       } />

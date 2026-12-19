@@ -527,6 +527,7 @@ function TodayTab({ currentUser, currentEmployee, permissions, employees, todayE
                                     <div className="grid grid-cols-2 gap-2">
                                         {[
                                             { page: 'RevenueHistory', icon: TrendingUp, label: 'Monatsanalyse', sub: 'Umsatz, Personal & Zahlarten' },
+                                            { page: 'SalesAnalysis', icon: BarChart3, label: 'Verkaufs-Analyse', sub: '7/30/90 Tage & Monat' },
                                             { page: 'StaffingAnalysis', icon: Target, label: 'Personalplanung', sub: 'Personalquote & Bedarf' },
                                             { page: 'Reibung', icon: Gauge, label: 'Reibung', sub: 'Abbrüche & Klicks' },
                                         ].map(item => (
