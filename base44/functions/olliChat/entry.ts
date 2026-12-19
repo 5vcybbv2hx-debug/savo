@@ -52,7 +52,7 @@ export default async function (req) {
     const today = berlinToday();
     const monthStart = `${today.slice(0, 7)}-01`;
 
-    const [shiftsRes, clockRes, timeRes, todoRes, hoursRes, recipesRes, articlesRes] = await Promise.allSettled([
+    const [shiftsRes, clockRes, timeRes, todoRes, hoursRes, recipesRes, articlesRes, articleCountRes] = await Promise.allSettled([
       // Kein status-Filter: ältere Schichten haben kein status-Feld und würden
       // sonst komplett fehlen. Stornierte werden unten aussortiert.
       employee
@@ -76,14 +76,18 @@ export default async function (req) {
       employee
         ? base44.asServiceRole.entities.TodoItem.filter(
             { status: 'offen', is_archived: false },
-            { sort: '-created_date', limit: 60 }
+            { sort: '-created_date', limit: 500 }
           )
         : Promise.resolve([]),
-      base44.asServiceRole.entities.OpeningHours.list('day_of_week', 20),
+      // Reguläre Woche + Sondertage — 20 reichten nicht, Sondertage fielen weg.
+      base44.asServiceRole.entities.OpeningHours.list('day_of_week', 60),
       // Alle Rezepte laden — die Kartei ist größer als eine Seite, sonst fehlen
       // Rezepte am Ende des Alphabets. Zutaten kommen nur für die gefragten mit.
       base44.asServiceRole.entities.Recipe.list('name', 500),
-      canSeeStock ? base44.asServiceRole.entities.Article.filter({ is_active: true }, '-created_date', 300) : Promise.resolve([]),
+      // Ganze Artikelliste (aktuell ~250) — sonst fehlen Artikel am Ende der Liste
+      // beim Bestandscheck.
+      canSeeStock ? base44.asServiceRole.entities.Article.filter({ is_active: true }, '-created_date', 500) : Promise.resolve([]),
+      canSeeStock ? base44.asServiceRole.entities.Article.count({ is_active: true }) : Promise.resolve(null),
     ]);
 
     const unwrap = (r) => (r.status === 'fulfilled' ? (r.value?.items ?? r.value ?? []) : []);
@@ -172,7 +176,9 @@ export default async function (req) {
       oeffnungszeiten: openingHours,
       rezepte_details: recipes,
       rezepte_namen: recipeNames,
-      artikel_anzahl: canSeeStock ? articles.length : null,
+      artikel_anzahl: canSeeStock
+        ? (articleCountRes.status === 'fulfilled' ? articleCountRes.value : articles.length)
+        : null,
       artikel_unter_mindestbestand: canSeeStock ? lowStock : [],
     };
 
