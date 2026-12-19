@@ -31,7 +31,9 @@ export function useCurrentEmployee() {
             try {
                 const res = await base44.functions.invoke('getMyEmployeeRecord', {});
                 const own = res?.data?.employee ?? null;
-                if (own) return own;
+                // Eigener Satz kommt aus EmployeePayroll — im Mitarbeitersatz selbst
+                // steht er nicht mehr, deshalb immer nachziehen.
+                if (own) return await withOwnRate(own);
             } catch { /* Fallback unten */ }
 
             const user = await base44.auth.me();

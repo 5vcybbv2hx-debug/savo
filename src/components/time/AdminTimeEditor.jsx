@@ -15,6 +15,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { usePermissions } from '@/components/auth/usePermissions';
 import PermissionDenied from '@/components/auth/PermissionDenied';
+import { usePayroll } from '@/lib/payroll';
 
 // ── Inline edit modal für TimeEntry ─────────────────────────────────────────
 function TimeEntryEditModal({ entry, employees, onSave, onClose }) {
@@ -231,6 +232,13 @@ export default function AdminTimeEditor() {
         queryFn: () => base44.entities.Employee.filter({ is_active: true })
     });
 
+    // Betrag je Karte: bezahlte Stunden (inkl. bis 45 Min Pause) × Satz am jeweiligen Tag.
+    const { getRate } = usePayroll();
+    const employeeMap = new Map(employees.map(e => [e.id, e]));
+    const paidHoursOf = e => (Number(e.total_hours) || 0) + Math.min(e.break_minutes || 0, 45) / 60;
+    const amountOf = (entry, date) => paidHoursOf(entry) * getRate(entry.employee_id, date, employeeMap.get(entry.employee_id));
+    const eur = value => `${(Number(value) || 0).toFixed(2).replace('.', ',')} €`;
+
     const { data: timeEntries = [], isLoading: loadingTE } = useQuery({
         queryKey: ['admin-time-entries', filterMonth],
         queryFn: async () => {
@@ -401,6 +409,9 @@ export default function AdminTimeEditor() {
                                                 <span className="text-sm font-bold text-status-warn">
                                                     {((Number(entry.total_hours) || 0) + Math.min(entry.break_minutes || 0, 45)/60).toFixed(2)}h
                                                 </span>
+                                                <span className="text-sm font-semibold text-status-ok">
+                                                    {eur(amountOf(entry, entry.date))}
+                                                </span>
                                                 {entry.break_minutes > 0 && (
                                                     <span className="text-xs text-muted-foreground">
                                                         Pause: {entry.break_minutes}min (max. 45min mitbezahlt)
@@ -470,6 +481,11 @@ export default function AdminTimeEditor() {
                                                 {entry.total_hours != null && (
                                                     <span className="text-sm font-bold text-status-warn">
                                                         {(Number(entry.total_hours) + Math.min(entry.break_minutes || 0, 45)/60).toFixed(2)}h
+                                                    </span>
+                                                )}
+                                                {entry.total_hours != null && (
+                                                    <span className="text-sm font-semibold text-status-ok">
+                                                        {eur(amountOf(entry, entry.clock_in ? format(new Date(entry.clock_in), 'yyyy-MM-dd') : entry.date))}
                                                     </span>
                                                 )}
                                                 {entry.break_minutes > 0 && (

@@ -325,11 +325,9 @@ export default function TimeTracking() {
             // paidHours = Nettostunden + Pause (max. 45 Min pro Schicht mitbezahlt).
             // total_hours in der DB bleibt netto (ArbZG), nur Anzeige/Zahltag rechnet brutto.
             const paidHours = ((workedMinutes + breakMinutes) / 60).toFixed(2);
-            // Eigener Satz aus EmployeePayroll; ohne hinterlegten Satz kein Betrag.
-            const hourlyRate = hasRate(currentEmployee?.id, currentEmployee)
-                ? getBaseRate(currentEmployee?.id, currentEmployee)
-                : null;
-            const earned = hourlyRate ? (paidHours * hourlyRate).toFixed(2) : null;
+            // Tagesgenauer Satz aus der zentralen Lohnlogik (EmployeePayroll, sonst 16 €/h).
+            const hourlyRate = getRate(currentEmployee?.id, format(clockOutTime, 'yyyy-MM-dd'), currentEmployee);
+            const earned = (paidHours * hourlyRate).toFixed(2);
             const tempEntry = {
                 date: format(new Date(entry.clock_in), 'yyyy-MM-dd'),
                 start_time: format(new Date(entry.clock_in), 'HH:mm'),
@@ -415,7 +413,8 @@ export default function TimeTracking() {
         mutationFn: () => clockOutAll({
             entries: clockEntries,
             employees: allEmployees,
-            rateFor: (emp) => (emp && hasRate(emp.id, emp) ? getBaseRate(emp.id, emp) : null),
+            // Satz immer liefern — ohne hinterlegten Satz greift der 16 €-Fallback.
+            rateFor: (emp) => getBaseRate(emp?.id, emp),
         }),
         onSuccess: ({ payout, errors, successCount }) => {
             queryClient.invalidateQueries({ queryKey: ['clockEntries'] });

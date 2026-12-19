@@ -16,9 +16,12 @@ import { calcTotalBreakMinutes, calcLegalBreak } from '@/lib/timeTrackingHelpers
 import { cleanEmployeeName, employeeNameOf } from '@/lib/employeeName';
 import { haptics } from '@/components/utils/haptics';
 import { startFlow } from '@/lib/frictionLog';
+import { usePayroll } from '@/lib/payroll';
 
 export function useClockInOut(currentEmployee) {
     const queryClient = useQueryClient();
+    // Zentrale Lohnlogik: EmployeePayroll → Employee.hourly_rate → 16 €/h.
+    const { getRate } = usePayroll();
     const [elapsed, setElapsed] = useState('');
     const [shiftSummary, setShiftSummary] = useState(null);
     // Reibungs-Log: Tap bis Bestätigung (fire-and-forget)
@@ -116,8 +119,9 @@ export function useClockInOut(currentEmployee) {
             const workedHours = Math.round(((totalMinutes - breakMinutes) / 60) * 100) / 100;
             // paidHours = Nettostunden + Pause (max. 45 Min pro Schicht mitbezahlt).
             const paidHours = Math.round((workedHours + Math.min(breakMinutes, 45) / 60) * 100) / 100;
-            const hourlyRate = currentEmployee?.hourly_rate;
-            const earned = hourlyRate ? (paidHours * hourlyRate).toFixed(2) : null;
+            // Tagesgenauer Satz aus der zentralen Lohnlogik (nie null → immer 16 €-Fallback).
+            const hourlyRate = getRate(entry.employee_id, format(new Date(entry.clock_in), 'yyyy-MM-dd'), currentEmployee);
+            const earned = (paidHours * hourlyRate).toFixed(2);
 
             const clockEntryUpdate = {
                 clock_out: now.toISOString(), break_minutes: breakMinutes,
