@@ -1,14 +1,13 @@
-import { Eye, EyeOff } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { SAVO_BLUE } from '@/lib/cockpitMetrics';
 import { cn } from '@/lib/utils';
 
 /**
  * KPI-Kachel — ruhige Card, SAVO-Blau als einziger Akzent.
- * Optional: `masked` + `onToggleMask` blenden den Wert als „•••• €" aus
- * (Auge-Symbol daneben, Zustand nur im Speicher — nach Neuladen wieder verdeckt).
+ * Geldbeträge kommen als <Money /> herein; den Inkognito-Modus schaltet
+ * das Auge in der Kopfzeile bzw. unter Mehr → Inkognito-Modus.
  */
-export default function CockpitKpiCard({ label, value, sub, icon: Icon, prominent = false, masked = false, onToggleMask = null }) {
+export default function CockpitKpiCard({ label, value, sub, icon: Icon, prominent = false }) {
     return (
         <Card
             className={cn('p-4 md:p-5', prominent && 'p-5 md:p-6 border-2')}
@@ -27,19 +26,8 @@ export default function CockpitKpiCard({ label, value, sub, icon: Icon, prominen
                     )}
                     style={prominent ? { color: SAVO_BLUE } : undefined}
                 >
-                    {masked ? '•••• €' : value}
+                    {value}
                 </p>
-                {onToggleMask && (
-                    <button
-                        type="button"
-                        onClick={onToggleMask}
-                        aria-label={masked ? 'Betrag anzeigen' : 'Betrag verbergen'}
-                        title={masked ? 'Betrag anzeigen' : 'Betrag verbergen'}
-                        className="shrink-0 rounded-md p-1 text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors"
-                    >
-                        {masked ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
-                    </button>
-                )}
             </div>
 
             {sub && (

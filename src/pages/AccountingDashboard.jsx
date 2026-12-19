@@ -6,7 +6,7 @@
  *  2. Was noch zu tun ist (Alerts)
  *  3. Schnellzugriff auf die 4 Kernbereiche
  */
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { STALE } from '@/lib/queryUtils';
 import { base44 } from '@/api/base44Client';
@@ -25,21 +25,17 @@ import { Button } from '@/components/ui/button';
 import {
     BookOpen, Receipt, TrendingDown, Download, TrendingUp,
     RefreshCw, AlertTriangle, CheckCircle2, ChevronRight,
-    Euro, Banknote, ArrowDownUp, ReceiptText, Ticket, Eye, EyeOff
+    Euro, Banknote, ArrowDownUp, ReceiptText, Ticket
 } from 'lucide-react';
 import { format, startOfMonth, endOfMonth, isAfter, subMonths } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
-
-const fmt = n => (n ?? 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+import Money from '@/components/money/Money';
 
 // ── Hauptseite ────────────────────────────────────────────────────────────────
 export default function AccountingDashboard() {
     const permissions = usePermissions();
     const navigate    = useNavigate();
-    // Alle Geldbeträge der Übersicht standardmäßig verdeckt — Zustand nur im Speicher,
-    // nach Neuladen wieder verdeckt. Ein Auge schaltet alle Beträge gemeinsam.
-    const [amountsHidden, setAmountsHidden] = useState(true);
     // Bereich des Moduls: Übersicht (Standard) oder Cockpit — per ?tab=cockpit teilbar
     const [searchParams, setSearchParams] = useSearchParams();
     // „Schulden & Fahrplan" sind sensible Finanzdaten — ausschließlich App-Rolle 'Admin'.
@@ -253,37 +249,28 @@ export default function AccountingDashboard() {
                         ? 'bg-status-ok/5 border-status-ok/30'
                         : 'bg-status-danger/5 border-status-danger/30'
                 )}>
-                    <div className="flex items-start justify-between gap-2 mb-1">
-                        <p className="text-[12px] font-medium text-muted-foreground">
-                            Rohgewinn {monthLabel}
-                        </p>
-                        <button
-                            type="button"
-                            onClick={() => setAmountsHidden(v => !v)}
-                            aria-label={amountsHidden ? 'Beträge anzeigen' : 'Beträge verbergen'}
-                            title={amountsHidden ? 'Beträge anzeigen' : 'Beträge verbergen'}
-                            className="shrink-0 rounded-md p-1 -mt-1 -mr-1 text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors"
-                        >
-                            {amountsHidden ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
-                        </button>
-                    </div>
-                    <p className={cn(
-                        'text-4xl font-bold tabular-nums tracking-tight',
-                        stats.rohgewinn >= 0 ? 'text-status-ok' : 'text-status-danger'
-                    )}>
-                        {amountsHidden ? '•••• €' : `${stats.rohgewinn >= 0 ? '+' : ''}${fmt(stats.rohgewinn)} €`}
+                    <p className="text-[12px] font-medium text-muted-foreground mb-1">
+                        Rohgewinn {monthLabel}
                     </p>
+                    <Money
+                        value={stats.rohgewinn}
+                        signed
+                        className={cn(
+                            'block text-4xl font-bold tracking-tight',
+                            stats.rohgewinn >= 0 ? 'text-status-ok' : 'text-status-danger'
+                        )}
+                    />
                     <div className="flex items-center gap-4 mt-3 pt-3 border-t border-border/40">
                         <div className="flex items-center gap-1.5">
                             <div className="w-2 h-2 rounded-full bg-status-ok/70" />
                             <span className="text-xs text-muted-foreground">
-                                Einnahmen <span className="font-semibold text-foreground tabular-nums">{amountsHidden ? '•••• €' : `${fmt(stats.totalRevenue)} €`}</span>
+                                Einnahmen <Money value={stats.totalRevenue} className="font-semibold text-foreground" />
                             </span>
                         </div>
                         <div className="flex items-center gap-1.5">
                             <div className="w-2 h-2 rounded-full bg-status-danger/70" />
                             <span className="text-xs text-muted-foreground">
-                                Ausgaben <span className="font-semibold text-foreground tabular-nums">{amountsHidden ? '•••• €' : `${fmt(stats.totalExpenses)} €`}</span>
+                                Ausgaben <Money value={stats.totalExpenses} className="font-semibold text-foreground" />
                             </span>
                         </div>
                     </div>
@@ -307,7 +294,7 @@ export default function AccountingDashboard() {
                                     <p className="text-xs font-semibold flex-1">
                                         {a.label}
                                         {a.amount != null && (
-                                            <> · <span className="tabular-nums">{amountsHidden ? '•••• €' : `${fmt(a.amount)} €`}</span></>
+                                            <> · <Money value={a.amount} /></>
                                         )}
                                     </p>
                                     <ChevronRight className="w-4 h-4 shrink-0 opacity-60" />

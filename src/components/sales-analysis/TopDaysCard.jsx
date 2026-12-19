@@ -1,14 +1,14 @@
 import React from 'react';
 import { Card } from '@/components/ui/card';
 import { ArrowDownRight, ArrowUpRight } from 'lucide-react';
-import { fmtEUR2 } from '@/lib/salesAnalysis';
+import Money from '@/components/money/Money';
 
 function DayRow({ row, weekday }) {
     return (
         <div className="flex items-center gap-2 py-1.5">
             <span className="text-[12px] text-muted-foreground tabular-nums w-16 shrink-0">{row.day}</span>
             <span className="text-[11px] text-muted-foreground w-6 shrink-0">{weekday}</span>
-            <span className="text-[12.5px] font-medium text-foreground tabular-nums ml-auto">{fmtEUR2(row.total)}</span>
+            <span className="text-[12.5px] font-medium text-foreground tabular-nums ml-auto"><Money value={row.total} /></span>
         </div>
     );
 }

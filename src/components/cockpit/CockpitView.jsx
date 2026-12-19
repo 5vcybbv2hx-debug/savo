@@ -13,13 +13,11 @@ import CockpitKpiCard from '@/components/cockpit/CockpitKpiCard';
 import CockpitDelta from '@/components/cockpit/CockpitDelta';
 import CockpitRevenueBars from '@/components/cockpit/CockpitRevenueBars';
 import { useCockpitData } from '@/hooks/useCockpitData';
-import { fmtEUR, fmtHours, SAVO_BLUE } from '@/lib/cockpitMetrics';
+import { fmtHours, SAVO_BLUE } from '@/lib/cockpitMetrics';
+import Money from '@/components/money/Money';
 
 export default function CockpitView() {
     const [periodType, setPeriodType] = useState('month');
-    // Monatsumsatz standardmäßig verdeckt — bewusst nur im Speicher,
-    // nach jedem Neuladen der Seite ist er wieder verdeckt.
-    const [revenueHidden, setRevenueHidden] = useState(true);
     const { period, kpis, isLoading, error } = useCockpitData(periodType);
 
     return (
@@ -61,14 +59,14 @@ export default function CockpitView() {
                     <CockpitKpiCard
                         prominent
                         label="Deckungsbeitrag"
-                        value={fmtEUR(kpis.contribution)}
+                        value={<Money value={kpis.contribution} />}
                         icon={Wallet}
                         sub={
                             <>
                                 <p>
                                     {kpis.prevContribution != null ? (
                                         <span className="inline-flex flex-wrap items-center gap-1.5">
-                                            <span>Vorjahr: {fmtEUR(kpis.prevContribution)}</span>
+                                            <span>Vorjahr: <Money value={kpis.prevContribution} /></span>
                                             <CockpitDelta pct={kpis.contributionDelta} />
                                         </span>
                                     ) : (
@@ -76,7 +74,7 @@ export default function CockpitView() {
                                     )}
                                 </p>
                                 <p className="text-[11px]">
-                                    Umsatz {revenueHidden ? '•••• €' : fmtEUR(kpis.revenue)} · Personal {fmtEUR(kpis.labor.cost)} · Fixkosten {fmtEUR(kpis.fixed)}
+                                    Umsatz <Money value={kpis.revenue} /> · Personal <Money value={kpis.labor.cost} /> · Fixkosten <Money value={kpis.fixed} />
                                 </p>
                             </>
                         }
@@ -86,15 +84,13 @@ export default function CockpitView() {
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <CockpitKpiCard
                             label="Umsatz"
-                            value={fmtEUR(kpis.revenue)}
-                            masked={revenueHidden}
-                            onToggleMask={() => setRevenueHidden(v => !v)}
+                            value={<Money value={kpis.revenue} />}
                             icon={TrendingUp}
                             sub={
                                 <p>
                                     {kpis.hasRevenueData ? (
                                         <span className="inline-flex flex-wrap items-center gap-1.5">
-                                            <span>Vorjahr: {fmtEUR(kpis.prevRevenue)}</span>
+                                            <span>Vorjahr: <Money value={kpis.prevRevenue} /></span>
                                             <CockpitDelta pct={kpis.revenueDelta} />
                                         </span>
                                     ) : (
@@ -106,20 +102,20 @@ export default function CockpitView() {
 
                         <CockpitKpiCard
                             label="Personalkosten"
-                            value={fmtEUR(kpis.labor.cost)}
+                            value={<Money value={kpis.labor.cost} />}
                             icon={Users}
                             sub={<p>{fmtHours(kpis.labor.hours)} erfasste Stunden</p>}
                         />
 
                         <CockpitKpiCard
                             label="Fixkosten"
-                            value={fmtEUR(kpis.fixed)}
+                            value={<Money value={kpis.fixed} />}
                             icon={Receipt}
                             sub={
                                 <p>
                                     {periodType === 'week'
-                                        ? `Monatsbasis ${fmtEUR(kpis.fixedMonthly)} × 12/52`
-                                        : `aktive monatliche Posten (${fmtEUR(kpis.fixedMonthly)})`}
+                                        ? <>Monatsbasis <Money value={kpis.fixedMonthly} /> × 12/52</>
+                                        : <>aktive monatliche Posten (<Money value={kpis.fixedMonthly} />)</>}
                                 </p>
                             }
                         />

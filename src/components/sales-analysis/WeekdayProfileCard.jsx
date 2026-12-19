@@ -1,7 +1,8 @@
 import React from 'react';
 import { Card } from '@/components/ui/card';
 import { Bar, BarChart, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { SAVO_BLUE, fmtEUR2, fmtEURShort } from '@/lib/salesAnalysis';
+import { SAVO_BLUE } from '@/lib/salesAnalysis';
+import Money, { useMoneyText } from '@/components/money/Money';
 
 const tooltipStyle = {
     backgroundColor: 'hsl(var(--card))',
@@ -17,6 +18,7 @@ const opacityFor = (weekday) => {
 };
 
 export default function WeekdayProfileCard({ period }) {
+    const money = useMoneyText();
     const data = period.weekday.filter((d) => d.days > 0);
 
     return (
@@ -42,7 +44,7 @@ export default function WeekdayProfileCard({ period }) {
                                 />
                                 <Tooltip
                                     cursor={{ fill: 'hsl(var(--border) / 0.35)' }}
-                                    formatter={(v) => [fmtEUR2(v), 'Ø Umsatz']}
+                                    formatter={(v) => [money(v), 'Ø Umsatz']}
                                     contentStyle={tooltipStyle}
                                 />
                                 <Bar dataKey="avg" radius={[0, 3, 3, 0]} barSize={13}>
@@ -52,7 +54,7 @@ export default function WeekdayProfileCard({ period }) {
                                     <LabelList
                                         dataKey="avg"
                                         position="right"
-                                        formatter={fmtEURShort}
+                                        formatter={(v) => money(v, 0)}
                                         style={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }}
                                     />
                                 </Bar>
@@ -62,7 +64,7 @@ export default function WeekdayProfileCard({ period }) {
                     <div className="mt-2 space-y-1">
                         {[...data].sort((a, b) => b.avg - a.avg).slice(0, 2).map((d) => (
                             <p key={d.weekday} className="text-[11px] text-muted-foreground">
-                                {d.label}: Ø {fmtEUR2(d.avg)} an {d.days} {d.days === 1 ? 'Tag' : 'Tagen'}
+                                {d.label}: Ø <Money value={d.avg} /> an {d.days} {d.days === 1 ? 'Tag' : 'Tagen'}
                             </p>
                         ))}
                     </div>

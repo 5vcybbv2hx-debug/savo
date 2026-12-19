@@ -1,9 +1,11 @@
 import { Card } from '@/components/ui/card';
-import { SAVO_BLUE, fmtEUR } from '@/lib/cockpitMetrics';
+import { SAVO_BLUE } from '@/lib/cockpitMetrics';
 import { cn } from '@/lib/utils';
+import Money, { useMoneyText } from '@/components/money/Money';
 
 /** Kleine Balkenübersicht der Tagesumsätze — SAVO-Blau als einzige Farbe. */
 export default function CockpitRevenueBars({ series, periodLabel }) {
+    const money = useMoneyText();
     const max = Math.max(...series.map(d => d.value), 1);
     const activeDays = series.filter(d => d.value > 0).length;
     const total = series.reduce((sum, d) => sum + d.value, 0);
@@ -16,7 +18,7 @@ export default function CockpitRevenueBars({ series, periodLabel }) {
                     <p className="text-[13.5px] font-medium text-foreground tracking-tight text-muted-foreground">Umsatz pro Tag</p>
                     <p className="text-xs text-muted-foreground mt-1">
                         {activeDays} von {series.length} Tagen mit Umsatz
-                        {activeDays > 0 && ` · Ø ${fmtEUR(total / activeDays)}`}
+                        {activeDays > 0 && <> · Ø <Money value={total / activeDays} /></>}
                     </p>
                 </div>
                 <p className="text-xs font-semibold shrink-0" style={{ color: SAVO_BLUE }}>{periodLabel}</p>
@@ -27,7 +29,7 @@ export default function CockpitRevenueBars({ series, periodLabel }) {
                     <div
                         key={day.date}
                         className="flex-1 h-full flex items-end"
-                        title={`${day.label}: ${fmtEUR(day.value)}`}
+                        title={`${day.label}: ${money(day.value)}`}
                     >
                         <div
                             className="w-full rounded-t"

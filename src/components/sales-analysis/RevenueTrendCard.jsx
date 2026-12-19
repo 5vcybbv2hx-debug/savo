@@ -3,7 +3,8 @@ import { Card } from '@/components/ui/card';
 import {
     CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
-import { SAVO_BLUE, fmtEUR2, fmtEURShort } from '@/lib/salesAnalysis';
+import { SAVO_BLUE } from '@/lib/salesAnalysis';
+import { useMoneyText } from '@/components/money/Money';
 
 const tooltipStyle = {
     backgroundColor: 'hsl(var(--card))',
@@ -13,6 +14,7 @@ const tooltipStyle = {
 };
 
 export default function RevenueTrendCard({ period }) {
+    const money = useMoneyText();
     const gaps = period.gaps;
     const note = `${period.daysWithClosing} ${period.daysWithClosing === 1 ? 'Tag' : 'Tage'} mit Tagesabschluss`
         + (gaps > 0 ? ` · ${gaps} ${gaps === 1 ? 'Lücke' : 'Lücken'} ohne Abschluss` : '');
@@ -38,10 +40,10 @@ export default function RevenueTrendCard({ period }) {
                             axisLine={false}
                             tickLine={false}
                             width={58}
-                            tickFormatter={fmtEURShort}
+                            tickFormatter={(v) => money(v, 0)}
                         />
                         <Tooltip
-                            formatter={(v) => [fmtEUR2(v), 'Umsatz']}
+                            formatter={(v) => [money(v), 'Umsatz']}
                             contentStyle={tooltipStyle}
                         />
                         <Line

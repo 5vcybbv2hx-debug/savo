@@ -2,7 +2,8 @@ import React from 'react';
 import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
-import { fmtEUR2, fmtNum, fmtPct, relDelta } from '@/lib/salesAnalysis';
+import { fmtNum, fmtPct, relDelta } from '@/lib/salesAnalysis';
+import Money from '@/components/money/Money';
 
 function DeltaLine({ current, previous, inverse }) {
     const rel = relDelta(current, previous);
@@ -35,12 +36,12 @@ function DeltaLine({ current, previous, inverse }) {
 
 export default function SalesKpiGrid({ current, previous }) {
     const tiles = [
-        { label: 'Umsatz', value: fmtEUR2(current.revenue), cur: current.revenue, prev: previous.revenue },
+        { label: 'Umsatz', value: <Money value={current.revenue} />, cur: current.revenue, prev: previous.revenue },
         { label: 'Öffnungstage', value: String(current.openingDays), cur: current.openingDays, prev: previous.openingDays },
-        { label: 'Ø Umsatz je Öffnungstag', value: fmtEUR2(current.avgPerDay), cur: current.avgPerDay, prev: previous.avgPerDay },
+        { label: 'Ø Umsatz je Öffnungstag', value: <Money value={current.avgPerDay} />, cur: current.avgPerDay, prev: previous.avgPerDay },
         { label: 'Kartenquote', value: fmtPct(current.cardShare), cur: current.cardShare, prev: previous.cardShare },
         { label: 'Personalquote', value: fmtPct(current.laborQuote), cur: current.laborQuote, prev: previous.laborQuote, inverse: true },
-        { label: 'Personalkosten je Öffnungstag', value: fmtEUR2(current.laborPerDay), cur: current.laborPerDay, prev: previous.laborPerDay, inverse: true },
+        { label: 'Personalkosten je Öffnungstag', value: <Money value={current.laborPerDay} />, cur: current.laborPerDay, prev: previous.laborPerDay, inverse: true },
     ];
 
     return (

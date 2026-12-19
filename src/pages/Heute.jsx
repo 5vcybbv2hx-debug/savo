@@ -25,6 +25,7 @@ import NoteToBossSheet from '@/components/heute/NoteToBossSheet';
 import CallHub from '@/components/emergency/CallHub';
 import OlliAssistant from '@/components/olli/OlliAssistant';
 import OlliBubble from '@/components/olli/OlliBubble';
+import IncognitoToggle from '@/components/money/IncognitoToggle';
 
 /** Info vom Chef nur zeigen, wenn aktiv, nicht erledigt und im Anzeigefenster. */
 function isNewsVisible(item, now = new Date()) {
@@ -276,6 +277,7 @@ export default function Heute() {
                     )}
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
+                    <IncognitoToggle />
                     <OlliAssistant open={olliOpen} onOpenChange={setOlliOpen} />
                     <button
                         type="button"

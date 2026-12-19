@@ -42,6 +42,8 @@ import { useOneSignal, oneSignalLogout } from '@/lib/useOneSignal';
 import PushPermissionPrompt from '@/components/pwa/PushPermissionPrompt';
 import CallButton from '@/components/emergency/CallButton';
 import OlliReactions from '@/components/olli/OlliReactions';
+import IncognitoToggle from '@/components/money/IncognitoToggle';
+import IncognitoSettingRow from '@/components/money/IncognitoSettingRow';
 
 export default function Layout({ children, currentPageName }) {
     // ── State ────────────────────────────────────────────────────────────────
@@ -310,9 +312,9 @@ export default function Layout({ children, currentPageName }) {
                         <h1 className="text-lg font-bold text-foreground flex-1">
                             {getPageName(currentPageName)}
                         </h1>
-                        {/* Mobile Kopfzeile bewusst reduziert: nur Seitenname und Zurück.
-                            Stempeln steht als Karte auf dem Dashboard, Suche und
-                            Benachrichtigungen liegen im 'Mehr'-Bereich. */}
+                        {/* Auge für den Inkognito-Modus — auf „Heute" sitzt es in der
+                            dortigen Kopfzeile links neben Olli und dem Hörer. */}
+                        {currentPageName !== 'Heute' && <IncognitoToggle />}
 
                     </div>
                 </header>
@@ -411,11 +413,12 @@ export default function Layout({ children, currentPageName }) {
 
                         {/* Footer */}
                         <div className={`border-t border-border/50 space-y-3 ${sidebarCollapsed ? 'p-2' : 'p-4'}`}>
-                            {currentUser && (
-                                <div className={`flex ${sidebarCollapsed ? "justify-center" : "justify-center"}`}>
+                            <div className="flex items-center justify-center gap-2">
+                                {currentUser && (
                                     <NotificationBell userEmail={currentUser.email} userRole={currentUser.role} employeeId={permissions.employeeId} />
-                                </div>
-                            )}
+                                )}
+                                <IncognitoToggle />
+                            </div>
                             {!sidebarCollapsed && (
                                 <div className="px-4 py-3 rounded-xl bg-gradient-to-br from-status-warn/10 to-status-warn/10 border border-status-warn/20 backdrop-blur">
                                     <p className="text-sm font-bold text-status-warn">Bar Management</p>
@@ -639,6 +642,11 @@ export default function Layout({ children, currentPageName }) {
                                 })}
                             </div>
                         )}
+
+                        {/* Inkognito-Modus — gleicher Schalter wie das Auge in der Kopfzeile */}
+                        <div className="pt-3 mt-3 border-t border-border">
+                            <IncognitoSettingRow />
+                        </div>
 
                         {/* Abmelden */}
                         <div className="pt-4 mt-4 border-t border-border">

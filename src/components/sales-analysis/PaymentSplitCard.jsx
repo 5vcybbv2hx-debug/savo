@@ -1,7 +1,8 @@
 import React from 'react';
 import { Card } from '@/components/ui/card';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
-import { MUTED_GREY, SAVO_BLUE, STATUS_WARN, fmtEUR2, fmtPct } from '@/lib/salesAnalysis';
+import { MUTED_GREY, SAVO_BLUE, STATUS_WARN, fmtPct } from '@/lib/salesAnalysis';
+import Money, { useMoneyText } from '@/components/money/Money';
 
 const tooltipStyle = {
     backgroundColor: 'hsl(var(--card))',
@@ -11,6 +12,7 @@ const tooltipStyle = {
 };
 
 export default function PaymentSplitCard({ period }) {
+    const money = useMoneyText();
     const slices = [
         { name: 'Karte', value: period.card, color: SAVO_BLUE },
         { name: 'Bar', value: period.cash, color: MUTED_GREY },
@@ -46,7 +48,7 @@ export default function PaymentSplitCard({ period }) {
                                 ))}
                             </Pie>
                             <Tooltip
-                                formatter={(v, n) => [fmtEUR2(v), n]}
+                                formatter={(v, n) => [money(v), n]}
                                 contentStyle={tooltipStyle}
                             />
                         </PieChart>
@@ -59,7 +61,7 @@ export default function PaymentSplitCard({ period }) {
                     <div key={s.name} className="flex items-center gap-2">
                         <span className="w-2 h-2 rounded-full shrink-0" style={{ background: s.color }} />
                         <span className="text-[12px] text-foreground flex-1">{s.name}</span>
-                        <span className="text-[12px] text-muted-foreground tabular-nums">{fmtEUR2(s.value)}</span>
+                        <span className="text-[12px] text-muted-foreground tabular-nums"><Money value={s.value} /></span>
                         <span className="text-[12px] font-medium text-foreground tabular-nums w-14 text-right">
                             {fmtPct(s.share)}
                         </span>
