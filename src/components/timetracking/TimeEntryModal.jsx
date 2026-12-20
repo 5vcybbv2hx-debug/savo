@@ -1,15 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { format } from 'date-fns';
+import { useQuery } from '@tanstack/react-query';
+import { base44 } from '@/api/base44Client';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, CalendarClock } from 'lucide-react';
 import { conflictTitle, describeDuplicate, findSaveConflicts, isHardBlock } from '@/lib/timeEntryDuplicates';
 import { cleanEmployeeName, employeeNameOf } from '@/lib/employeeName';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { haptics } from "@/components/utils/haptics";
+import TimeInputWithChips from "@/components/timetracking/TimeInputWithChips";
 import { cn } from "@/lib/utils";
 
 // Zeiteingabe: akzeptiert "2130", "21:30", "930" und "9:30".
@@ -54,6 +57,12 @@ const legalBreakFor = (minutes) => {
     if (minutes > 6 * 60) return 30;
     return 0;
 };
+
+// Schnellwahl: die Zeiten, die im Betrieb praktisch immer gebraucht werden.
+const TIME_CHIPS = ['17:00', '18:00', '19:00', '19:30', '20:00', '21:00', '21:30', '22:00', '04:00', '05:00', '06:00'];
+const BREAK_CHIPS = [0, 15, 30, 45];
+
+const timeLabel = (minutes) => (minutes === null ? '—' : minutesToTime(minutes));
 
 export default function TimeEntryModal({ open, onClose, entry, currentEmployee, allEmployees, isManager, onSave, existingEntries = [] }) {
     // Dubletten-Warnung vor dem Speichern
@@ -112,6 +121,21 @@ export default function TimeEntryModal({ open, onClose, entry, currentEmployee, 
         }
     }, [entry, currentEmployee, open]);
 
+    // Geplante Schicht des Tages (für "Aus Schicht übernehmen")
+    const { data: plannedShift = null } = useQuery({
+        queryKey: ['shift-for-time-entry', formData.employee_id, formData.date],
+        queryFn: async () => {
+            const list = await base44.entities.Shift.filter(
+                { employee_id: formData.employee_id, date: formData.date },
+                '-created_date',
+                10
+            );
+            return (list || []).find(s => s.start_time && s.end_time && s.status !== 'storniert') || null;
+        },
+        enabled: open && !!formData.employee_id && !!formData.date,
+        staleTime: 60_000,
+    });
+
     // ── Zeiten in Minuten (numerisch, nie als Text) ─────────────────────────
     // Endzeit vor Startzeit ist eine Nachtschicht (21:30–05:00 = 450 Min) und
     // blockiert nie.
@@ -121,6 +145,36 @@ export default function TimeEntryModal({ open, onClose, entry, currentEmployee, 
     const isOvernight = startMinutes !== null && endMinutes !== null && endMinutes < startMinutes;
     const workedMinutes = workedMinutesOf(startMinutes, endMinutes, breakMinutes);
     const totalHours = workedMinutes / 60;
+    // Fertige Chip-Optionen für die Schnellwahl (Start und Ende nutzen dieselben Zeiten).
+    const chipOptions = TIME_CHIPS.map(label => ({ label, minutes: parseTimeInput(label) }));
+
+    // Pausenvorschlag nur, solange die Pause nicht selbst gesetzt wurde.
+    const applyBreakSuggestion = (nextStart, nextEnd) => {
+        if (breakTouched || nextStart === null || nextEnd === null) return;
+        const suggested = legalBreakFor(workedMinutesOf(nextStart, nextEnd, 0));
+        setAutoBreak(suggested);
+        setFormData(prev => ({ ...prev, break_minutes: suggested }));
+    };
+
+    // Setzt eine Zeit direkt (Chip oder Stepper) und normalisiert sie zu HH:MM.
+    const setTimeField = (field, minutes) => {
+        const text = minutesToTime(((minutes % 1440) + 1440) % 1440);
+        if (field === 'start_time') setStartText(text);
+        else setEndText(text);
+        setErrors(prev => ({ ...prev, [field]: undefined }));
+        applyBreakSuggestion(
+            field === 'start_time' ? parseTimeInput(text) : startMinutes,
+            field === 'end_time' ? parseTimeInput(text) : endMinutes
+        );
+    };
+
+    // ±15 Minuten; ist das Feld leer, startet es bei der geplanten Schicht bzw. 00:00.
+    const stepTime = (field, delta) => {
+        const current = field === 'start_time' ? startMinutes : endMinutes;
+        const shiftMinutes = plannedShift ? parseTimeInput(field === 'start_time' ? plannedShift.start_time : plannedShift.end_time) : null;
+        const base = current !== null ? current : (shiftMinutes !== null ? shiftMinutes : 0);
+        setTimeField(field, base + delta);
+    };
 
     // Die Eingabe bleibt beim Tippen unverändert — erst beim Verlassen wird sie zu HH:MM.
     const normalizeTime = (field) => {
@@ -132,20 +186,33 @@ export default function TimeEntryModal({ open, onClose, entry, currentEmployee, 
         else setEndText(formatted);
     };
 
-    // Zeiteingabe: "2130" und "21:30" werden beide akzeptiert.
-    // Die Pause wird nur vorgeschlagen, solange sie nicht selbst geändert wurde.
+    // Zeiteingabe per Tastatur: "2130" und "21:30" werden beide zu 21:30.
     const updateTime = (field, raw) => {
         if (field === 'start_time') setStartText(raw);
         else setEndText(raw);
         setErrors(prev => ({ ...prev, [field]: undefined }));
+        applyBreakSuggestion(
+            field === 'start_time' ? parseTimeInput(raw) : startMinutes,
+            field === 'end_time' ? parseTimeInput(raw) : endMinutes
+        );
+    };
 
-        const nextStart = field === 'start_time' ? parseTimeInput(raw) : startMinutes;
-        const nextEnd = field === 'end_time' ? parseTimeInput(raw) : endMinutes;
-        if (!breakTouched && nextStart !== null && nextEnd !== null) {
-            const suggested = legalBreakFor(workedMinutesOf(nextStart, nextEnd, 0));
-            setAutoBreak(suggested);
-            setFormData(prev => ({ ...prev, break_minutes: suggested }));
-        }
+    const applyShiftTimes = () => {
+        if (!plannedShift) return;
+        const start = parseTimeInput(plannedShift.start_time);
+        const end = parseTimeInput(plannedShift.end_time);
+        if (start === null || end === null) return;
+        setStartText(minutesToTime(start));
+        setEndText(minutesToTime(end));
+        setErrors({});
+        haptics.selection?.();
+        applyBreakSuggestion(start, end);
+    };
+
+    const setBreak = (value) => {
+        setBreakTouched(true);
+        setAutoBreak(0);
+        setFormData(prev => ({ ...prev, break_minutes: value }));
     };
 
     const handleSubmit = (e) => {
@@ -166,11 +233,12 @@ export default function TimeEntryModal({ open, onClose, entry, currentEmployee, 
         }
 
         // Stunden = (Ende - Start - Pause); Endzeit vor Startzeit zählt als Folgetag.
-        // Der Status bleibt unverändert — "genehmigt" bleibt "genehmigt".
+        // Manager speichern immer als genehmigt.
         // Name immer aus dem Mitarbeiterdatensatz — nie aus dem Formularfeld.
         const selectedEmployee = allEmployees?.find(emp => emp.id === formData.employee_id);
         const dataToSave = {
             ...formData,
+            status: isManager ? 'genehmigt' : formData.status,
             employee_name: employeeNameOf(selectedEmployee) || cleanEmployeeName(formData.employee_name),
             start_time: minutesToTime(startMinutes),
             end_time: minutesToTime(endMinutes),
@@ -233,6 +301,30 @@ export default function TimeEntryModal({ open, onClose, entry, currentEmployee, 
                 {/* noValidate: die Prüfung passiert hier im Dialog, damit jede
                     Ablehnung als Meldung am Feld erscheint. */}
                 <form onSubmit={handleSubmit} noValidate className="space-y-4 mt-4">
+
+                    {/* ── Aus geplanter Schicht übernehmen ───────────────────── */}
+                    <div className="rounded-xl border border-border bg-secondary/30 p-2.5">
+                        <button
+                            type="button"
+                            onClick={applyShiftTimes}
+                            disabled={!plannedShift}
+                            className={cn(
+                                'w-full flex items-center justify-center gap-2 rounded-lg px-3 text-[13px] font-semibold transition-colors min-h-[38px]',
+                                plannedShift
+                                    ? 'bg-primary text-primary-foreground hover:opacity-90'
+                                    : 'bg-secondary text-muted-foreground cursor-not-allowed'
+                            )}
+                        >
+                            <CalendarClock className="w-4 h-4" />
+                            Aus Schicht übernehmen
+                        </button>
+                        <p className="text-[11px] text-muted-foreground mt-1.5 text-center">
+                            {plannedShift
+                                ? `Geplante Schicht: ${plannedShift.start_time} – ${plannedShift.end_time}`
+                                : 'Keine geplante Schicht für diesen Tag hinterlegt'}
+                        </p>
+                    </div>
+
                     {isManager && (
                         <div className="space-y-2">
                             <Label>Mitarbeiter *</Label>
@@ -279,51 +371,87 @@ export default function TimeEntryModal({ open, onClose, entry, currentEmployee, 
                             : <p className="text-xs text-muted-foreground">Bei Nachtschichten: Datum des Schichtbeginns</p>}
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3">
-                        <div className="space-y-2">
-                            <Label>Startzeit *</Label>
-                            <Input
-                                type="text"
-                                inputMode="numeric"
-                                autoComplete="off"
-                                placeholder="2130"
-                                value={startText}
-                                onChange={(e) => updateTime('start_time', e.target.value)}
-                                onBlur={() => normalizeTime('start_time')}
-                                aria-invalid={!!errors.start_time}
-                                className={cn(errors.start_time && 'border-destructive')}
-                            />
-                            {errors.start_time && <p className="text-xs text-destructive">{errors.start_time}</p>}
-                        </div>
-
-                        <div className="space-y-2">
-                            <Label>Endzeit *</Label>
-                            <Input
-                                type="text"
-                                inputMode="numeric"
-                                autoComplete="off"
-                                placeholder="0500"
-                                value={endText}
-                                onChange={(e) => updateTime('end_time', e.target.value)}
-                                onBlur={() => normalizeTime('end_time')}
-                                aria-invalid={!!errors.end_time}
-                                className={cn(errors.end_time && 'border-destructive')}
-                            />
-                            {errors.end_time && <p className="text-xs text-destructive">{errors.end_time}</p>}
-                        </div>
+                    {/* ── Startzeit ──────────────────────────────────────────── */}
+                    <div className="space-y-2">
+                        <Label>Startzeit *</Label>
+                        <TimeInputWithChips
+                            value={startText}
+                            placeholder="2130"
+                            chips={chipOptions}
+                            activeMinutes={startMinutes}
+                            hasError={!!errors.start_time}
+                            onChange={(raw) => updateTime('start_time', raw)}
+                            onBlur={() => normalizeTime('start_time')}
+                            onStep={(delta) => stepTime('start_time', delta)}
+                            onSelect={(minutes) => { haptics.selection?.(); setTimeField('start_time', minutes); }}
+                        />
+                        {errors.start_time && <p className="text-xs text-destructive">{errors.start_time}</p>}
                     </div>
 
+                    {/* ── Endzeit ────────────────────────────────────────────── */}
+                    <div className="space-y-2">
+                        <Label>Endzeit *</Label>
+                        <TimeInputWithChips
+                            value={endText}
+                            placeholder="0500"
+                            chips={chipOptions}
+                            activeMinutes={endMinutes}
+                            hasError={!!errors.end_time}
+                            onChange={(raw) => updateTime('end_time', raw)}
+                            onBlur={() => normalizeTime('end_time')}
+                            onStep={(delta) => stepTime('end_time', delta)}
+                            onSelect={(minutes) => { haptics.selection?.(); setTimeField('end_time', minutes); }}
+                        />
+                        {errors.end_time && <p className="text-xs text-destructive">{errors.end_time}</p>}
+                    </div>
+
+                    {/* ── Live-Anzeige ───────────────────────────────────────── */}
+                    <div className="rounded-xl bg-status-warn/15 border border-status-warn/25 p-3">
+                        <div className="flex items-baseline justify-between gap-2">
+                            <p className="text-sm font-semibold text-status-warn tabular-nums">
+                                {timeLabel(startMinutes)} – {timeLabel(endMinutes)}
+                                {isOvernight && <span className="ml-1 text-[11px] font-bold">(+1)</span>}
+                            </p>
+                            <p className="text-sm font-bold text-status-warn tabular-nums">
+                                {totalHours.toFixed(2).replace('.', ',')} h
+                            </p>
+                        </div>
+                        <p className="text-[11px] text-muted-foreground mt-1">
+                            {isOvernight && '🌙 Nachtschicht — endet am Folgetag · '}
+                            {breakMinutes > 0 ? `inkl. ${breakMinutes} Min Pause` : 'ohne Pause'}
+                        </p>
+                    </div>
+
+                    {/* ── Pause ──────────────────────────────────────────────── */}
                     <div className="space-y-2">
                         <Label>Pausenzeit (Minuten)</Label>
+                        <div className="flex gap-1.5">
+                            {BREAK_CHIPS.map(value => {
+                                const isActive = breakMinutes === value;
+                                return (
+                                    <button
+                                        key={value}
+                                        type="button"
+                                        onClick={() => { haptics.selection?.(); setBreak(value); }}
+                                        aria-pressed={isActive}
+                                        className={cn(
+                                            'flex-1 rounded-full border text-[11.5px] font-medium tabular-nums transition-colors min-h-[34px]',
+                                            isActive
+                                                ? 'border-primary bg-primary/15 text-primary'
+                                                : 'border-border text-muted-foreground hover:text-foreground hover:bg-secondary/60'
+                                        )}
+                                    >
+                                        {value}
+                                    </button>
+                                );
+                            })}
+                        </div>
                         <Input
                             type="number"
                             value={formData.break_minutes}
-                            onChange={(e) => {
-                                setBreakTouched(true);
-                                setAutoBreak(0);
-                                setFormData({ ...formData, break_minutes: e.target.value });
-                            }}
+                            onChange={(e) => setBreak(e.target.value)}
                             placeholder="z.B. 30"
+                            className="tabular-nums"
                         />
                         {!breakTouched && autoBreak > 0 && (
                             <p className="text-xs text-status-warn">
@@ -332,30 +460,29 @@ export default function TimeEntryModal({ open, onClose, entry, currentEmployee, 
                         )}
                     </div>
 
-                    {totalHours > 0 && (
-                        <div className="p-3 bg-status-warn/15 border border-status-warn/25 rounded-lg">
-                            <p className="text-sm font-semibold text-status-warn">
-                                Gesamtzeit: {totalHours.toFixed(2)}h
-                                {isOvernight && (
-                                    <span className="ml-2 text-xs text-status-warn">🌙 Nachtschicht (endet am Folgetag)</span>
-                                )}
-                            </p>
+                    {isManager ? (
+                        <div className="space-y-1.5">
+                            <Label>Status</Label>
+                            <div className="flex items-center gap-2 rounded-xl border border-status-ok/30 bg-status-ok/10 px-3 py-2 min-h-[38px]">
+                                <CheckCircle2 className="w-4 h-4 text-status-ok shrink-0" />
+                                <span className="text-[13px] font-semibold text-status-ok">Genehmigt</span>
+                                <span className="text-[11px] text-muted-foreground">wird beim Speichern gesetzt</span>
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="space-y-2">
+                            <Label>Status</Label>
+                            <Select value={formData.status} onValueChange={(v) => setFormData({ ...formData, status: v })}>
+                                <SelectTrigger>
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="entwurf">Entwurf</SelectItem>
+                                    <SelectItem value="eingereicht">Eingereicht</SelectItem>
+                                </SelectContent>
+                            </Select>
                         </div>
                     )}
-
-                    <div className="space-y-2">
-                        <Label>Status</Label>
-                        <Select value={formData.status} onValueChange={(v) => setFormData({ ...formData, status: v })}>
-                            <SelectTrigger>
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="entwurf">Entwurf</SelectItem>
-                                <SelectItem value="eingereicht">Eingereicht</SelectItem>
-                                {isManager && <SelectItem value="genehmigt">Genehmigt</SelectItem>}
-                            </SelectContent>
-                        </Select>
-                    </div>
 
                     <div className="space-y-2">
                         <Label>Notizen</Label>
