@@ -36,6 +36,7 @@ export const additionalPages = [
 // die aber in der Bottom-Navigation als Tab auflösbar bleiben müssen.
 export const tabPages = [
     { page: 'GuestHub',       name: 'Gäste & Tische',    icon: Users,         permission: 'canViewReservations' },
+    { page: 'ReservationRequests', name: 'Reservierungsanfragen', icon: Inbox, permission: 'isManager' },
     { page: 'Todos',          name: 'Aufgaben',           icon: ClipboardList, permission: 'canViewTodos' },
     { page: 'Cleaning',       name: 'Putzliste',          icon: Sparkles,      permission: 'canViewCleaning' },
     { page: 'Events',         name: 'Events',             icon: CalendarDays,  permission: 'canViewEvents' },

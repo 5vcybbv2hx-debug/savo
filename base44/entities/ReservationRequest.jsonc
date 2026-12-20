@@ -41,7 +41,7 @@
     },
     "external_id": {
       "type": "string",
-      "description": "ID aus der G\u00e4steseite (verhindert Doppel-Anlagen)"
+      "description": "ID aus der G\u00e4steseite (verhindert Doppel-Anlagen und doppelte Reservierungen)"
     },
     "status": {
       "type": "string",
@@ -73,9 +73,18 @@
       }
     },
     "read": {
-      "user_condition": {
-        "role": "admin"
-      }
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
     },
     "update": {
       "user_condition": {

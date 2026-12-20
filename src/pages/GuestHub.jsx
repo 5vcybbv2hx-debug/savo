@@ -29,6 +29,7 @@ import { ErrorState, ListSkeleton } from '@/components/ui/StateDisplay';
 import UpcomingReservationsList from '@/components/reservations/UpcomingReservationsList';
 import TodayCard from '@/components/reservations/TodayCard';
 import { resolveCreatorName } from '@/lib/reservationCreator';
+import ReservationRequestsEntry from '@/components/requests/ReservationRequestsEntry';
 
 function addDaysHelper(dateStr, days) {
     const d = new Date(dateStr);
@@ -284,6 +285,9 @@ export default function GuestHub() {
                     onTouchStart={handleSwipeStart}
                     onTouchEnd={handleSwipeEnd}
                 >
+
+                    {/* ── Eingang der Gästeseite: erste Zeile der Reservierungsliste ── */}
+                    {permissions.isManager && <ReservationRequestsEntry />}
 
                     {/* ── KPI-Zeile ──────────────────────────────────────────── */}
                     <div className="flex flex-wrap items-center gap-2 text-xs">

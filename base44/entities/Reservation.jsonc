@@ -85,6 +85,10 @@
     "created_by_name": {
       "type": "string",
       "description": "Name der Person, die die Reservierung eingetragen hat (beim Anlegen gesetzt)"
+    },
+    "external_id": {
+      "type": "string",
+      "description": "Kennung der G\u00e4ste-Anfrage (ReservationRequest.external_id). Verhindert, dass dieselbe Anfrage zwei Reservierungen erzeugt."
     }
   },
   "required": [

@@ -1,0 +1,42 @@
+{
+  "name": "Push - Neue Reservierungsanfrage",
+  "description": "Bei jeder neuen ReservationRequest (G\u00e4steseite) ein Push an Pierre und Marco mit Deep-Link auf die Anfragenliste.",
+  "trigger": {
+    "config": {
+      "trigger_type": "entity",
+      "events": [
+        "create"
+      ],
+      "entity_name": "ReservationRequest"
+    },
+    "condition": null
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "push_neue_reservierungsanfrage",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "notify_pierre_und_marco": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "notifyReservationRequest",
+            "args": {
+              "data": "${ .trigger.data }",
+              "entity_id": "${ .trigger.entity_id }",
+              "event_type": "${ .trigger.event_type }"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Pierre & Marco benachrichtigen",
+            "description": "Notification + Push"
+          }
+        }
+      }
+    ]
+  }
+}

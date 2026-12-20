@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
 import { secrets } from 'base44:runtime';
 import { pushToEmployee } from '../../shared/oneSignalNotify.ts';
+import { pushNewReservationRequest } from '../../shared/reservationRequestNotify.ts';
 
 /**
  * incomingRequest — öffentlicher Eingang für die Gästeseite (savo-lounge-club.de).
@@ -177,7 +178,7 @@ export default async function (req) {
             title = 'Neue Tischreservierung';
             content = `${name}: ${Math.round(partySize)} Person(en), ${fmtDate(data.reservation_date)} um ${data.reservation_time}`;
             if (seating) content += ` · ${seating}`;
-            route = '/GaesteAnfragen?tab=reservation';
+            route = '/ReservationRequests';
         }
 
         // 4. Duplikat anhand external_id?
@@ -190,8 +191,14 @@ export default async function (req) {
         // 5. Anlegen
         const created = await base44.asServiceRole.entities[entityName].create(record);
 
-        // 6. Push ans Team (Fehler nur loggen)
-        await notifyTeam(base44, title, content, route);
+        // 6. Push: Wusa geht ans Team, Reservierungsanfragen nur an Pierre & Marco.
+        //    Der Entity-Trigger (Workflow) ruft dieselbe Logik auf — pushPeople
+        //    fasst beide Läufe über Titel + Bezug zu einem Push zusammen.
+        if (type === 'reservation') {
+            await pushNewReservationRequest(base44, { ...record, id: created?.id ?? '' });
+        } else {
+            await notifyTeam(base44, title, content, route);
+        }
 
         return Response.json({ ok: true, id: created?.id ?? '' }, { headers: CORS });
     } catch (error) {
