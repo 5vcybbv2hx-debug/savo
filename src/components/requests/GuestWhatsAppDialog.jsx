@@ -3,14 +3,16 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Button } from '@/components/ui/button';
 import { Copy, MessageCircle, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
-import { buildGuestMessage, buildWhatsAppLink } from '@/lib/reservationRequestWhatsApp';
+import { buildGuestMessage, buildWhatsAppLink } from '@/lib/guestWhatsApp';
 
-/** Fertige WhatsApp-Nachricht an den Gast — ein Tipp öffnet wa.me. */
-export default function ReservationWhatsAppDialog({ open, request, outcome, onClose }) {
+const isAccept = (outcome) => outcome === 'confirm' || outcome === 'accept';
+
+/** Fertiger WhatsApp-Text an den Gast — kopierbar und ein Tipp öffnet wa.me. */
+export default function GuestWhatsAppDialog({ open, kind, request, outcome, onClose }) {
     if (!request) return null;
 
-    const message = buildGuestMessage(request, outcome);
-    const link = buildWhatsAppLink(request, outcome);
+    const message = buildGuestMessage(kind, request, outcome);
+    const link = buildWhatsAppLink(kind, request, outcome);
 
     const copy = async () => {
         try {
@@ -27,13 +29,17 @@ export default function ReservationWhatsAppDialog({ open, request, outcome, onCl
                 <DialogHeader>
                     <DialogTitle>Gast informieren</DialogTitle>
                     <DialogDescription>
-                        {outcome === 'confirm' ? 'Zusage' : 'Absage'} für {request.name}
+                        {isAccept(outcome) ? 'Zusage' : 'Absage'} für {request.name}
                     </DialogDescription>
                 </DialogHeader>
 
-                <p className="text-[13px] text-foreground whitespace-pre-wrap leading-relaxed rounded-xl bg-surface px-3 py-3">
-                    {message}
-                </p>
+                <textarea
+                    readOnly
+                    value={message}
+                    rows={6}
+                    onFocus={(e) => e.target.select()}
+                    className="w-full text-[13px] text-foreground leading-relaxed rounded-xl bg-surface px-3 py-3 border border-border resize-none focus:outline-none"
+                />
 
                 {!link && (
                     <div className="flex items-start gap-2 rounded-xl bg-status-warn/10 border border-status-warn/25 px-3 py-2">
@@ -51,7 +57,7 @@ export default function ReservationWhatsAppDialog({ open, request, outcome, onCl
                     {link ? (
                         <Button asChild className="h-10 rounded-xl gap-1.5">
                             <a href={link} target="_blank" rel="noopener noreferrer">
-                                <MessageCircle className="w-4 h-4" />WhatsApp öffnen
+                                <MessageCircle className="w-4 h-4" />Per WhatsApp senden
                             </a>
                         </Button>
                     ) : (

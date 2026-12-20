@@ -6,7 +6,7 @@ import { Inbox } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import ReservationRequestCard from '@/components/requests/ReservationRequestCard';
 import ReservationRequestActionDialog from '@/components/requests/ReservationRequestActionDialog';
-import ReservationWhatsAppDialog from '@/components/requests/ReservationWhatsAppDialog';
+import GuestWhatsAppDialog from '@/components/requests/GuestWhatsAppDialog';
 
 const FILTERS = [
     { value: 'neu', label: 'Neu' },
@@ -157,8 +157,9 @@ export default function ReservationRequests() {
                 onConfirm={runAction}
             />
 
-            <ReservationWhatsAppDialog
+            <GuestWhatsAppDialog
                 open={!!whatsapp}
+                kind="reservation"
                 request={whatsapp?.request}
                 outcome={whatsapp?.outcome}
                 onClose={() => setWhatsapp(null)}

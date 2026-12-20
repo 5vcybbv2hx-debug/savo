@@ -1,7 +1,7 @@
 import React from 'react';
 import { Calendar, Clock, MessageCircle, Phone, Users, Check, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { formatDateDE } from '@/lib/reservationRequestWhatsApp';
+import { formatDateDE } from '@/lib/guestWhatsApp';
 import { cn } from '@/lib/utils';
 
 const STATUS_LABEL = { neu: 'Neu', bestaetigt: 'Bestätigt', abgelehnt: 'Abgelehnt', erledigt: 'Erledigt' };

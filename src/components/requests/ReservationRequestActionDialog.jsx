@@ -2,7 +2,7 @@ import React from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { AlertCircle, Loader2 } from 'lucide-react';
-import { formatDateDE } from '@/lib/reservationRequestWhatsApp';
+import { formatDateDE } from '@/lib/guestWhatsApp';
 
 /** Kurze Rückfrage vor Bestätigen/Ablehnen. Bleibt bei Fehlern offen und zeigt sie an. */
 export default function ReservationRequestActionDialog({ open, action, request, busy, error, onCancel, onConfirm }) {
