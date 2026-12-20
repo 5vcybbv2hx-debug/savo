@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { STALE } from '@/lib/queryUtils';
+import { fetchUntilDateCovered } from '@/lib/adaptiveFetch';
 import { usePermissions } from '@/components/auth/usePermissions';
 import PermissionDenied from '@/components/auth/PermissionDenied';
 import { Link } from 'react-router-dom';
@@ -107,7 +108,11 @@ export default function StaffingAnalysis() {
 
     const { data: revenues = [], isLoading } = useQuery({
         queryKey: ['daily-revenues-analysis', period],
-        queryFn: () => base44.entities.DailyRevenue.list('-date', 500),
+        queryFn: () => fetchUntilDateCovered(
+            (limit) => base44.entities.DailyRevenue.list('-date', limit),
+            format(startDate, 'yyyy-MM-dd'),
+            format(new Date(), 'yyyy-MM-dd')
+        ),
         staleTime: STALE.LONG,
     });
 

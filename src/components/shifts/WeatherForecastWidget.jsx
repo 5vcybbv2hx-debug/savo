@@ -10,7 +10,8 @@
 import React, { useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
-import { format, addDays } from 'date-fns';
+import { format, addDays, subDays } from 'date-fns';
+import { fetchUntilDateCovered } from '@/lib/adaptiveFetch';
 import { de } from 'date-fns/locale';
 import { Sun, Cloud, CloudRain, CloudSnow, CloudLightning, CloudFog, CloudDrizzle, Thermometer, Droplets, TrendingUp, TrendingDown, Minus } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -44,7 +45,11 @@ function useDayOfWeekAverages() {
   return useQuery({
     queryKey: ['day-of-week-averages'],
     queryFn: async () => {
-      const revenues = await base44.entities.DailyRevenue.list('-date', 90);
+      const revenues = await fetchUntilDateCovered(
+        (limit) => base44.entities.DailyRevenue.list('-date', limit),
+        format(subDays(new Date(), 90), 'yyyy-MM-dd'),
+        format(new Date(), 'yyyy-MM-dd')
+      );
       if (!revenues || revenues.length === 0) return {};
 
       // Revenue-based averages

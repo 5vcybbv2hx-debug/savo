@@ -5,6 +5,7 @@
  */
 import React, { useState, useMemo, useCallback } from 'react';
 import { base44 } from '@/api/base44Client';
+import { fetchUntilDateCovered } from '@/lib/adaptiveFetch';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { format, getDay, parseISO, subDays, isToday } from 'date-fns';
 import { de } from 'date-fns/locale';
@@ -36,7 +37,11 @@ export default function BusynessBackfill({ onClose }) {
 
     const { data: revenues = [], isLoading } = useQuery({
         queryKey: ['daily-revenues-all-backfill'],
-        queryFn: () => base44.entities.DailyRevenue.list('-date', 500),
+        queryFn: () => fetchUntilDateCovered(
+            (limit) => base44.entities.DailyRevenue.list('-date', limit),
+            '2018-01-01',
+            format(new Date(), 'yyyy-MM-dd')
+        ),
         staleTime: 5000,
     });
 

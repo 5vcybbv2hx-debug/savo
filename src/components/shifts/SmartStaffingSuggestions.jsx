@@ -18,6 +18,7 @@ import { Brain, TrendingUp, TrendingDown, Users, Cloud, Sun, CloudRain, Calendar
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { fetchUntilDateCovered } from '@/lib/adaptiveFetch';
 import { Link } from 'react-router-dom';
 import { isHoliday, isHolidayEve, isBridgeDay, getHolidayName, getSeason, getHolidayEveInfo } from '@/lib/germanHolidays';
 import useStaffingFactors, {
@@ -114,7 +115,11 @@ export default function SmartStaffingSuggestions({ weekStart, employees, isManag
     // Fetch all DailyRevenue + Shifts (cached for 10min)
     const { data: revenues = [] } = useQuery({
         queryKey: ['daily-revenues-all'],
-        queryFn: () => base44.entities.DailyRevenue.list('-date', 500),
+        queryFn: () => fetchUntilDateCovered(
+            (limit) => base44.entities.DailyRevenue.list('-date', limit),
+            '2018-01-01',
+            format(new Date(), 'yyyy-MM-dd')
+        ),
         staleTime: 10 * 60 * 1000,
         retry: 1,
     });

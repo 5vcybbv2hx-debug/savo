@@ -99,9 +99,15 @@ export default function DailyAnalysis() {
         staleTime: 2 * 60 * 1000,
     });
 
+    // Personal-/Lohnkosten der Periodenansichten brauchen dieselbe Abdeckung
+    // wie die Umsätze — ebenfalls selbstständig nachladend.
     const { data: timeEntries = [] } = useQuery({
         queryKey: ['time-entries'],
-        queryFn: () => base44.entities.TimeEntry.list('-date', 500),
+        queryFn: () => fetchUntilDateCovered(
+            (limit) => base44.entities.TimeEntry.list('-date', limit),
+            revenueHistoryFrom,
+            format(new Date(), 'yyyy-MM-dd')
+        ),
         staleTime: 2 * 60 * 1000,
     });
 

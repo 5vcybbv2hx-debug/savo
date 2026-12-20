@@ -9,6 +9,7 @@
 import React, { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { STALE } from '@/lib/queryUtils';
+import { fetchUntilDateCovered } from '@/lib/adaptiveFetch';
 import { base44 } from '@/api/base44Client';
 import { usePermissions } from '@/components/auth/usePermissions';
 import PermissionDenied from '@/components/auth/PermissionDenied';
@@ -93,13 +94,16 @@ export default function AccountingDashboard() {
         staleTime: STALE.MEDIUM,
     });
 
+    // Eigener Cache-Schlüssel: der geteilte Key ['daily-revenues'] wird von der
+    // Tagesabrechnung mit der kompletten Historie gefüllt — hier würde eine
+    // gefilterte Kurzliste diesen Cache überschreiben.
     const { data: dailyRevenues = [] } = useQuery({
-        queryKey: ['daily-revenues'],
-        queryFn: async () => {
-            const from = format(subMonths(now, 1), 'yyyy-MM-dd');
-            const all = await base44.entities.DailyRevenue.list('-date', 200);
-            return all.filter(e => e.date >= from);
-        },
+        queryKey: ['daily-revenues-accounting'],
+        queryFn: () => fetchUntilDateCovered(
+            (limit) => base44.entities.DailyRevenue.list('-date', limit),
+            format(subMonths(now, 1), 'yyyy-MM-dd'),
+            format(now, 'yyyy-MM-dd')
+        ),
         staleTime: STALE.MEDIUM,
     });
 
