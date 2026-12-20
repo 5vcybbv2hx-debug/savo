@@ -16,6 +16,7 @@ import { de } from 'date-fns/locale';
 import PDFUploadModal from '@/components/dailyanalysis/PDFUploadModal.jsx';
 import PosUmsatzVorbelegungCard from '@/components/dailyanalysis/PosUmsatzVorbelegungCard.jsx';
 import VoucherPayoutHint from '@/components/dailyanalysis/VoucherPayoutHint.jsx';
+import CashBagCountCard from '@/components/dailyanalysis/CashBagCountCard.jsx';
 import BestellberichtImport from '@/components/dailyanalysis/BestellberichtImport.jsx';
 import StaffDrinkInvoiceCard from '@/components/dailyanalysis/StaffDrinkInvoiceCard.jsx';
 import TipCalculator from '@/components/dailyanalysis/TipCalculator.jsx';
@@ -904,6 +905,15 @@ export default function DailyAnalysis() {
                         </div>
                     </CardContent>
                 </Card>
+            )}
+
+            {/* Geldbeutel zählen — Soll gegen Ist je Beutel, nur für Manager */}
+            {permissions.isManager && (
+                <CashBagCountCard
+                    key={selectedDate}
+                    date={selectedDate}
+                    dailyRevenueId={todayRevenue?.id}
+                />
             )}
 
             {/* Bar minus Personnel */}

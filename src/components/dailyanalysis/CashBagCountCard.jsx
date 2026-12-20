@@ -1,0 +1,206 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { base44 } from '@/api/base44Client';
+import { usePermissions } from '@/components/auth/usePermissions';
+import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Wallet, Plus, Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
+import CashBagEditor from './CashBagEditor';
+import CashBagHistory from './CashBagHistory';
+import { DEFAULT_TARGET, emptyCounts, bagTotal, round2, fmtEUR, fmtSigned, diffClass } from './cashBagDenoms';
+
+const asArray = (res) => (Array.isArray(res) ? res : (res?.items ?? []));
+
+const toDraft = (bag) => ({
+    key: bag.id,
+    id: bag.id,
+    bag_label: bag.bag_label || '',
+    counts: { ...emptyCounts(), ...(bag.counts || {}) },
+    target_total: bag.target_total ?? DEFAULT_TARGET,
+    notes: bag.notes || '',
+});
+
+/**
+ * Karte „Geldbeutel zählen" im Tagesabschluss.
+ * Je Beutel Stückelung erfassen, Soll gegen Ist, Differenz je Beutel und in Summe.
+ */
+export default function CashBagCountCard({ date, dailyRevenueId }) {
+    const queryClient = useQueryClient();
+    const permissions = usePermissions();
+    const [drafts, setDrafts] = useState([]);
+    const [savingKey, setSavingKey] = useState(null);
+    const seeded = useRef(false);
+    const newKey = useRef(0);
+
+    const { data: bags = [], isFetched } = useQuery({
+        queryKey: ['cash-bag-counts', date],
+        queryFn: async () => asArray(await base44.entities.CashBagCount.filter(
+            { date },
+            { sort: 'created_date', limit: 100 }
+        )),
+        enabled: !!date,
+        staleTime: 60 * 1000,
+    });
+
+    // Einmal pro Tag (Karte wird je Datum neu aufgebaut) aus dem Bestand befüllen.
+    useEffect(() => {
+        if (!isFetched || seeded.current) return;
+        seeded.current = true;
+        setDrafts(bags.map(toDraft));
+    }, [isFetched, bags]);
+
+    const refreshHistory = () => queryClient.invalidateQueries({ queryKey: ['cash-bag-history'] });
+
+    const patch = (key, changes) => setDrafts((prev) => prev.map((d) => (d.key === key ? { ...d, ...changes } : d)));
+
+    const addBag = () => {
+        newKey.current += 1;
+        setDrafts((prev) => [...prev, {
+            key: `new-${newKey.current}`,
+            id: null,
+            bag_label: `Beutel ${prev.length + 1}`,
+            counts: emptyCounts(),
+            target_total: DEFAULT_TARGET,
+            notes: '',
+        }]);
+    };
+
+    const save = async (draft) => {
+        const total = bagTotal(draft.counts);
+        const target = round2(Number(draft.target_total) || 0);
+        const payload = {
+            date,
+            bag_label: (draft.bag_label || '').trim() || 'Beutel',
+            counts: draft.counts,
+            total,
+            target_total: target,
+            difference: round2(total - target),
+            notes: draft.notes || '',
+            counted_by_id: permissions.employeeId || undefined,
+            counted_by_name: permissions.employeeName || permissions.employee?.name || undefined,
+            daily_revenue_id: dailyRevenueId || undefined,
+        };
+
+        setSavingKey(draft.key);
+        try {
+            if (draft.id) {
+                await base44.entities.CashBagCount.update(draft.id, payload);
+            } else {
+                const created = await base44.entities.CashBagCount.create(payload);
+                patch(draft.key, { id: created.id, key: created.id });
+            }
+            toast.success('Geldbeutel gespeichert');
+            refreshHistory();
+        } catch (error) {
+            toast.error('Geldbeutel konnte nicht gespeichert werden');
+        } finally {
+            setSavingKey(null);
+        }
+    };
+
+    const remove = async (draft) => {
+        if (!window.confirm(`${draft.bag_label || 'Beutel'} wirklich löschen?`)) return;
+        setSavingKey(draft.key);
+        try {
+            if (draft.id) await base44.entities.CashBagCount.delete(draft.id);
+            setDrafts((prev) => prev.filter((d) => d.key !== draft.key));
+            toast.success('Geldbeutel gelöscht');
+            refreshHistory();
+        } catch (error) {
+            toast.error('Geldbeutel konnte nicht gelöscht werden');
+        } finally {
+            setSavingKey(null);
+        }
+    };
+
+    const sums = drafts.reduce((acc, draft) => {
+        const total = bagTotal(draft.counts);
+        const target = round2(Number(draft.target_total) || 0);
+        return {
+            ist: round2(acc.ist + total),
+            soll: round2(acc.soll + target),
+            diff: round2(acc.diff + (total - target)),
+        };
+    }, { ist: 0, soll: 0, diff: 0 });
+
+    return (
+        <Card className="border-border bg-card">
+            <CardContent className="px-4 py-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                        <Wallet className="w-4 h-4 text-primary shrink-0" />
+                        <p className="text-sm font-semibold text-foreground">Geldbeutel zählen</p>
+                    </div>
+                    <Button size="sm" variant="outline" className="h-9 gap-1.5 shrink-0" onClick={addBag}>
+                        <Plus className="w-3.5 h-3.5" /> Geldbeutel hinzufügen
+                    </Button>
+                </div>
+
+                {!isFetched && (
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" /> Lade Beutel…
+                    </div>
+                )}
+
+                {isFetched && drafts.length === 0 && (
+                    <p className="text-xs text-muted-foreground">
+                        Noch kein Beutel erfasst. Soll je Beutel: {fmtEUR(DEFAULT_TARGET)}.
+                    </p>
+                )}
+
+                {drafts.map((draft, index) => (
+                    <CashBagEditor
+                        key={draft.key}
+                        draft={draft}
+                        index={index}
+                        saving={savingKey === draft.key}
+                        onChange={(changes) => patch(draft.key, changes)}
+                        onSave={() => save(draft)}
+                        onDelete={() => remove(draft)}
+                    />
+                ))}
+
+                {drafts.length > 0 && (
+                    <div className="rounded-xl border border-border bg-surface p-3 space-y-1">
+                        {drafts.map((draft, index) => {
+                            const total = bagTotal(draft.counts);
+                            const target = round2(Number(draft.target_total) || 0);
+                            const diff = round2(total - target);
+                            return (
+                                <div key={draft.key} className="flex items-center gap-2 text-[12px]">
+                                    <span className="truncate text-muted-foreground min-w-0">
+                                        {draft.bag_label || `Beutel ${index + 1}`}
+                                    </span>
+                                    <span className="ml-auto shrink-0 tabular-nums text-foreground">{fmtEUR(total)}</span>
+                                    <span className="w-[70px] shrink-0 text-right tabular-nums text-muted-foreground">{fmtEUR(target)}</span>
+                                    <span className={cn('w-[78px] shrink-0 text-right font-bold tabular-nums', diffClass(diff))}>
+                                        {fmtSigned(diff)}
+                                    </span>
+                                </div>
+                            );
+                        })}
+
+                        <div className="mt-1.5 pt-1.5 border-t border-border space-y-1">
+                            <div className="flex items-center justify-between text-[13px]">
+                                <span className="font-semibold text-foreground">Summe Ist ({drafts.length} Beutel)</span>
+                                <span className="font-bold tabular-nums text-foreground">{fmtEUR(sums.ist)}</span>
+                            </div>
+                            <div className="flex items-center justify-between text-[13px]">
+                                <span className="text-muted-foreground">Summe Soll</span>
+                                <span className="font-semibold tabular-nums text-foreground">{fmtEUR(sums.soll)}</span>
+                            </div>
+                            <div className="flex items-center justify-between text-[13px]">
+                                <span className="text-muted-foreground">Summe Differenz</span>
+                                <span className={cn('font-bold tabular-nums', diffClass(sums.diff))}>{fmtSigned(sums.diff)}</span>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                <CashBagHistory excludeDate={date} />
+            </CardContent>
+        </Card>
+    );
+}

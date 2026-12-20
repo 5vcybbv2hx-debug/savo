@@ -1,0 +1,42 @@
+/**
+ * Nennwerte und Helfer für die Geldbeutel-Zählung.
+ */
+export const BILLS = [50, 20, 10, 5];
+export const COINS = [2, 1, 0.5, 0.2, 0.1];
+
+export const DEFAULT_TARGET = 173;
+
+export const denomKey = (value) => {
+    if (value === 0.5) return '0.50';
+    if (value === 0.2) return '0.20';
+    if (value === 0.1) return '0.10';
+    return String(value);
+};
+
+export const denomLabel = (value) => (
+    value >= 1 ? `${value} €` : `${value.toFixed(2).replace('.', ',')} €`
+);
+
+export const emptyCounts = () => BILLS.concat(COINS).reduce((acc, value) => {
+    acc[denomKey(value)] = 0;
+    return acc;
+}, {});
+
+export const round2 = (n) => Math.round(((Number(n) || 0) + Number.EPSILON) * 100) / 100;
+
+export const bagTotal = (counts) => round2(
+    BILLS.concat(COINS).reduce((sum, value) => sum + value * (Number(counts?.[denomKey(value)]) || 0), 0)
+);
+
+export const fmtEUR = (n) => `${round2(n).toLocaleString('de-DE', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+})} €`;
+
+export const fmtSigned = (n) => {
+    const value = round2(n);
+    if (value === 0) return '0,00 €';
+    return `${value > 0 ? '+' : '−'}${fmtEUR(Math.abs(value))}`;
+};
+
+export const diffClass = (n) => (round2(n) === 0 ? 'text-status-ok' : 'text-status-danger');
