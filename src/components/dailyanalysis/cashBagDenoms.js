@@ -40,3 +40,15 @@ export const fmtSigned = (n) => {
 };
 
 export const diffClass = (n) => (round2(n) === 0 ? 'text-status-ok' : 'text-status-danger');
+
+/** Über dem Soll: Betrag, der an die Kasse abgegeben wird (nur positiv). */
+export const kassenAbgabe = (total, target) => {
+    const value = round2((Number(total) || 0) - (Number(target) || 0));
+    return value > 0 ? value : 0;
+};
+
+/** Unter dem Soll: Fehlbetrag (nur positiv). */
+export const fehlbetrag = (total, target) => {
+    const value = round2((Number(target) || 0) - (Number(total) || 0));
+    return value > 0 ? value : 0;
+};

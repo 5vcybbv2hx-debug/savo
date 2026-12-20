@@ -9,7 +9,8 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import CashBagEditor from './CashBagEditor';
 import CashBagHistory from './CashBagHistory';
-import { DEFAULT_TARGET, emptyCounts, bagTotal, round2, fmtEUR, fmtSigned, diffClass } from './cashBagDenoms';
+import { DEFAULT_TARGET, emptyCounts, bagTotal, round2, fmtEUR, fmtSigned, diffClass, kassenAbgabe, fehlbetrag } from './cashBagDenoms';
+import { loadWorkedEmployees, bagLabelFor } from './cashBagBags';
 
 const asArray = (res) => (Array.isArray(res) ? res : (res?.items ?? []));
 
@@ -44,12 +45,43 @@ export default function CashBagCountCard({ date, dailyRevenueId }) {
         staleTime: 60 * 1000,
     });
 
-    // Einmal pro Tag (Karte wird je Datum neu aufgebaut) aus dem Bestand befüllen.
+    // Einmal pro Tag (Karte wird je Datum neu aufgebaut) aus dem Bestand befüllen
+    // und je gearbeiteter Person automatisch einen Beutel anlegen.
     useEffect(() => {
-        if (!isFetched || seeded.current) return;
+        if (!isFetched || seeded.current || !date) return;
         seeded.current = true;
-        setDrafts(bags.map(toDraft));
-    }, [isFetched, bags]);
+
+        (async () => {
+            let list = bags;
+            try {
+                const worked = await loadWorkedEmployees(date);
+                const known = new Set(bags.map((bag) => (bag.bag_label || '').trim().toLowerCase()));
+                const missing = [];
+                worked.forEach((employee) => {
+                    const label = bagLabelFor(employee);
+                    if (!label || known.has(label.toLowerCase())) return;
+                    known.add(label.toLowerCase());
+                    missing.push({
+                        date,
+                        bag_label: label,
+                        counts: emptyCounts(),
+                        total: 0,
+                        target_total: DEFAULT_TARGET,
+                        difference: 0,
+                        daily_revenue_id: dailyRevenueId || undefined,
+                    });
+                });
+                if (missing.length > 0) {
+                    const created = await base44.entities.CashBagCount.bulkCreate(missing);
+                    list = [...bags, ...asArray(created)];
+                    queryClient.invalidateQueries({ queryKey: ['cash-bag-counts', date] });
+                }
+            } catch (error) {
+                // Autoanlage darf das Zählen nicht blockieren
+            }
+            setDrafts(list.map(toDraft));
+        })();
+    }, [isFetched, bags, date, dailyRevenueId, queryClient]);
 
     const refreshHistory = () => queryClient.invalidateQueries({ queryKey: ['cash-bag-history'] });
 
@@ -122,8 +154,10 @@ export default function CashBagCountCard({ date, dailyRevenueId }) {
             ist: round2(acc.ist + total),
             soll: round2(acc.soll + target),
             diff: round2(acc.diff + (total - target)),
+            abgabe: round2(acc.abgabe + kassenAbgabe(total, target)),
+            fehl: round2(acc.fehl + (total > 0 ? fehlbetrag(total, target) : 0)),
         };
-    }, { ist: 0, soll: 0, diff: 0 });
+    }, { ist: 0, soll: 0, diff: 0, abgabe: 0, fehl: 0 });
 
     return (
         <Card className="border-border bg-card">
@@ -137,6 +171,10 @@ export default function CashBagCountCard({ date, dailyRevenueId }) {
                         <Plus className="w-3.5 h-3.5" /> Geldbeutel hinzufügen
                     </Button>
                 </div>
+
+                <p className="text-[11px] text-muted-foreground">
+                    Gezählt wird der komplette Beutel inkl. Wechselgeld. Soll je Beutel: {fmtEUR(DEFAULT_TARGET)}.
+                </p>
 
                 {!isFetched && (
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -195,6 +233,18 @@ export default function CashBagCountCard({ date, dailyRevenueId }) {
                                 <span className="text-muted-foreground">Summe Differenz</span>
                                 <span className={cn('font-bold tabular-nums', diffClass(sums.diff))}>{fmtSigned(sums.diff)}</span>
                             </div>
+                            {sums.abgabe > 0 && (
+                                <div className="flex items-center justify-between text-[13px]">
+                                    <span className="text-muted-foreground">abzugeben an Kasse</span>
+                                    <span className="font-bold tabular-nums text-status-ok">{fmtEUR(sums.abgabe)}</span>
+                                </div>
+                            )}
+                            {sums.fehl > 0 && (
+                                <div className="flex items-center justify-between text-[13px]">
+                                    <span className="text-muted-foreground">Fehlbetrag</span>
+                                    <span className="font-bold tabular-nums text-status-danger">{fmtEUR(sums.fehl)}</span>
+                                </div>
+                            )}
                         </div>
                     </div>
                 )}
