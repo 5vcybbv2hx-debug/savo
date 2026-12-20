@@ -11,6 +11,8 @@ import CashBagEditor from './CashBagEditor';
 import CashBagHistory from './CashBagHistory';
 import { DEFAULT_TARGET, emptyCounts, bagTotal, round2, fmtEUR, fmtSigned, diffClass, kassenAbgabe, fehlbetrag } from './cashBagDenoms';
 import { loadWorkedEmployees, bagLabelFor } from './cashBagBags';
+import CashBagDeficitStats from './CashBagDeficitStats';
+import { checkDeficitAlert } from './cashBagDeficit';
 
 const asArray = (res) => (Array.isArray(res) ? res : (res?.items ?? []));
 
@@ -27,7 +29,7 @@ const toDraft = (bag) => ({
  * Karte „Geldbeutel zählen" im Tagesabschluss.
  * Je Beutel Stückelung erfassen, Soll gegen Ist, Differenz je Beutel und in Summe.
  */
-export default function CashBagCountCard({ date, dailyRevenueId }) {
+export default function CashBagCountCard({ date, dailyRevenueId, cashRevenue = 0 }) {
     const queryClient = useQueryClient();
     const permissions = usePermissions();
     const [drafts, setDrafts] = useState([]);
@@ -117,14 +119,30 @@ export default function CashBagCountCard({ date, dailyRevenueId }) {
 
         setSavingKey(draft.key);
         try {
+            let savedId = draft.id;
             if (draft.id) {
                 await base44.entities.CashBagCount.update(draft.id, payload);
             } else {
                 const created = await base44.entities.CashBagCount.create(payload);
+                savedId = created.id;
                 patch(draft.key, { id: created.id, key: created.id });
             }
             toast.success('Geldbeutel gespeichert');
             refreshHistory();
+            queryClient.invalidateQueries({ queryKey: ['cash-bag-deficits'] });
+            if (payload.difference < 0) {
+                try {
+                    await checkDeficitAlert({
+                        bagId: savedId,
+                        date,
+                        label: payload.bag_label,
+                        amount: Math.abs(payload.difference),
+                        countedByName: payload.counted_by_name,
+                    });
+                } catch (error) {
+                    // Hinweis darf das Speichern nicht blockieren
+                }
+            }
         } catch (error) {
             toast.error('Geldbeutel konnte nicht gespeichert werden');
         } finally {
@@ -158,6 +176,10 @@ export default function CashBagCountCard({ date, dailyRevenueId }) {
             fehl: round2(acc.fehl + (total > 0 ? fehlbetrag(total, target) : 0)),
         };
     }, { ist: 0, soll: 0, diff: 0, abgabe: 0, fehl: 0 });
+
+    // Überschuss bis zur Höhe des Barumsatzes = Bargeld-Trinkgeld bzw. Umsatz,
+    // alles darüber ist ungeklärt (nur Vermerk, keine Buchung).
+    const ungeklaert = round2(Math.max(0, sums.abgabe - (Number(cashRevenue) || 0)));
 
     return (
         <Card className="border-border bg-card">
@@ -241,13 +263,26 @@ export default function CashBagCountCard({ date, dailyRevenueId }) {
                             )}
                             {sums.fehl > 0 && (
                                 <div className="flex items-center justify-between text-[13px]">
-                                    <span className="text-muted-foreground">Fehlbetrag</span>
+                                    <span className="text-muted-foreground">Fehlbeträge gesamt</span>
                                     <span className="font-bold tabular-nums text-status-danger">{fmtEUR(sums.fehl)}</span>
                                 </div>
+                            )}
+                            {ungeklaert > 0 && (
+                                <div className="flex items-center justify-between text-[13px]">
+                                    <span className="text-muted-foreground">ungeklärter Überschuss gesamt</span>
+                                    <span className="font-bold tabular-nums text-status-warn">{fmtEUR(ungeklaert)}</span>
+                                </div>
+                            )}
+                            {sums.abgabe > 0 && (
+                                <p className="text-[11px] text-muted-foreground pt-1">
+                                    Überschuss bis {fmtEUR(cashRevenue)} (Barumsatz) gilt als Bargeld-Trinkgeld bzw. Umsatz.
+                                </p>
                             )}
                         </div>
                     </div>
                 )}
+
+                <CashBagDeficitStats />
 
                 <CashBagHistory excludeDate={date} />
             </CardContent>

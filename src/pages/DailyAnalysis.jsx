@@ -55,7 +55,9 @@ function KpiCard({ icon: Icon, label, value, sub, color = 'text-foreground', hig
 
 export default function DailyAnalysis() {
     const permissions = usePermissions();
-    const [selectedDate, setSelectedDate] = useState(format(new Date(), 'yyyy-MM-dd'));
+    const [selectedDate, setSelectedDate] = useState(
+        () => new URLSearchParams(window.location.search).get('date') || format(new Date(), 'yyyy-MM-dd')
+    );
     const [uploadModalOpen, setUploadModalOpen] = useState(false);
     const [backfillOpen, setBackfillOpen] = useState(false);
     const [tipCalculatorOpen, setTipCalculatorOpen] = useState(false);
@@ -908,6 +910,7 @@ export default function DailyAnalysis() {
                     key={selectedDate}
                     date={selectedDate}
                     dailyRevenueId={todayRevenue?.id}
+                    cashRevenue={todayRevenue?.revenue_cash || 0}
                 />
             )}
 
