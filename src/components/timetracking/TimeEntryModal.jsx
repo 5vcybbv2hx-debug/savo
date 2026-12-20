@@ -10,42 +10,61 @@ import { conflictTitle, describeDuplicate, findSaveConflicts, isHardBlock } from
 import { cleanEmployeeName, employeeNameOf } from '@/lib/employeeName';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { haptics } from "@/components/utils/haptics";
+import { cn } from "@/lib/utils";
 
-// Zifferneingabe: "1600" → "16:00", "930" → "09:30"
-// Gibt nur eine vollständige, gültige Uhrzeit (00:00–23:59) zurück, sonst null.
+// Zeiteingabe: akzeptiert "2130", "21:30", "930" und "9:30".
+// Liefert Minuten seit Mitternacht — oder null, wenn die Eingabe unbrauchbar ist.
 const parseTimeInput = (raw) => {
-    const digits = String(raw || '').replace(/\D/g, '');
-    let hours;
-    let minutes;
-    if (digits.length === 3) {
-        hours = Number(digits.slice(0, 1));
-        minutes = Number(digits.slice(1));
-    } else if (digits.length === 4) {
-        hours = Number(digits.slice(0, 2));
-        minutes = Number(digits.slice(2));
-    } else {
-        return null;
+    const text = String(raw ?? '').trim();
+    if (!text) return null;
+
+    // Mit Trennzeichen: "21:30", "9:30", "21.30"
+    if (text.includes(':') || text.includes('.')) {
+        const match = text.match(/^(\d{1,2})[:.](\d{1,2})$/);
+        if (!match) return null;
+        const hours = Number(match[1]);
+        const minutes = Number(match[2]);
+        if (hours > 23 || minutes > 59) return null;
+        return hours * 60 + minutes;
     }
+
+    // Reine Ziffern: "930" → 09:30, "2130" → 21:30
+    const digits = text.replace(/\D/g, '');
+    if (digits.length !== 3 && digits.length !== 4) return null;
+    const hours = Number(digits.slice(0, digits.length - 2));
+    const minutes = Number(digits.slice(-2));
     if (hours > 23 || minutes > 59) return null;
-    return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+    return hours * 60 + minutes;
 };
 
-const formatTimeDisplay = (raw) => {
-    const digits = String(raw || '').replace(/\D/g, '').slice(0, 4);
-    const valid = parseTimeInput(digits);
-    if (valid) return valid;
-    if (digits.length > 2) return `${digits.slice(0, 2)}:${digits.slice(2)}`;
-    return digits;
+const minutesToTime = (minutes) =>
+    `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+
+// Arbeitszeit in Minuten. Endzeit vor Startzeit = Folgetag (21:30–05:00 = 450 Min).
+const workedMinutesOf = (startMinutes, endMinutes, breakMinutes = 0) => {
+    if (startMinutes === null || endMinutes === null) return 0;
+    let span = endMinutes - startMinutes;
+    if (span < 0) span += 24 * 60;
+    return Math.max(0, span - Math.max(0, Number(breakMinutes) || 0));
+};
+
+// Gesetzliche Pause (§4 ArbZG): über 6 h → 30 Min, über 9 h → 45 Min.
+const legalBreakFor = (minutes) => {
+    if (minutes > 9 * 60) return 45;
+    if (minutes > 6 * 60) return 30;
+    return 0;
 };
 
 export default function TimeEntryModal({ open, onClose, entry, currentEmployee, allEmployees, isManager, onSave, existingEntries = [] }) {
     // Dubletten-Warnung vor dem Speichern
     const [conflicts, setConflicts] = useState(null);
     const [pendingData, setPendingData] = useState(null);
+    // Sichtbare Fehlermeldung je Feld — nie stilles Nichtstun
+    const [errors, setErrors] = useState({});
     // Pause: einmal selbst geändert → nie wieder automatisch überschreiben
     const [breakTouched, setBreakTouched] = useState(false);
     const [autoBreak, setAutoBreak] = useState(0);
-    // Rohe Zifferneingabe der Zeitfelder (Anzeige), formData hält nur gültige "HH:MM"
+    // Rohe Eingabe der Zeitfelder (Anzeige) — erst beim Speichern/Verlassen zu HH:MM
     const [startText, setStartText] = useState('');
     const [endText, setEndText] = useState('');
     const [formData, setFormData] = useState({
@@ -63,6 +82,7 @@ export default function TimeEntryModal({ open, onClose, entry, currentEmployee, 
         // Bestehender Eintrag: gespeicherte Pause nie automatisch ändern
         setBreakTouched(!!entry);
         setAutoBreak(0);
+        setErrors({});
         if (entry) {
             setFormData({
                 employee_id: entry.employee_id || '',
@@ -92,63 +112,73 @@ export default function TimeEntryModal({ open, onClose, entry, currentEmployee, 
         }
     }, [entry, currentEmployee, open]);
 
-    const calculateLegalBreak = (startTime, endTime) => {
-        if (!startTime || !endTime) return 0;
-        const [startH, startM] = String(startTime || '').split(':').map(Number);
-        const [endH, endM] = String(endTime || '').split(':').map(Number);
-        if ([startH, startM, endH, endM].some(Number.isNaN)) return 0;
-        let totalMinutes = (endH * 60 + endM) - (startH * 60 + startM);
-        if (totalMinutes < 0) totalMinutes += 24 * 60;
-        const workHours = totalMinutes / 60;
-        if (workHours > 9) return 45;
-        if (workHours > 6) return 30;
-        return 0;
+    // ── Zeiten in Minuten (numerisch, nie als Text) ─────────────────────────
+    // Endzeit vor Startzeit ist eine Nachtschicht (21:30–05:00 = 450 Min) und
+    // blockiert nie.
+    const startMinutes = parseTimeInput(startText);
+    const endMinutes = parseTimeInput(endText);
+    const breakMinutes = Math.max(0, Number(formData.break_minutes) || 0);
+    const isOvernight = startMinutes !== null && endMinutes !== null && endMinutes < startMinutes;
+    const workedMinutes = workedMinutesOf(startMinutes, endMinutes, breakMinutes);
+    const totalHours = workedMinutes / 60;
+
+    // Die Eingabe bleibt beim Tippen unverändert — erst beim Verlassen wird sie zu HH:MM.
+    const normalizeTime = (field) => {
+        const text = field === 'start_time' ? startText : endText;
+        const minutes = parseTimeInput(text);
+        if (minutes === null) return;
+        const formatted = minutesToTime(minutes);
+        if (field === 'start_time') setStartText(formatted);
+        else setEndText(formatted);
     };
 
-    const calculateHours = () => {
-        if (!formData.start_time || !formData.end_time) return 0;
-        
-        const [startH, startM] = String(formData.start_time || '').split(':').map(Number);
-        const [endH, endM] = String(formData.end_time || '').split(':').map(Number);
-        if ([startH, startM, endH, endM].some(Number.isNaN)) return 0;
-
-        let totalMinutes = (endH * 60 + endM) - (startH * 60 + startM);
-        if (totalMinutes < 0) totalMinutes += 24 * 60; // Overnight shift
-        
-        totalMinutes -= formData.break_minutes || 0;
-        
-        return Math.max(0, totalMinutes / 60);
-    };
-
-    // Zeiteingabe: rechnet nur mit vollständigen, gültigen Uhrzeiten.
+    // Zeiteingabe: "2130" und "21:30" werden beide akzeptiert.
     // Die Pause wird nur vorgeschlagen, solange sie nicht selbst geändert wurde.
     const updateTime = (field, raw) => {
-        const canonical = parseTimeInput(raw);
-        const next = { ...formData, [field]: canonical || '' };
-        // Nur vollständige Uhrzeiten lösen einen Pausenvorschlag aus
-        if (!breakTouched && canonical) {
-            const suggested = calculateLegalBreak(next.start_time, next.end_time);
-            next.break_minutes = suggested;
+        if (field === 'start_time') setStartText(raw);
+        else setEndText(raw);
+        setErrors(prev => ({ ...prev, [field]: undefined }));
+
+        const nextStart = field === 'start_time' ? parseTimeInput(raw) : startMinutes;
+        const nextEnd = field === 'end_time' ? parseTimeInput(raw) : endMinutes;
+        if (!breakTouched && nextStart !== null && nextEnd !== null) {
+            const suggested = legalBreakFor(workedMinutesOf(nextStart, nextEnd, 0));
             setAutoBreak(suggested);
+            setFormData(prev => ({ ...prev, break_minutes: suggested }));
         }
-        setFormData(next);
-        if (field === 'start_time') setStartText(formatTimeDisplay(raw));
-        else setEndText(formatTimeDisplay(raw));
     };
 
     const handleSubmit = (e) => {
         e.preventDefault();
-        
-        const totalHours = calculateHours();
+
+        // Jede Ablehnung wird am Feld sichtbar — kein stilles Nichtstun.
+        const nextErrors = {};
+        if (!formData.employee_id) nextErrors.employee_id = 'Bitte einen Mitarbeiter wählen.';
+        if (!formData.date) nextErrors.date = 'Bitte das Startdatum der Schicht angeben.';
+        if (startMinutes === null) nextErrors.start_time = 'Bitte eine gültige Startzeit eingeben (z. B. 2130 oder 21:30).';
+        if (endMinutes === null) nextErrors.end_time = 'Bitte eine gültige Endzeit eingeben (z. B. 0500 oder 05:00).';
+        if (!nextErrors.start_time && !nextErrors.end_time && startMinutes === endMinutes) {
+            nextErrors.end_time = 'Start- und Endzeit sind gleich — bitte die Endzeit anpassen.';
+        }
+        if (Object.keys(nextErrors).length > 0) {
+            setErrors(nextErrors);
+            return;
+        }
+
+        // Stunden = (Ende - Start - Pause); Endzeit vor Startzeit zählt als Folgetag.
+        // Der Status bleibt unverändert — "genehmigt" bleibt "genehmigt".
         // Name immer aus dem Mitarbeiterdatensatz — nie aus dem Formularfeld.
         const selectedEmployee = allEmployees?.find(emp => emp.id === formData.employee_id);
         const dataToSave = {
             ...formData,
             employee_name: employeeNameOf(selectedEmployee) || cleanEmployeeName(formData.employee_name),
-            break_minutes: Number(formData.break_minutes) || 0,
-            total_hours: totalHours
+            start_time: minutesToTime(startMinutes),
+            end_time: minutesToTime(endMinutes),
+            break_minutes: breakMinutes,
+            total_hours: workedMinutesOf(startMinutes, endMinutes, breakMinutes) / 60
         };
-        
+
+        setErrors({});
         const found = findSaveConflicts(
             { ...dataToSave, source_clock_entry_id: entry?.source_clock_entry_id },
             existingEntries,
@@ -183,6 +213,7 @@ export default function TimeEntryModal({ open, onClose, entry, currentEmployee, 
     const handleEmployeeChange = (employeeId) => {
         const employee = allEmployees.find(e => e.id === employeeId);
         if (employee) {
+            setErrors(prev => ({ ...prev, employee_id: undefined }));
             setFormData({
                 ...formData,
                 employee_id: employee.id,
@@ -190,8 +221,6 @@ export default function TimeEntryModal({ open, onClose, entry, currentEmployee, 
             });
         }
     };
-
-    const totalHours = calculateHours();
 
     return (
         <>
@@ -201,12 +230,14 @@ export default function TimeEntryModal({ open, onClose, entry, currentEmployee, 
                     <DialogTitle>{entry?.id ? 'Zeiteintrag bearbeiten' : 'Neuer Zeiteintrag'}</DialogTitle>
                 </DialogHeader>
 
-                <form onSubmit={handleSubmit} className="space-y-4 mt-4">
+                {/* noValidate: die Prüfung passiert hier im Dialog, damit jede
+                    Ablehnung als Meldung am Feld erscheint. */}
+                <form onSubmit={handleSubmit} noValidate className="space-y-4 mt-4">
                     {isManager && (
                         <div className="space-y-2">
                             <Label>Mitarbeiter *</Label>
                             <Select value={formData.employee_id} onValueChange={handleEmployeeChange}>
-                                <SelectTrigger>
+                                <SelectTrigger className={cn(errors.employee_id && 'border-destructive')}>
                                     <SelectValue placeholder="Mitarbeiter wählen..." />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -217,6 +248,7 @@ export default function TimeEntryModal({ open, onClose, entry, currentEmployee, 
                                     ))}
                                 </SelectContent>
                             </Select>
+                            {errors.employee_id && <p className="text-xs text-destructive">{errors.employee_id}</p>}
                         </div>
                     )}
 
@@ -236,10 +268,15 @@ export default function TimeEntryModal({ open, onClose, entry, currentEmployee, 
                         <Input
                             type="date"
                             value={formData.date}
-                            onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-                            required
+                            onChange={(e) => {
+                                setFormData({ ...formData, date: e.target.value });
+                                setErrors(prev => ({ ...prev, date: undefined }));
+                            }}
+                            className={cn(errors.date && 'border-destructive')}
                         />
-                        <p className="text-xs text-muted-foreground">Bei Nachtschichten: Datum des Schichtbeginns</p>
+                        {errors.date
+                            ? <p className="text-xs text-destructive">{errors.date}</p>
+                            : <p className="text-xs text-muted-foreground">Bei Nachtschichten: Datum des Schichtbeginns</p>}
                     </div>
 
                     <div className="grid grid-cols-2 gap-3">
@@ -249,13 +286,14 @@ export default function TimeEntryModal({ open, onClose, entry, currentEmployee, 
                                 type="text"
                                 inputMode="numeric"
                                 autoComplete="off"
-                                placeholder="1600"
+                                placeholder="2130"
                                 value={startText}
                                 onChange={(e) => updateTime('start_time', e.target.value)}
-                                pattern="[0-9]{2}:[0-9]{2}"
-                                title="Uhrzeit als Ziffern, z.B. 1600 für 16:00"
-                                required
+                                onBlur={() => normalizeTime('start_time')}
+                                aria-invalid={!!errors.start_time}
+                                className={cn(errors.start_time && 'border-destructive')}
                             />
+                            {errors.start_time && <p className="text-xs text-destructive">{errors.start_time}</p>}
                         </div>
 
                         <div className="space-y-2">
@@ -264,13 +302,14 @@ export default function TimeEntryModal({ open, onClose, entry, currentEmployee, 
                                 type="text"
                                 inputMode="numeric"
                                 autoComplete="off"
-                                placeholder="0100"
+                                placeholder="0500"
                                 value={endText}
                                 onChange={(e) => updateTime('end_time', e.target.value)}
-                                pattern="[0-9]{2}:[0-9]{2}"
-                                title="Uhrzeit als Ziffern, z.B. 0100 für 01:00"
-                                required
+                                onBlur={() => normalizeTime('end_time')}
+                                aria-invalid={!!errors.end_time}
+                                className={cn(errors.end_time && 'border-destructive')}
                             />
+                            {errors.end_time && <p className="text-xs text-destructive">{errors.end_time}</p>}
                         </div>
                     </div>
 
@@ -285,7 +324,6 @@ export default function TimeEntryModal({ open, onClose, entry, currentEmployee, 
                                 setFormData({ ...formData, break_minutes: e.target.value });
                             }}
                             placeholder="z.B. 30"
-                            min="0"
                         />
                         {!breakTouched && autoBreak > 0 && (
                             <p className="text-xs text-status-warn">
@@ -298,7 +336,7 @@ export default function TimeEntryModal({ open, onClose, entry, currentEmployee, 
                         <div className="p-3 bg-status-warn/15 border border-status-warn/25 rounded-lg">
                             <p className="text-sm font-semibold text-status-warn">
                                 Gesamtzeit: {totalHours.toFixed(2)}h
-                                {formData.start_time && formData.end_time && formData.end_time < formData.start_time && (
+                                {isOvernight && (
                                     <span className="ml-2 text-xs text-status-warn">🌙 Nachtschicht (endet am Folgetag)</span>
                                 )}
                             </p>
