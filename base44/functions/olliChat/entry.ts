@@ -1,14 +1,65 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import {
+  FALLBACK_RATE,
+  addDays,
+  buildEarningsContext,
+  businessToday,
+  rateOnDate,
+} from '../../shared/employeeEarnings.ts';
 
 /**
  * Olli — Chat-Antworten ausschließlich aus Daten, die der angemeldete Nutzer
  * laut seinen Rechten sehen darf:
- *   eigene Schicht + eigene Zeiten, eigene offene Aufgaben, Öffnungszeiten,
- *   Rezepte, Artikel/Bestand (nur Rollen mit Lager-Zugriff).
- * Niemals Löhne, Bankdaten, Daten anderer Mitarbeiter oder Interna.
+ *   eigene Schicht + eigene Zeiten, eigene Stunden und eigener Verdienst,
+ *   eigene offene Aufgaben, Öffnungszeiten, Rezepte,
+ *   Artikel/Bestand (nur Rollen mit Lager-Zugriff).
+ * Verdienst nur für die eigene Person — Manager zusätzlich für Mitarbeiter.
+ * Niemals Bankdaten, Steuer-ID, Krankenkasse, Vertragsart oder Interna.
  */
 const MANAGER = 'Manager';
 const STOCK_ROLES = ['Vollzeit', 'Barkeeper', 'Aushilfe'];
+
+function pickItems(result: any): any[] {
+  const value = result?.status === 'fulfilled' ? result.value : null;
+  if (!value) return [];
+  return Array.isArray(value) ? value : (value.items || []);
+}
+
+/** Anderen Mitarbeiter in der Frage finden (nur Manager nutzen das). */
+function findMentionedEmployee(question: string, employees: any[], self: any): any {
+  const flat = ` ${String(question || '').toLowerCase().replace(/[^\p{L}\s]/gu, ' ').replace(/\s+/g, ' ')} `;
+  let best: any = null;
+  for (const person of employees || []) {
+    if (self && person.id === self.id) continue;
+    const full = String(person.name || '').trim().toLowerCase();
+    if (full.length < 3) continue;
+    const needles = [full, full.split(/\s+/)[0]]
+      .filter((n, i, arr) => n.length >= 4 && arr.indexOf(n) === i);
+    if (!needles.some((n) => flat.includes(` ${n} `))) continue;
+    if (!best || full.length > String(best.name || '').length) best = person;
+  }
+  return best;
+}
+
+/** Zeiten + Lohnsatz eines Mitarbeiters (EmployeePayroll → Employee → 16 €). */
+async function loadEarningsData(entities: any, employee: any, fromISO: string) {
+  const [payrollRes, salaryRes, timeRes] = await Promise.allSettled([
+    entities.EmployeePayroll.filter({ employee_id: employee.id }),
+    entities.SalaryHistory.filter(
+      { employee_id: employee.id },
+      { sort: '-effective_date', limit: 100 }
+    ),
+    entities.TimeEntry.filter(
+      { employee_id: employee.id, date: { $gte: fromISO } },
+      { sort: '-date', limit: 500 }
+    ),
+  ]);
+  const payrollRow = pickItems(payrollRes)[0] || null;
+  const baseRate = Number(payrollRow?.hourly_rate) > 0
+    ? Number(payrollRow.hourly_rate)
+    : (Number(employee?.hourly_rate) > 0 ? Number(employee.hourly_rate) : FALLBACK_RATE);
+  return { entries: pickItems(timeRes), baseRate, history: pickItems(salaryRes) };
+}
 
 function berlinToday() {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date());
@@ -51,8 +102,11 @@ export default async function (req) {
 
     const today = berlinToday();
     const monthStart = `${today.slice(0, 7)}-01`;
+    // "Heute" im Sinne der App = laufender bzw. letzter Geschäftstag (05:00-Grenze).
+    const businessTodayISO = businessToday();
+    const earningsFrom = addDays(businessTodayISO, -370);
 
-    const [shiftsRes, clockRes, timeRes, todoRes, hoursRes, recipesRes, articlesRes, articleCountRes] = await Promise.allSettled([
+    const [shiftsRes, clockRes, timeRes, todoRes, hoursRes, recipesRes, articlesRes, articleCountRes, payrollRes, salaryRes] = await Promise.allSettled([
       // Kein status-Filter: ältere Schichten haben kein status-Feld und würden
       // sonst komplett fehlen. Stornierte werden unten aussortiert.
       employee
