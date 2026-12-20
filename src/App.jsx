@@ -49,6 +49,7 @@ import LieferscheinScanner from './pages/LieferscheinScanner';
 import Storage from './pages/Storage';
 import ExternalJobs from './pages/ExternalJobs';
 import Vouchers from './pages/Vouchers';
+import GaesteAnfragen from './pages/GaesteAnfragen';
 import ReserviertSchilder from './pages/ReserviertSchilder';
 import Reibung from './pages/Reibung';
 import Notifications from './pages/Notifications';
@@ -318,6 +319,8 @@ const AuthenticatedApp = () => {
       <Route path="/Zuverdienst" element={<LayoutWrapper currentPageName="Zuverdienst"><Zuverdienst /></LayoutWrapper>} />
       <Route path="/GuestHub" element={<LayoutWrapper currentPageName="GuestHub"><RoleGuard permission="canViewReservations"><GuestHub /></RoleGuard></LayoutWrapper>} />
       <Route path="/ReserviertSchilder" element={<LayoutWrapper currentPageName="GuestHub"><RoleGuard permission="canViewReservations"><ReserviertSchilder /></RoleGuard></LayoutWrapper>} />
+      {/* Gäste-Anfragen — Eingang der Gästeseite (Wusa-Bestellungen + Reservierungen) */}
+      <Route path="/GaesteAnfragen" element={<LayoutWrapper currentPageName="GaesteAnfragen"><RoleGuard permission="canViewReservations"><GaesteAnfragen /></RoleGuard></LayoutWrapper>} />
       <Route path="/Display" element={<Display />} />
       <Route path="/DisplayManager" element={<Navigate to="/Events" replace />} />
       <Route path="/ShiftSwaps" element={<Navigate to="/MyShifts" replace />} />

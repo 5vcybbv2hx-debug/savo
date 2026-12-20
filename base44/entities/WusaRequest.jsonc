@@ -1,0 +1,90 @@
+{
+  "name": "WusaRequest",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Name des Gastes"
+    },
+    "phone": {
+      "type": "string",
+      "description": "Telefonnummer f\u00fcr R\u00fcckfragen"
+    },
+    "quantity": {
+      "type": "number",
+      "description": "Anzahl Portionen"
+    },
+    "pickup_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Abholdatum (YYYY-MM-DD)"
+    },
+    "pickup_time": {
+      "type": "string",
+      "description": "Abholzeit (HH:MM)"
+    },
+    "label_text": {
+      "type": "string",
+      "description": "Text f\u00fcr das Etikett"
+    },
+    "removed_ingredients": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Zutaten, die nicht mit sollen"
+    },
+    "source": {
+      "type": "string",
+      "description": "Herkunft der Bestellung, z. B. 'Olli Chat' oder 'G\u00e4steseite'"
+    },
+    "external_id": {
+      "type": "string",
+      "description": "ID aus der G\u00e4steseite (verhindert Doppel-Anlagen)"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "neu",
+        "in_arbeit",
+        "abgeholt",
+        "storniert"
+      ],
+      "enumColors": [
+        "blue",
+        "yellow",
+        "green",
+        "gray"
+      ],
+      "default": "neu",
+      "description": "Bearbeitungsstand"
+    }
+  },
+  "required": [
+    "name",
+    "pickup_date",
+    "pickup_time"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

@@ -10,7 +10,7 @@ import {
     CalendarDays, Clock, Plane, RefreshCw, Shield,
     MapPin, BarChart3, CreditCard, Scale, Trash2, ListChecks,
     LayoutGrid, Database, CalendarClock, Truck, MessageSquare, Target,
-    Banknote, BookCopy, Warehouse, Utensils, Siren, User, TrendingUp, Ticket, Gauge,
+    Banknote, BookCopy, Warehouse, Utensils, Siren, User, TrendingUp, Ticket, Gauge, Inbox,
 } from 'lucide-react';
 
 // ── SIDEBAR — aus sidebarConfig.js (Builder-sicher) ─────────────────────────
@@ -29,6 +29,7 @@ export const additionalPages = [
     // und den Betrieb-Hub erreichbar — der Drawer bleibt dadurch kurz.
     // Einstellungen & Mehr
     { page: 'ModuleCenter',     name: 'Modulcenter',      icon: LayoutGrid,   permission: 'canViewSettings' },
+    { page: 'GaesteAnfragen',   name: 'Gäste-Anfragen',   icon: Inbox,        permission: 'canViewReservations' },
 ];
 
 // Seiten ohne eigenen Drawer-Eintrag (über TeamHub/BetriebHub/Sidebar erreichbar),

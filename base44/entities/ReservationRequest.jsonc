@@ -1,0 +1,91 @@
+{
+  "name": "ReservationRequest",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Name des Gastes"
+    },
+    "party_size": {
+      "type": "number",
+      "description": "Anzahl Personen"
+    },
+    "reservation_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Reservierungsdatum (YYYY-MM-DD)"
+    },
+    "reservation_time": {
+      "type": "string",
+      "description": "Uhrzeit (HH:MM)"
+    },
+    "phone": {
+      "type": "string",
+      "description": "Telefonnummer"
+    },
+    "seating": {
+      "type": "string",
+      "enum": [
+        "Raucher",
+        "Nichtraucher"
+      ],
+      "description": "Gew\u00fcnschter Bereich"
+    },
+    "note": {
+      "type": "string",
+      "description": "Anmerkung des Gastes"
+    },
+    "source": {
+      "type": "string",
+      "description": "Herkunft der Anfrage, z. B. 'Olli Chat' oder 'G\u00e4steseite'"
+    },
+    "external_id": {
+      "type": "string",
+      "description": "ID aus der G\u00e4steseite (verhindert Doppel-Anlagen)"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "neu",
+        "bestaetigt",
+        "abgelehnt",
+        "erledigt"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "red",
+        "gray"
+      ],
+      "default": "neu",
+      "description": "Bearbeitungsstand"
+    }
+  },
+  "required": [
+    "name",
+    "reservation_date",
+    "reservation_time"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
