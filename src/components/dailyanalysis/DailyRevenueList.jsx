@@ -7,9 +7,7 @@ import { Search, SlidersHorizontal, ChevronDown, ChevronRight, FileText, Users, 
 import DayDetailModal from './DayDetailModal';
 import { cn } from '@/lib/utils';
 import { usePayroll } from '@/lib/payroll';
-
-const isDailyPaid = (emp) =>
-    emp?.role === 'Aushilfe' || (emp?.hourly_rate > 0 && emp?.contract_type === 'Minijob');
+import { isDailyPaid } from '@/lib/employmentType';
 
 // ── Build enriched day data ────────────────────────────────────────────────
 function buildDayData(rev, timeEntries, tipDistributions, employeeMap, getRate) {

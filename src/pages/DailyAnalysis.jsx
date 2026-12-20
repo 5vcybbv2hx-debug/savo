@@ -28,17 +28,12 @@ import { cn } from '@/lib/utils';
 import { useFrictionFlow } from '@/lib/frictionLog';
 import { getSchoolVacation } from '@/lib/schoolVacations';
 import { usePayroll } from '@/lib/payroll';
+import { isDailyPaid } from '@/lib/employmentType';
 import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
 
 const BUSYNESS_LABELS = { 1: 'Ruhig', 2: 'Entspannt', 3: 'Normal', 4: 'Lebhaft', 5: 'Stark' };
-
-// An employee is "daily-paid" (Aushilfe) if their role is Aushilfe OR they have an hourly_rate but no monthly contract
-const isDailyPaid = (employee) => {
-    if (!employee) return false;
-    return employee.role === 'Aushilfe' || (employee.hourly_rate > 0 && employee.contract_type === 'Minijob');
-};
 
 function KpiCard({ icon: Icon, label, value, sub, color = 'text-foreground', highlight = false, children }) {
     return (
@@ -1128,7 +1123,7 @@ export default function DailyAnalysis() {
                                     <div key={te.id} className="flex items-center justify-between py-2 border-b border-border/40 last:border-0 opacity-70">
                                         <div>
                                             <p className="text-sm font-medium text-foreground">{te.employee_name}</p>
-                                            <p className="text-xs text-muted-foreground">{((te.total_hours || 0) + Math.min(te.break_minutes || 0, 45) / 60).toFixed(1)}h · {te._role || te._contractType}</p>
+                                            <p className="text-xs text-muted-foreground">{((te.total_hours || 0) + Math.min(te.break_minutes || 0, 45) / 60).toFixed(1)}h · {te._contractType}</p>
                                         </div>
                                         <span className="font-bold text-primary">{te.cost.toFixed(2)} €</span>
                                     </div>

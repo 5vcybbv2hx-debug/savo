@@ -6,8 +6,7 @@ import { TrendingUp, TrendingDown, DollarSign, Users, Gift, CalendarDays, BarCha
 import { format, parseISO, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfQuarter, endOfQuarter, startOfYear, endOfYear, eachDayOfInterval, subWeeks, subMonths, subQuarters, subYears, isWithinInterval } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { usePayroll } from '@/lib/payroll';
-
-const isDailyPaid = (emp) => emp?.role === 'Aushilfe' || (emp?.hourly_rate > 0 && emp?.contract_type === 'Minijob');
+import { isDailyPaid } from '@/lib/employmentType';
 
 function StatRow({ label, value, sub, color = 'text-foreground', highlight }) {
     return (
