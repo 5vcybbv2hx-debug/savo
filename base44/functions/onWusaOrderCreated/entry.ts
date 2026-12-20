@@ -42,6 +42,8 @@ Deno.serve(async (req) => {
         if (eventType && eventType !== 'create') return Response.json({ skipped: 'not_create' });
         if (!data) return Response.json({ skipped: 'no_data' });
         if (isTestOrder(data)) return Response.json({ skipped: 'test_order' });
+        // Aus einer Gäste-Anfrage übernommen: die Anfrage hat bereits gepusht.
+        if (data.external_id) return Response.json({ skipped: 'from_guest_request' });
 
         const recipientId = await pickRecipient(base44);
 

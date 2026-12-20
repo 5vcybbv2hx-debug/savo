@@ -81,6 +81,10 @@
     "is_active": {
       "type": "boolean",
       "default": true
+    },
+    "external_id": {
+      "type": "string",
+      "description": "Kennung der G\u00e4ste-Anfrage (WusaRequest.external_id). Verhindert, dass dieselbe Bestellung zweimal angelegt wird."
     }
   },
   "type": "object",

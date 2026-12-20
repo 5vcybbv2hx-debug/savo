@@ -1,0 +1,42 @@
+{
+  "name": "Push - Neue Wusa-Anfrage",
+  "description": "Bei jeder neuen WusaRequest (G\u00e4steseite) ein Push an Pierre (im Urlaub: Marco) mit Deep-Link auf die Wusa-\u00dcbersicht.",
+  "trigger": {
+    "config": {
+      "trigger_type": "entity",
+      "events": [
+        "create"
+      ],
+      "entity_name": "WusaRequest"
+    },
+    "condition": null
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "push_neue_wusa_anfrage",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "notify_pierre_oder_marco": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "notifyWusaRequest",
+            "args": {
+              "data": "${ .trigger.data }",
+              "entity_id": "${ .trigger.entity_id }",
+              "event_type": "${ .trigger.event_type }"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Pierre oder Marco benachrichtigen",
+            "description": "Notification + Push"
+          }
+        }
+      }
+    ]
+  }
+}

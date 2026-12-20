@@ -46,12 +46,16 @@
       "type": "string",
       "enum": [
         "neu",
+        "uebernommen",
+        "abgelehnt",
         "in_arbeit",
         "abgeholt",
         "storniert"
       ],
       "enumColors": [
         "blue",
+        "green",
+        "red",
         "yellow",
         "green",
         "gray"
@@ -72,9 +76,18 @@
       }
     },
     "read": {
-      "user_condition": {
-        "role": "admin"
-      }
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
     },
     "update": {
       "user_condition": {

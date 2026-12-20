@@ -1,7 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
 import { secrets } from 'base44:runtime';
-import { pushToEmployee } from '../../shared/oneSignalNotify.ts';
 import { pushNewReservationRequest } from '../../shared/reservationRequestNotify.ts';
+import { pushNewWusaRequest } from '../../shared/wusaRequestNotify.ts';
 
 /**
  * incomingRequest — öffentlicher Eingang für die Gästeseite (savo-lounge-club.de).
@@ -13,8 +13,6 @@ import { pushNewReservationRequest } from '../../shared/reservationRequestNotify
  * Ablauf: prüfen → Duplikat anhand external_id? → Datensatz anlegen → Push ans Team.
  * Ein fehlgeschlagener Push darf die Anfrage nie scheitern lassen (nur Log).
  */
-
-const APP_URL = 'https://bar-shift-pro-fc3522b9.base44.app';
 
 const CORS = {
     'Content-Type': 'application/json',
@@ -37,47 +35,8 @@ function safeEqual(a, b) {
 const isDate = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T12:00:00Z`));
 const isTime = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 const digitCount = (v) => String(v ?? '').replace(/\D/g, '').length;
-const fmtDate = (v) => {
-    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v || ''));
-    return m ? `${m[3]}.${m[2]}.${m[1]}` : String(v || '');
-};
-
 function fail(message, status = 400) {
     return Response.json({ ok: false, error: message }, { status, headers: CORS });
-}
-
-/** Push an alle Team-Mitglieder. Fehler werden nur geloggt. */
-async function notifyTeam(base44, title, content, route) {
-    try {
-        const usersRes = await base44.asServiceRole.entities.User.list();
-        const users = (Array.isArray(usersRes) ? usersRes : (usersRes?.items || [])).filter((u) => u?.id);
-
-        const empRes = await base44.asServiceRole.entities.Employee.filter({ is_active: true }).catch(() => []);
-        const employees = Array.isArray(empRes) ? empRes : (empRes?.items || []);
-
-        await Promise.allSettled(users.map(async (user) => {
-            try {
-                await base44.asServiceRole.integrations.Core.SendPushNotification({
-                    user_id: user.id,
-                    title,
-                    content,
-                    action_url: route,
-                });
-            } catch (error) {
-                console.warn('incomingRequest: Push fehlgeschlagen', user.id, error?.message || error);
-                // Rückfall auf den bestehenden OneSignal-Kanal (Employee-ID)
-                const employee = employees.find((e) => (e.email || '').toLowerCase() === (user.email || '').toLowerCase());
-                if (!employee?.id) return;
-                try {
-                    await pushToEmployee(String(employee.id), title, content, `${APP_URL}${route}`);
-                } catch (fallbackError) {
-                    console.warn('incomingRequest: OneSignal-Push fehlgeschlagen', user.id, fallbackError?.message || fallbackError);
-                }
-            }
-        }));
-    } catch (error) {
-        console.warn('incomingRequest: Push-Versand abgebrochen', error?.message || error);
-    }
 }
 
 export default async function (req) {
@@ -113,9 +72,6 @@ export default async function (req) {
         // 3. Felder prüfen und Datensatz bauen
         let entityName;
         let record;
-        let title;
-        let content;
-        let route;
 
         if (type === 'wusa') {
             const name = String(data.name ?? '').trim();
@@ -144,10 +100,6 @@ export default async function (req) {
                 external_id: externalId,
                 status: 'neu',
             };
-            title = 'Neue Wusa-Bestellung';
-            content = `${name}: ${Math.round(quantity)} Portion(en), Abholung ${fmtDate(data.pickup_date)} um ${data.pickup_time}`;
-            if (label) content += ` · Etikett: ${label}`;
-            route = '/GaesteAnfragen?tab=wusa';
         } else {
             const name = String(data.name ?? '').trim();
             if (!name) return fail('name fehlt');
@@ -175,10 +127,6 @@ export default async function (req) {
                 external_id: externalId,
                 status: 'neu',
             };
-            title = 'Neue Tischreservierung';
-            content = `${name}: ${Math.round(partySize)} Person(en), ${fmtDate(data.reservation_date)} um ${data.reservation_time}`;
-            if (seating) content += ` · ${seating}`;
-            route = '/ReservationRequests';
         }
 
         // 4. Duplikat anhand external_id?
@@ -191,13 +139,13 @@ export default async function (req) {
         // 5. Anlegen
         const created = await base44.asServiceRole.entities[entityName].create(record);
 
-        // 6. Push: Wusa geht ans Team, Reservierungsanfragen nur an Pierre & Marco.
+        // 6. Push: Wusa an Pierre (im Urlaub Marco), Reservierung an Pierre & Marco.
         //    Der Entity-Trigger (Workflow) ruft dieselbe Logik auf — pushPeople
         //    fasst beide Läufe über Titel + Bezug zu einem Push zusammen.
         if (type === 'reservation') {
             await pushNewReservationRequest(base44, { ...record, id: created?.id ?? '' });
         } else {
-            await notifyTeam(base44, title, content, route);
+            await pushNewWusaRequest(base44, { ...record, id: created?.id ?? '' });
         }
 
         return Response.json({ ok: true, id: created?.id ?? '' }, { headers: CORS });

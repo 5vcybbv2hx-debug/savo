@@ -5,10 +5,19 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Clock, Phone, User } from 'lucide-react';
 
-const STATUSES = ['neu', 'in_arbeit', 'abgeholt', 'storniert'];
-const STATUS_LABEL = { neu: 'Neu', in_arbeit: 'In Arbeit', abgeholt: 'Abgeholt', storniert: 'Storniert' };
+const STATUSES = ['neu', 'uebernommen', 'abgelehnt', 'in_arbeit', 'abgeholt', 'storniert'];
+const STATUS_LABEL = {
+    neu: 'Neu',
+    uebernommen: 'Übernommen',
+    abgelehnt: 'Abgelehnt',
+    in_arbeit: 'In Arbeit',
+    abgeholt: 'Abgeholt',
+    storniert: 'Storniert',
+};
 const STATUS_TONE = {
     neu: 'bg-primary/10 text-primary',
+    uebernommen: 'bg-status-ok/10 text-status-ok',
+    abgelehnt: 'bg-status-danger/10 text-status-danger',
     in_arbeit: 'bg-status-warn/10 text-status-warn',
     abgeholt: 'bg-status-ok/10 text-status-ok',
     storniert: 'bg-muted text-muted-foreground',

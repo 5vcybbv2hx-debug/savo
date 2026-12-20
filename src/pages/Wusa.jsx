@@ -20,6 +20,7 @@ import { usePermissions } from '@/components/auth/usePermissions';
 import { STALE } from '@/lib/queryUtils';
 import SwipeRow from '@/components/ui/SwipeRow';
 import { haptics } from '@/components/utils/haptics';
+import NewWusaRequests from '@/components/wusa/NewWusaRequests';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -562,6 +563,9 @@ export default function Wusa() {
                         <Printer className="w-4 h-4 mr-1.5" />Etiketten
                     </Button>
                 </div>
+
+                {/* Neue Bestellungen von der Gästeseite */}
+                <NewWusaRequests />
 
                 {/* Date Selector */}
                 <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-hide">
