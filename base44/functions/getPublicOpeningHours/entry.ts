@@ -1,16 +1,20 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
+import { berlinDate } from '../../shared/berlinDate.ts';
 
 // ── Öffentliche Öffnungszeiten für die Website ──────────────────────────────
-// Wird von der öffentlichen Website (savo-lounge-live.base44.app) aufgerufen,
+// Wird von der öffentlichen Website (savo-lounge-club.de) aufgerufen,
 // um die Öffnungszeiten-Sektion live aus der App zu beziehen.
 //
 // Liefert:
 //   - opening_hours: CompanyInfo.opening_hours (JSON-String) geparst als Objekt
 //     (Struktur: { mo/di/mi/do/fr/sa/so: { open: boolean, from: "HH:MM", to: "HH:MM" } })
-//   - special_days: BusinessCalendarDay-Einträge für heute + nächste 35 Tage,
-//     gefiltert auf is_closed === true ODER is_special_opening === true.
+//   - special_days: alle OpeningHours-Datensätze mit is_special_day = true und
+//     special_date >= heute (Berliner Datum), aufsteigend nach Datum.
+//     Quelle ist ausschließlich die Sonderöffnungspflege in OpeningHours —
+//     es werden keine Zeilen erzeugt und nichts pro Datum zusammengefasst:
+//     mehrere Einträge am selben Tag (z. B. 24.12. vormittags + abends) bleiben erhalten.
 //     Pro Eintrag: date, title, is_closed, is_special_opening,
-//     opening_time_override, closing_time_override. Aufsteigend nach date.
+//     opening_time_override, closing_time_override.
 //
 // Sicherheitsregeln:
 //   - Nur öffentliche Felder, keine internen Notizen/updated_by etc.
@@ -41,29 +45,26 @@ Deno.serve(async (req: Request) => {
             }
         }
 
-        // 2. BusinessCalendarDay: heute + nächste 35 Tage
-        const now = new Date();
-        const todayStr = now.toISOString().slice(0, 10); // YYYY-MM-DD
-        const end = new Date(now);
-        end.setDate(end.getDate() + 35);
-        const endStr = end.toISOString().slice(0, 10);
+        // 2. Sonderöffnungstage aus OpeningHours — ab heute (Berliner Datum)
+        const todayStr = berlinDate(0);
 
-        const calendarDays = await base44.asServiceRole.entities.BusinessCalendarDay.list('date', 500);
+        const rows = await base44.asServiceRole.entities.OpeningHours.filter(
+            { is_special_day: true },
+            'special_date',
+            500
+        );
+        const list = Array.isArray(rows) ? rows : (rows?.items || []);
 
-        const special_days = (calendarDays || [])
-            .filter((d: any) => {
-                if (!d.date) return false;
-                if (d.date < todayStr || d.date > endStr) return false;
-                return d.is_closed === true || d.is_special_opening === true;
-            })
+        const special_days = list
             .map((d: any) => ({
-                date: d.date,
-                title: d.title || '',
+                date: d.special_date ? String(d.special_date).slice(0, 10) : '',
+                title: d.special_name || '',
                 is_closed: d.is_closed === true,
-                is_special_opening: d.is_special_opening === true,
-                opening_time_override: d.opening_time_override || null,
-                closing_time_override: d.closing_time_override || null,
+                is_special_opening: d.is_closed !== true,
+                opening_time_override: d.open_time || null,
+                closing_time_override: d.close_time || null,
             }))
+            .filter((d: any) => d.date && d.date >= todayStr)
             .sort((a: any, b: any) => a.date.localeCompare(b.date));
 
         return Response.json({ opening_hours, special_days }, { headers });
