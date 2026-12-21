@@ -52,7 +52,15 @@ export async function loadWorkedEmployees(date) {
         if (row.employee_id) workedIds.add(row.employee_id);
     });
 
+    // Stunden des Tages für den Lohn-Vorschlag im Beutel (TimeEntry.total_hours).
+    const hoursById = new Map();
+    asArray(times).forEach((row) => {
+        if (!row.employee_id) return;
+        hoursById.set(row.employee_id, (hoursById.get(row.employee_id) || 0) + (Number(row.total_hours) || 0));
+    });
+
     return asArray(employees)
         .filter((emp) => workedIds.has(emp.id) && emp.is_active !== false && !isBagExcluded(emp))
-        .sort((a, b) => bagLabelFor(a).localeCompare(bagLabelFor(b), 'de'));
+        .sort((a, b) => bagLabelFor(a).localeCompare(bagLabelFor(b), 'de'))
+        .map((emp) => ({ ...emp, day_hours: hoursById.get(emp.id) || 0 }));
 }

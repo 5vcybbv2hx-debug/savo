@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { usePermissions } from '@/components/auth/usePermissions';
@@ -9,8 +9,10 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import CashBagEditor from './CashBagEditor';
 import CashBagHistory from './CashBagHistory';
-import { DEFAULT_TARGET, emptyCounts, bagTotal, round2, fmtEUR, fmtSigned, diffClass, kassenAbgabe, fehlbetrag } from './cashBagDenoms';
+import { DEFAULT_TARGET, emptyCounts, bagTotal, round2, fmtEUR, fmtSigned, diffClass, kassenAbgabe, fehlbetrag, sollNachLohn } from './cashBagDenoms';
 import { loadWorkedEmployees, bagLabelFor } from './cashBagBags';
+import { buildWageSuggestions, normLabel } from './cashBagWage';
+import { usePayroll } from '@/lib/payroll';
 import CashBagDeficitStats from './CashBagDeficitStats';
 import { checkDeficitAlert } from './cashBagDeficit';
 
@@ -22,6 +24,7 @@ const toDraft = (bag) => ({
     bag_label: bag.bag_label || '',
     counts: { ...emptyCounts(), ...(bag.counts || {}) },
     target_total: bag.target_total ?? DEFAULT_TARGET,
+    lohn_entnommen: bag.lohn_entnommen ?? 0,
     notes: bag.notes || '',
 });
 
@@ -33,9 +36,11 @@ export default function CashBagCountCard({ date, dailyRevenueId, cashRevenue = 0
     const queryClient = useQueryClient();
     const permissions = usePermissions();
     const [drafts, setDrafts] = useState([]);
+    const [worked, setWorked] = useState([]);
     const [savingKey, setSavingKey] = useState(null);
     const seeded = useRef(false);
     const newKey = useRef(0);
+    const { getRate } = usePayroll();
 
     const { data: bags = [], isFetched } = useQuery({
         queryKey: ['cash-bag-counts', date],
@@ -56,10 +61,11 @@ export default function CashBagCountCard({ date, dailyRevenueId, cashRevenue = 0
         (async () => {
             let list = bags;
             try {
-                const worked = await loadWorkedEmployees(date);
+                const workedEmployees = await loadWorkedEmployees(date);
+                setWorked(workedEmployees);
                 const known = new Set(bags.map((bag) => (bag.bag_label || '').trim().toLowerCase()));
                 const missing = [];
-                worked.forEach((employee) => {
+                workedEmployees.forEach((employee) => {
                     const label = bagLabelFor(employee);
                     if (!label || known.has(label.toLowerCase())) return;
                     known.add(label.toLowerCase());
@@ -87,6 +93,9 @@ export default function CashBagCountCard({ date, dailyRevenueId, cashRevenue = 0
 
     const refreshHistory = () => queryClient.invalidateQueries({ queryKey: ['cash-bag-history'] });
 
+    // Tageslohn je Beutel als Vorschlag für „Lohn entnommen".
+    const wageByLabel = useMemo(() => buildWageSuggestions(worked, getRate, date), [worked, getRate, date]);
+
     const patch = (key, changes) => setDrafts((prev) => prev.map((d) => (d.key === key ? { ...d, ...changes } : d)));
 
     const addBag = () => {
@@ -97,6 +106,7 @@ export default function CashBagCountCard({ date, dailyRevenueId, cashRevenue = 0
             bag_label: `Beutel ${prev.length + 1}`,
             counts: emptyCounts(),
             target_total: DEFAULT_TARGET,
+            lohn_entnommen: 0,
             notes: '',
         }]);
     };
@@ -104,13 +114,16 @@ export default function CashBagCountCard({ date, dailyRevenueId, cashRevenue = 0
     const save = async (draft) => {
         const total = bagTotal(draft.counts);
         const target = round2(Number(draft.target_total) || 0);
+        const lohn = round2(Number(draft.lohn_entnommen) || 0);
+        const soll = sollNachLohn(target, lohn);
         const payload = {
             date,
             bag_label: (draft.bag_label || '').trim() || 'Beutel',
             counts: draft.counts,
             total,
             target_total: target,
-            difference: round2(total - target),
+            lohn_entnommen: lohn,
+            difference: round2(total - soll),
             notes: draft.notes || '',
             counted_by_id: permissions.employeeId || undefined,
             counted_by_name: permissions.employeeName || permissions.employee?.name || undefined,
@@ -167,15 +180,17 @@ export default function CashBagCountCard({ date, dailyRevenueId, cashRevenue = 0
 
     const sums = drafts.reduce((acc, draft) => {
         const total = bagTotal(draft.counts);
-        const target = round2(Number(draft.target_total) || 0);
+        const lohn = round2(Number(draft.lohn_entnommen) || 0);
+        const soll = sollNachLohn(round2(Number(draft.target_total) || 0), lohn);
         return {
             ist: round2(acc.ist + total),
-            soll: round2(acc.soll + target),
-            diff: round2(acc.diff + (total - target)),
-            abgabe: round2(acc.abgabe + kassenAbgabe(total, target)),
-            fehl: round2(acc.fehl + (total > 0 ? fehlbetrag(total, target) : 0)),
+            soll: round2(acc.soll + soll),
+            lohn: round2(acc.lohn + lohn),
+            diff: round2(acc.diff + (total - soll)),
+            abgabe: round2(acc.abgabe + kassenAbgabe(total, soll)),
+            fehl: round2(acc.fehl + (total > 0 ? fehlbetrag(total, soll) : 0)),
         };
-    }, { ist: 0, soll: 0, diff: 0, abgabe: 0, fehl: 0 });
+    }, { ist: 0, soll: 0, lohn: 0, diff: 0, abgabe: 0, fehl: 0 });
 
     // Überschuss bis zur Höhe des Barumsatzes = Bargeld-Trinkgeld bzw. Umsatz,
     // alles darüber ist ungeklärt (nur Vermerk, keine Buchung).
@@ -196,6 +211,7 @@ export default function CashBagCountCard({ date, dailyRevenueId, cashRevenue = 0
 
                 <p className="text-[11px] text-muted-foreground">
                     Gezählt wird der komplette Beutel inkl. Wechselgeld. Soll je Beutel: {fmtEUR(DEFAULT_TARGET)}.
+                    Bar ausbezahlter Lohn senkt das Soll des Beutels.
                 </p>
 
                 {!isFetched && (
@@ -216,6 +232,7 @@ export default function CashBagCountCard({ date, dailyRevenueId, cashRevenue = 0
                         draft={draft}
                         index={index}
                         saving={savingKey === draft.key}
+                        wageSuggestion={wageByLabel.get(normLabel(draft.bag_label)) || null}
                         onChange={(changes) => patch(draft.key, changes)}
                         onSave={() => save(draft)}
                         onDelete={() => remove(draft)}
@@ -226,15 +243,17 @@ export default function CashBagCountCard({ date, dailyRevenueId, cashRevenue = 0
                     <div className="rounded-xl border border-border bg-surface p-3 space-y-1">
                         {drafts.map((draft, index) => {
                             const total = bagTotal(draft.counts);
-                            const target = round2(Number(draft.target_total) || 0);
-                            const diff = round2(total - target);
+                            const lohn = round2(Number(draft.lohn_entnommen) || 0);
+                            const soll = sollNachLohn(round2(Number(draft.target_total) || 0), lohn);
+                            const diff = round2(total - soll);
                             return (
                                 <div key={draft.key} className="flex items-center gap-2 text-[12px]">
                                     <span className="truncate text-muted-foreground min-w-0">
                                         {draft.bag_label || `Beutel ${index + 1}`}
+                                        {lohn > 0 ? ` · Lohn −${fmtEUR(lohn)}` : ''}
                                     </span>
                                     <span className="ml-auto shrink-0 tabular-nums text-foreground">{fmtEUR(total)}</span>
-                                    <span className="w-[70px] shrink-0 text-right tabular-nums text-muted-foreground">{fmtEUR(target)}</span>
+                                    <span className="w-[70px] shrink-0 text-right tabular-nums text-muted-foreground">{fmtEUR(soll)}</span>
                                     <span className={cn('w-[78px] shrink-0 text-right font-bold tabular-nums', diffClass(diff))}>
                                         {fmtSigned(diff)}
                                     </span>
@@ -247,8 +266,14 @@ export default function CashBagCountCard({ date, dailyRevenueId, cashRevenue = 0
                                 <span className="font-semibold text-foreground">Summe Ist ({drafts.length} Beutel)</span>
                                 <span className="font-bold tabular-nums text-foreground">{fmtEUR(sums.ist)}</span>
                             </div>
+                            {sums.lohn > 0 && (
+                                <div className="flex items-center justify-between text-[13px]">
+                                    <span className="text-muted-foreground">Lohn entnommen gesamt</span>
+                                    <span className="font-semibold tabular-nums text-foreground">− {fmtEUR(sums.lohn)}</span>
+                                </div>
+                            )}
                             <div className="flex items-center justify-between text-[13px]">
-                                <span className="text-muted-foreground">Summe Soll</span>
+                                <span className="text-muted-foreground">Summe Soll (nach Lohn)</span>
                                 <span className="font-semibold tabular-nums text-foreground">{fmtEUR(sums.soll)}</span>
                             </div>
                             <div className="flex items-center justify-between text-[13px]">

@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { History } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { round2, fmtEUR, fmtSigned, diffClass } from './cashBagDenoms';
+import { round2, fmtEUR, fmtSigned, diffClass, DEFAULT_TARGET, sollNachLohn } from './cashBagDenoms';
 
 const asArray = (res) => (Array.isArray(res) ? res : (res?.items ?? []));
 
@@ -27,7 +27,10 @@ export default function CashBagHistory({ excludeDate }) {
                 const entry = byDate.get(row.date) || { date: row.date, bags: 0, ist: 0, diff: 0 };
                 entry.bags += 1;
                 entry.ist += Number(row.total) || 0;
-                entry.diff += Number(row.difference) || 0;
+                // Differenz immer gegen das um die Lohnentnahme bereinigte Soll.
+                entry.diff += round2(
+                    (Number(row.total) || 0) - sollNachLohn(row.target_total ?? DEFAULT_TARGET, row.lohn_entnommen)
+                );
                 byDate.set(row.date, entry);
             });
             return [...byDate.values()]

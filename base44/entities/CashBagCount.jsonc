@@ -25,9 +25,14 @@
       "default": 173,
       "description": "Sollbetrag des Beutels in Euro (Standard 173,00 \u20ac)"
     },
+    "lohn_entnommen": {
+      "type": "number",
+      "default": 0,
+      "description": "Bar aus dem Beutel entnommener Lohn in Euro. Senkt das Soll: Soll = target_total \u2212 lohn_entnommen."
+    },
     "difference": {
       "type": "number",
-      "description": "Differenz: total - target_total"
+      "description": "Differenz: total \u2212 (target_total \u2212 lohn_entnommen)"
     },
     "counted_by_id": {
       "type": "string",

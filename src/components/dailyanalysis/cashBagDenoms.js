@@ -52,3 +52,9 @@ export const fehlbetrag = (total, target) => {
     const value = round2((Number(target) || 0) - (Number(total) || 0));
     return value > 0 ? value : 0;
 };
+
+/** Schnellwahl für den bar entnommenen Lohn. */
+export const WAGE_CHIPS = [10, 20, 50, 100];
+
+/** Soll nach Lohnentnahme: target_total − lohn_entnommen. */
+export const sollNachLohn = (target, lohn) => round2((Number(target) || 0) - (Number(lohn) || 0));

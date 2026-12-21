@@ -4,17 +4,19 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import CashBagDenomRow from './CashBagDenomRow';
-import { BILLS, COINS, denomKey, bagTotal, round2, fmtEUR, fmtSigned, diffClass, kassenAbgabe, fehlbetrag } from './cashBagDenoms';
+import { BILLS, COINS, denomKey, bagTotal, round2, fmtEUR, fmtSigned, diffClass, kassenAbgabe, fehlbetrag, sollNachLohn, WAGE_CHIPS } from './cashBagDenoms';
 
 /**
  * Ein Geldbeutel: Name, Soll, Scheine, Münzen, Live-Summe, Speichern/Löschen.
  */
-export default function CashBagEditor({ draft, index, saving, onChange, onSave, onDelete }) {
+export default function CashBagEditor({ draft, index, saving, wageSuggestion, onChange, onSave, onDelete }) {
     const total = bagTotal(draft.counts);
     const target = round2(Number(draft.target_total) || 0);
-    const diff = round2(total - target);
-    const abgabe = kassenAbgabe(total, target);
-    const fehl = total > 0 ? fehlbetrag(total, target) : 0;
+    const lohn = round2(Number(draft.lohn_entnommen) || 0);
+    const soll = sollNachLohn(target, lohn);
+    const diff = round2(total - soll);
+    const abgabe = kassenAbgabe(total, soll);
+    const fehl = total > 0 ? fehlbetrag(total, soll) : 0;
 
     const setCount = (value, next) => onChange({
         counts: { ...draft.counts, [denomKey(value)]: next },
@@ -68,6 +70,54 @@ export default function CashBagEditor({ draft, index, saving, onChange, onSave, 
                 ))}
             </div>
 
+            <div className="rounded-xl border border-border bg-surface p-2.5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                    <p className="text-[12px] font-semibold text-foreground">Lohn entnommen</p>
+                    <div className="flex items-center gap-1 shrink-0">
+                        <Input
+                            type="number"
+                            inputMode="decimal"
+                            step="0.01"
+                            min="0"
+                            value={draft.lohn_entnommen ?? 0}
+                            onChange={(e) => onChange({ lohn_entnommen: e.target.value })}
+                            aria-label="Lohn aus dem Beutel entnommen"
+                            className="h-10 w-[92px] text-right tabular-nums"
+                        />
+                        <span className="text-[12px] text-muted-foreground">€</span>
+                    </div>
+                </div>
+                <div className="flex gap-1.5">
+                    {WAGE_CHIPS.map((value) => (
+                        <button
+                            key={value}
+                            type="button"
+                            onClick={() => onChange({ lohn_entnommen: value })}
+                            className={cn(
+                                'flex-1 h-9 rounded-lg text-[12px] font-semibold transition-colors',
+                                lohn === value
+                                    ? 'bg-primary text-primary-foreground'
+                                    : 'bg-card border border-border text-foreground'
+                            )}
+                        >
+                            {value} €
+                        </button>
+                    ))}
+                </div>
+                {wageSuggestion && (
+                    <button
+                        type="button"
+                        onClick={() => onChange({ lohn_entnommen: wageSuggestion.amount })}
+                        className="w-full text-left text-[11px] leading-snug text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                        Vorschlag Tageslohn:{' '}
+                        <span className="font-semibold text-primary">{fmtEUR(wageSuggestion.amount)}</span>
+                        {' '}({wageSuggestion.hours.toLocaleString('de-DE', { maximumFractionDigits: 2 })} h ×{' '}
+                        {fmtEUR(wageSuggestion.rate)}) — antippen zum Übernehmen
+                    </button>
+                )}
+            </div>
+
             <div className="rounded-xl border border-primary/25 bg-primary/5 p-3">
                 <div className="flex items-end justify-between gap-2">
                     <div className="min-w-0">
@@ -75,14 +125,19 @@ export default function CashBagEditor({ draft, index, saving, onChange, onSave, 
                         <p className="text-[26px] font-bold leading-none tabular-nums text-foreground">{fmtEUR(total)}</p>
                     </div>
                     <div className="text-right shrink-0">
-                        <p className="text-[11px] text-muted-foreground">Soll</p>
-                        <p className="text-[15px] font-semibold tabular-nums text-foreground">{fmtEUR(target)}</p>
+                        <p className="text-[11px] text-muted-foreground">{lohn > 0 ? 'Soll nach Lohn' : 'Soll'}</p>
+                        <p className="text-[15px] font-semibold tabular-nums text-foreground">{fmtEUR(soll)}</p>
                     </div>
                     <div className="text-right shrink-0">
                         <p className="text-[11px] text-muted-foreground">Differenz</p>
                         <p className={cn('text-[15px] font-bold tabular-nums', diffClass(diff))}>{fmtSigned(diff)}</p>
                     </div>
                 </div>
+                {lohn > 0 && (
+                    <p className="text-[11px] text-muted-foreground pt-1.5">
+                        Soll {fmtEUR(target)} − Lohn {fmtEUR(lohn)} = {fmtEUR(soll)}
+                    </p>
+                )}
             </div>
 
             {(abgabe > 0 || fehl > 0) && (
