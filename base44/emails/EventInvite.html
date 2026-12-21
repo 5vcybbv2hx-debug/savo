@@ -1,58 +1,96 @@
 <mjml>
+  <!--
+    EventInvite: Einladung zu einem Event aus der Event-Entität.
+
+    Platzhalter (vom Aufrufer aus dem Event-Datensatz gefüllt):
+      {{event_name}}        Titel des Events                         (Pflicht)
+      {{event_date}}        Datum, deutsch, mit Wochentag: "Mittwoch, 30.12.2026"  (Pflicht)
+      {{event_time}}        Uhrzeit HH:MM, Ende optional: "20:00 – 02:00 Uhr"      (optional)
+      {{event_description}} kurze Beschreibung oder Anlass                          (optional)
+      {{unsubscribe_url}}   Abmelde-Link (füllt die Plattform)
+
+    Fehlt ein optionales Feld, bleibt die Variable leer: die zugehörige Zeile
+    verschwindet dann vollständig (kein leerer Platzhalter, keine leere Zeile).
+    Ort und Kontakt sind fest hinterlegt (SAVO Lounge Club, Balingen).
+  -->
   <mj-head>
-    <mj-title>Bar-Briefing: Schichtplan-Check</mj-title>
-    <mj-preview>Schichten, Putzlisten und To-Dos, ohne Zettelwirtschaft.</mj-preview>
+    <mj-title>Einladung: {{event_name}} am {{event_date}}</mj-title>
+    <mj-preview>{{event_date}} · SAVO Lounge Club, Badstraße 1, 72336 Balingen</mj-preview>
     <mj-attributes>
-      <mj-all font-family="'Wix Madefor Text', Helvetica, Arial, sans-serif" />
-      <mj-section background-color="#f8f6f4" padding="0 36px" />
-      <mj-column padding="0" />
-      <mj-text color="#0f0e0e" font-size="15px" line-height="1.6" padding="0" />
-      <mj-button background-color="#ff773c" color="#000000" border-radius="6px" font-size="15px" font-weight="700" inner-padding="14px 28px" padding="0" align="left" />
+      <mj-all font-family="'Century Gothic', 'Jost', Helvetica, Arial, sans-serif" />
+      <mj-text color="#111d2c" font-size="15px" line-height="1.6" padding="0" />
+      <mj-section background-color="#ffffff" padding="0 32px" />
       <mj-image padding="0" />
-      <mj-divider border-color="#e5e7eb" border-width="1px" padding="0" />
-      <mj-class name="h" font-family="Dazzed, Helvetica, Arial, sans-serif" font-weight="700" />
-      <mj-class name="label" font-size="11px" letter-spacing="2px" text-transform="uppercase" font-weight="700" color="#ff773c" />
-      <mj-class name="muted" color="#5d5d5d" />
+      <mj-class name="h" font-family="'Bebas Neue', 'Arial Narrow', Arial, sans-serif" font-weight="400" letter-spacing="1px" />
+      <mj-class name="kicker" font-size="11px" letter-spacing="2px" text-transform="uppercase" font-weight="700" color="#009adb" />
+      <mj-class name="muted" color="#5f6b77" font-size="16px" />
+      <mj-class name="kv" font-size="16px" line-height="1.45" color="#111d2c" />
     </mj-attributes>
     <mj-style>
-      @media (max-width:480px) { .hero-h div { font-size:32px !important; line-height:1.12 !important; } .offer-h div { font-size:48px !important; } }
+      @media (max-width:480px) {
+        .hero div { font-size: 30px !important; line-height: 1.06 !important; }
+      }
     </mj-style>
   </mj-head>
-  <mj-body background-color="#ffffff" width="600px">
-    <mj-wrapper padding="28px 12px" background-color="#ffffff">
-      <mj-section background-color="#ff773c" padding="24px 36px" border-radius="6px 6px 0 0">
+  <mj-body background-color="#f4f8fb" width="600px">
+    <mj-wrapper padding="24px 12px" background-color="#f4f8fb">
+
+      <!-- Kopfband: Logo + Absender -->
+      <mj-section background-color="#009adb" padding="22px 32px" border-radius="12px 12px 0 0">
         <mj-column>
-          <mj-image src="https://media.base44.com/images/public/695532713e60f5ccfc3522b9/a9822a3a2_applogo.png" alt="SAVO" width="40px" align="center" padding="0 0 12px" />
-          <mj-text align="center" font-size="12px" letter-spacing="4px" font-weight="700" text-transform="uppercase" color="#000000">SAVO</mj-text>
+          <mj-image src="https://media.base44.com/images/public/695532713e60f5ccfc3522b9/473338db9_logo.jpg" alt="SAVO Lounge Club" width="48px" align="left" padding="0 0 8px" />
+          <mj-text font-size="12px" letter-spacing="3px" text-transform="uppercase" font-weight="700" color="#000000" padding="0">SAVO Lounge Club</mj-text>
         </mj-column>
       </mj-section>
-      <mj-section padding="0"><mj-column><mj-image src="https://media.base44.com/images/public/695532713e60f5ccfc3522b9/d99081b52_generated_b0df9236.png" alt="" width="600px" /></mj-column></mj-section>
-      <mj-section padding="44px 36px 24px">
+
+      <!-- Titel + optionale Beschreibung -->
+      <mj-section padding="32px 32px 4px">
         <mj-column>
-          <mj-text mj-class="label" padding="0 0 14px">SAVO Einladungen</mj-text>
-          <mj-text mj-class="h" css-class="hero-h" font-size="40px" line-height="1.1" padding="0 0 16px">Bar-Briefing: Schichtplan-Check</mj-text>
-          <mj-text mj-class="muted" font-size="16px">SAVO bringt Schichtpläne, Putzlisten und To-Dos für deine Bar an einem Ort. Weniger Suche, mehr Zeit für Gäste.</mj-text>
+          <mj-text mj-class="kicker" padding="0 0 10px">Einladung</mj-text>
+          <mj-text mj-class="h" css-class="hero" font-size="40px" line-height="1.05" padding="0 0 10px">{{event_name}}</mj-text>
+          <mj-text mj-class="muted" padding="0">{{event_description}}</mj-text>
         </mj-column>
       </mj-section>
-      <mj-section padding="0 36px 32px">
-        <mj-group background-color="#f9ece5">
-          <mj-column border-left="3px solid #ff773c" padding="18px 20px">
-            <mj-text mj-class="label" padding="0 0 6px">Wann</mj-text>
-            <mj-text mj-class="h" font-size="17px" line-height="1.35">{{event_date}}</mj-text>
-          </mj-column>
-          <mj-column padding="18px 20px">
-            <mj-text mj-class="label" padding="0 0 6px">Wo</mj-text>
-            <mj-text mj-class="h" font-size="17px" line-height="1.35">{{event_location}}</mj-text>
-          </mj-column>
-        </mj-group>
-      </mj-section>
-      <mj-section padding="0 36px 40px"><mj-column><mj-button href="{{cta_url}}" align="left">Jetzt ausprobieren</mj-button></mj-column></mj-section>
-      <mj-section background-color="#ff773c" padding="26px 36px 30px" border-radius="0 0 6px 6px">
-        <mj-column>
-          <mj-text mj-class="h" align="center" font-size="17px" color="#000000" padding="0 0 8px">SAVO</mj-text>
-          <mj-text align="center" font-size="12px" color="#000000"><a href="{{unsubscribe_url}}" style="color:#000000;text-decoration:underline;">Abmelden</a></mj-text>
+
+      <!-- Wann -->
+      <mj-section padding="20px 32px 0">
+        <mj-column background-color="#f4f8fb" border-left="3px solid #009adb" border-radius="12px" padding="16px 20px">
+          <mj-text mj-class="kicker" padding="0 0 4px">Wann</mj-text>
+          <mj-text mj-class="kv" padding="0 0 2px">{{event_date}}</mj-text>
+          <mj-text mj-class="kv" padding="0">{{event_time}}</mj-text>
         </mj-column>
       </mj-section>
+
+      <!-- Wo -->
+      <mj-section padding="10px 32px 0">
+        <mj-column background-color="#f4f8fb" border-radius="12px" padding="16px 20px">
+          <mj-text mj-class="kicker" padding="0 0 4px">Wo</mj-text>
+          <mj-text mj-class="kv" padding="0">SAVO Lounge Club<br />Badstraße 1 · 72336 Balingen</mj-text>
+        </mj-column>
+      </mj-section>
+
+      <!-- Zusage / Absage -->
+      <mj-section padding="24px 32px 10px">
+        <mj-column>
+          <mj-text font-size="15px" font-weight="700" padding="0 0 4px">Sag uns bitte zu oder ab.</mj-text>
+          <mj-text mj-class="muted" font-size="15px" padding="0">Ein kurzer Anruf genügt: 07433 2600950</mj-text>
+        </mj-column>
+      </mj-section>
+
+      <mj-section padding="14px 32px 26px">
+        <mj-column><mj-divider border-color="#d6e7f0" border-width="1px" padding="0" /></mj-column>
+      </mj-section>
+
+      <!-- Fußband -->
+      <mj-section background-color="#009adb" padding="22px 32px 24px" border-radius="0 0 12px 12px">
+        <mj-column>
+          <mj-text font-size="12px" font-weight="700" color="#000000" padding="0 0 4px">SAVO Lounge Club</mj-text>
+          <mj-text font-size="12px" color="#000000" padding="0 0 8px">Badstraße 1 · 72336 Balingen</mj-text>
+          <mj-text font-size="11px" color="#000000" padding="0 0 4px">Du erhältst diese Einladung, weil du bei uns registriert bist.</mj-text>
+          <mj-text font-size="11px" color="#000000" padding="0"><a href="{{unsubscribe_url}}" style="color:#000000;text-decoration:underline;">Abmelden</a></mj-text>
+        </mj-column>
+      </mj-section>
+
     </mj-wrapper>
   </mj-body>
 </mjml>
