@@ -11,9 +11,26 @@
 
 const ONESIGNAL_APP_ID = '664fda20-f8c7-411a-928f-217c855bb2bb';
 
+/** Feste App-Adresse — nie window.location.origin, nie eine fremde Domain. */
+export const APP_URL = 'https://bar-shift-pro-fc3522b9.base44.app';
+
+/**
+ * Klick-Ziel für eine Push-Nachricht: `url` immer absolut (OneSignal öffnet es)
+ * und `data.route` als reine App-Route (Router-Navigation im offenen Fenster).
+ * Beides ist immer gesetzt — fehlt ein Ziel, zeigt der Klick auf die Startseite.
+ */
 function targetFields(url?: string) {
-    if (!url) return {};
-    return { url, data: { route: url } };
+    const raw = typeof url === 'string' && url.trim() ? url.trim() : '/';
+    const absolute = raw.startsWith('http') ? raw : `${APP_URL}${raw.startsWith('/') ? '' : '/'}${raw}`;
+    let route = '/';
+    try {
+        const parsed = new URL(absolute);
+        route = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    } catch {
+        route = raw;
+    }
+    // Nur `url` setzen — OneSignal weist web_url zusammen mit url ab.
+    return { url: absolute, data: { route, url: absolute } };
 }
 
 async function sendOneSignal(payload: Record<string, unknown>) {

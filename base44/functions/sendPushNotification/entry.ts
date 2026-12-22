@@ -47,14 +47,27 @@ Deno.serve(async (req) => {
     return Response.json({ error: 'Forbidden' }, { status: 403, headers: CORS });
   }
 
+  // Deep-Link: `url` absolut (OneSignal öffnet es beim Klick) und
+  // `data.route` als reine App-Route (Router-Navigation im offenen Fenster).
+  const rawTarget = typeof url === 'string' && url.trim() ? url.trim() : '/';
+  const absoluteUrl = rawTarget.startsWith('http')
+    ? rawTarget
+    : `${ALLOWED_ORIGIN}${rawTarget.startsWith('/') ? '' : '/'}${rawTarget}`;
+  let route = '/';
+  try {
+    const parsed = new URL(absoluteUrl);
+    route = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    route = rawTarget;
+  }
+
   const payload = {
     app_id: ONESIGNAL_APP_ID,
     headings: { de: title, en: title },
     contents: { de: message, en: message },
-    web_url: url || ALLOWED_ORIGIN,
-    // Deep-Link: Klick-Ziel zusätzlich als Daten — die App navigiert damit
-    // im Vordergrund per Router, ohne neu zu laden.
-    data: { route: url || '/' },
+    // Nur `url` setzen — OneSignal weist web_url zusammen mit url ab.
+    url: absoluteUrl,
+    data: { route, url: absoluteUrl },
   };
 
   if (external_user_id) {

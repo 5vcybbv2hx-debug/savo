@@ -52,7 +52,7 @@ Deno.serve(async (req) => {
             const result = await pushPeople(base44, managerIds, {
                 title: 'Kein Stempel',
                 message: `${shift.employee_name || 'Ein Mitarbeiter'} ist seit ${shift.start_time} Uhr auf Schicht — noch kein Stempel.`,
-                route: '/Heute',
+                route: '/MyShifts',
                 category: 'admin',
                 priority: 'wichtig',
                 relatedId: shift.id,

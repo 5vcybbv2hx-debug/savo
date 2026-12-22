@@ -67,6 +67,7 @@ export default async function (req: Request): Promise<Response> {
       message,
       category: 'aufgabe',
       priority: 'wichtig',
+      url: '/Cleaning',
       target_roles: ['admin', 'Manager'],
       read_by: [],
     });
