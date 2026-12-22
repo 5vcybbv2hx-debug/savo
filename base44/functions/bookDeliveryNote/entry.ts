@@ -6,24 +6,13 @@ const toNum = (value) => {
   return Number.isFinite(n) ? n : null;
 };
 
-const isPackUnit = (unit) => /karton|kiste|kasten|pack|gebinde|flasche|dose/i.test(String(unit || ''));
-
 /**
- * Menge in Lagereinheiten. quantity_units kommt bereits umgerechnet vom Client
- * (quantity_packages × units_per_packaging; Fass = Anzahl Fässer). Ohne diesen
- * Wert greift die Alt-Logik über Einheit + Gebindegröße.
+ * Gebuchte Menge = Menge genau so, wie sie auf dem Lieferschein steht.
+ * Keine Multiplikation mit der Gebindegröße (Spalte "Geb."), keine Umrechnung
+ * in Stück — "24 Dosen" bleibt 24.
  */
 const addUnitsOf = (p) => {
-  const explicit = toNum(p.quantity_units);
-  if (explicit !== null) return explicit;
-
-  const qty = toNum(p.quantity_packages) ?? toNum(p.quantity) ?? 0;
-  const perPack = toNum(p.units_per_packaging) ?? toNum(p.unit_size);
-  const code = String(p.unit_code || '');
-  if (code === 'Fa') return qty;
-  if (code && code !== 'St' && code !== 'kg' && perPack > 0) return qty * perPack;
-  if (isPackUnit(p.unit) && perPack > 0) return qty * perPack;
-  return qty;
+  return toNum(p.quantity_packages) ?? toNum(p.quantity) ?? toNum(p.quantity_units) ?? 0;
 };
 
 const normalizeNumber = (value) => String(value ?? '').trim().replace(/^0+/, '').toLowerCase();

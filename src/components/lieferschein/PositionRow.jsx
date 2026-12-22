@@ -48,7 +48,10 @@ export default function PositionRow({ position, index, articles, openItems, othe
   const matchBadge = position.article_id ? MATCH_BADGES[position.match_source] : null;
 
   return (
-    <div className="rounded-xl border border-border bg-card p-3 space-y-2">
+    <div className={cn(
+      'rounded-xl border bg-card p-3 space-y-2',
+      position.plausibility?.flagged ? 'border-status-warn/50 bg-status-warn/5' : 'border-border'
+    )}>
       <div className="lg:grid lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1.5fr)_70px_104px_84px_94px_74px_32px] lg:items-start lg:gap-2 lg:space-y-0 space-y-2">
         {/* Erkannte Bezeichnung */}
         <div className="lg:pr-1">
@@ -94,6 +97,12 @@ export default function PositionRow({ position, index, articles, openItems, othe
           {qtyMismatch && (
             <span className="inline-flex items-center gap-1 mt-1 text-[11px] font-semibold text-status-warn">
               <AlertTriangle className="w-3 h-3" /> Bestellt: {shoppingItem.quantity}
+            </span>
+          )}
+          {position.plausibility?.flagged && (
+            <span className="inline-flex items-center gap-1 mt-1 text-[11px] font-semibold text-status-warn">
+              <AlertTriangle className="w-3 h-3" />
+              Unüblich hohe Menge — Grenze {Math.round(position.plausibility.limit)} (20 × üblich {Math.round(position.plausibility.usual)})
             </span>
           )}
         </div>

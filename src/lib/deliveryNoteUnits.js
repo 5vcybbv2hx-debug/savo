@@ -57,42 +57,32 @@ export function perPackaging(position) {
 }
 
 /**
- * quantity_units = quantity_packages × units_per_packaging
- * Ausnahme Fass: Liefermenge = Anzahl Fässer (Inhalt in Litern nur Info).
+ * Gebuchte Menge = Menge genau so, wie sie auf dem Lieferschein steht.
+ * Keine Multiplikation mit der Gebindegröße (Spalte "Geb." ist nur Information),
+ * keine Umrechnung in Stück. "24 Dosen" bleibt 24.
  */
 export function quantityUnits(position) {
-  const packages = packageCount(position);
-  if (packages === null) return null;
-  const code = position?.unit_code || unitCodeFromLegacy(position?.unit);
-  if (code === 'Fa') return packages;
-  return Math.round(packages * perPackaging(position) * 1000) / 1000;
+  return packageCount(position);
 }
 
 const fmt = (n) => String(Math.round(Number(n) * 1000) / 1000).replace('.', ',');
 
-/** Anzeige "1 Kasten × 12 = 12 Flaschen" bzw. "1 Fass (30,00 l)". */
+/**
+ * Anzeige der Belegmenge: "24 Dose (Geb. 24)" bzw. "2 Fass (30,00 l)".
+ * Bewusst ohne Umrechnung — gebucht wird genau diese Menge.
+ */
 export function unitBreakdown(position) {
   const packages = packageCount(position);
   const code = position?.unit_code || unitCodeFromLegacy(position?.unit);
   const per = perPackaging(position);
-  const units = quantityUnits(position);
-  const from = unitLabel(code);
-  const to = UNIT_TARGETS[code] || 'Stück';
   const content = position?.content_amount
     ? `${fmt(position.content_amount)} ${position.content_unit || ''}`.trim()
     : null;
 
   if (packages === null) return { code, text: '', units: null };
 
-  if (code === 'Fa') {
-    return {
-      code,
-      units,
-      text: `${fmt(packages)} ${from}${content ? ` (${content})` : ''} = ${fmt(units)} ${to}`,
-    };
-  }
-  if (per > 1) {
-    return { code, units, text: `${fmt(packages)} ${from} × ${fmt(per)} = ${fmt(units)} ${to}` };
-  }
-  return { code, units, text: `${fmt(packages)} ${from} = ${fmt(units)} ${to}` };
+  const label = unitLabel(code);
+  const gebinde = per > 1 ? ` (Geb. ${fmt(per)})` : '';
+  const text = `${fmt(packages)} ${label}${gebinde}${content ? ` · ${content}` : ''}`;
+  return { code, text, units: packages };
 }

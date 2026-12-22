@@ -2,6 +2,7 @@ import React from 'react';
 import { AlertTriangle, ExternalLink, Loader2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
 import SmartCombobox from '@/components/ui/SmartCombobox';
 import ReviewTable from './ReviewTable';
 import ReturnSection from './ReturnSection';
@@ -35,6 +36,10 @@ export default function ScanDraftForm({
   const docType = DOC_TYPES[draft.document_type] || DOC_TYPES.lieferschein;
   const unclearCount = (draft.positions || [])
     .filter((p) => !p.article_id || p.match_quality !== 'sicher').length;
+  // Plausibilitätsgrenze: unüblich hohe Menge muss vor dem Buchen bestätigt werden.
+  const flagged = (draft.positions || []).filter((p) => p.plausibility?.flagged);
+  const [plausibilityConfirmed, setPlausibilityConfirmed] = React.useState(false);
+  const bookBlocked = flagged.length > 0 && !plausibilityConfirmed;
 
   return (
     <div className="space-y-3">
@@ -134,6 +139,33 @@ export default function ScanDraftForm({
         onRemove={onRemoveReturn}
       />
 
+      {flagged.length > 0 && (
+        <div className="rounded-xl border border-status-warn/30 bg-status-warn/10 p-3 space-y-2">
+          <p className="text-xs font-bold text-status-warn dark:text-status-warn inline-flex items-center gap-1.5">
+            <AlertTriangle className="w-3.5 h-3.5" />
+            Plausibilitätsgrenze überschritten: {flagged.length} Position{flagged.length === 1 ? '' : 'en'}
+          </p>
+          <ul className="space-y-1">
+            {flagged.map((p, i) => (
+              <li key={p._key || i} className="text-[11px] text-foreground num">
+                {p.article_name || p.raw_text}: {String(p.quantity_packages ?? p.quantity ?? '').replace('.', ',')} {p.unit || p.unit_code}
+                {' '}— Grenze {Math.round(p.plausibility.limit)} (20 × üblich {Math.round(p.plausibility.usual)})
+              </li>
+            ))}
+          </ul>
+          <label className="flex items-start gap-2 cursor-pointer">
+            <Checkbox
+              checked={plausibilityConfirmed}
+              onCheckedChange={(v) => setPlausibilityConfirmed(v === true)}
+              className="mt-0.5"
+            />
+            <span className="text-[11px] font-semibold text-foreground">
+              Mengen geprüft — diese Positionen trotzdem buchen
+            </span>
+          </label>
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center justify-end gap-2">
         {returnCount > 0 && (
           <span className="mr-auto text-[11px] font-semibold text-muted-foreground">
@@ -151,7 +183,7 @@ export default function ScanDraftForm({
         <button
           type="button"
           onClick={onBook}
-          disabled={isBooking}
+          disabled={isBooking || bookBlocked}
           className="h-11 px-5 rounded-xl bg-primary text-primary-foreground text-sm font-bold disabled:opacity-50 inline-flex items-center gap-2"
         >
           {isBooking && <Loader2 className="w-4 h-4 animate-spin" />}

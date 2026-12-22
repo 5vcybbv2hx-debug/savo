@@ -12,6 +12,7 @@ import DeliveryHistory from '@/components/lieferschein/DeliveryHistory';
 import { extractDeliveryNote, uploadDeliveryFile, MAX_PAGES } from '@/lib/deliveryNoteExtraction';
 import { matchArticleDetailed, matchShoppingItem, matchSupplier, normalizeName } from '@/lib/deliveryNoteMatching';
 import { quantityUnits } from '@/lib/deliveryNoteUnits';
+import { buildUsualQuantities, plausibilityCheck } from '@/lib/deliveryNotePlausibility';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -53,8 +54,9 @@ export default function LieferscheinScanner() {
     queryKey: ['delivery-notes'],
     queryFn: async () => (await base44.entities.DeliveryNote.list('-delivery_date', 100)) || [],
     placeholderData: [],
-    enabled: tab === 'verlauf',
   });
+  // Übliche Liefermenge je Artikel — Grundlage der Plausibilitätsgrenze.
+  const usualByArticle = React.useMemo(() => buildUsualQuantities(notes), [notes]);
 
   const reset = () => {
     setPages([]);
@@ -149,7 +151,11 @@ export default function LieferscheinScanner() {
           page_number: p.page_number || 1,
           shopping_item_id: shoppingItem?.id || '',
         };
-        return { ...row, quantity_units: quantityUnits(row) };
+        return {
+          ...row,
+          quantity_units: quantityUnits(row),
+          plausibility: plausibilityCheck(row, usualByArticle, articles),
+        };
       });
 
       const returnPositions = extracted.positions.filter((p) => p.is_return).map((p) => ({
@@ -203,7 +209,9 @@ export default function LieferscheinScanner() {
       && (nextDraft.missing_pages || []).length === 0
       && nextDraft.positions.length > 0
       && !!nextDraft.supplier_name
-      && nextDraft.positions.every((p) => p.article_id && p.quantity_packages != null && p.quantity_packages !== 0 && p.match_quality === 'sicher');
+      && nextDraft.positions.every((p) => p.article_id && p.quantity_packages != null && p.quantity_packages !== 0 && p.match_quality === 'sicher')
+      // Unplausible Mengen nie automatisch buchen — Pierre bestätigt vorher.
+      && !nextDraft.positions.some((p) => p.plausibility?.flagged);
 
     if (autoBook && !autoBookedRef.current.has(nextDraft._scan_id)) {
       autoBookedRef.current.add(nextDraft._scan_id);
@@ -244,6 +252,7 @@ export default function LieferscheinScanner() {
           next.shopping_item_id = matchShoppingItem(next, next.article_id, candidates)?.id || '';
         }
         next.quantity_units = quantityUnits(next);
+        next.plausibility = plausibilityCheck(next, usualByArticle, articles);
         return next;
       });
       return { ...prev, positions };

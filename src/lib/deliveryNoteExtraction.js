@@ -1,5 +1,5 @@
 import { base44 } from '@/api/base44Client';
-import { unitCodeFromLegacy } from '@/lib/deliveryNoteUnits';
+import { unitCodeFromLegacy, unitLabel } from '@/lib/deliveryNoteUnits';
 
 export const MAX_PAGES = 10;
 
@@ -62,12 +62,17 @@ Einheiten-Kürzel auf Lieferscheinen: Ka = Kasten, Fa = Fass, Do = Dose, Fl = Fl
 Spalte "Geb." = Stück pro Gebinde → units_per_packaging.
 Spalte "Inh." = Inhalt je Gebinde in Litern bzw. kg und ist KEIN Preis und KEINE Stückzahl → content_amount / content_unit.
 
+Mengen-Regel (wörtlich zu befolgen):
+- Übernimm Menge und Einheit genau so, wie sie in der Mengenspalte stehen. "24,00Do" heißt 24 Dosen → quantity_packages 24, unit_code "Do". "6,00 Fl" heißt 6 Flaschen → 6 / "Fl". "1,00 Ka" heißt 1 Kasten → 1 / "Ka". "2,00 Fa" heißt 2 Fässer → 2 / "Fa".
+- Rechne NIE um und multipliziere NIE: keine Menge × Gebinde, keine Umrechnung in Stück. Die Spalte "Geb." ist reine Information (units_per_packaging) und gehört niemals in quantity_packages.
+- Das Einheiten-Kürzel steht direkt hinter der Menge, auch ohne Leerzeichen ("24,00Do", "18,00 Fl").
+
 Positionen:
 - raw_text: die Bezeichnung genau so, wie sie auf dem Lieferschein steht (inkl. Artikelnummer, Gebindeangabe).
 - article_name: der reine Produktname ohne Mengen-, Gebinde- und Preisangaben.
 - supplier_article_number: die Artikelnummer des Lieferanten aus dieser Zeile (meist 5-stellig, z. B. "38182"). Nicht die Lieferschein-Nummer. Sonst null.
-- quantity_packages: Liefermenge als Zahl in der Einheit der Zeile (z. B. 1.00 bei "1,00 Ka").
-- unit_code: Einheiten-Kürzel der Zeile — genau einer von "Ka", "Fa", "Do", "Fl", "Ba", "St". Wenn kein Kürzel erkennbar ist: "St".
+- quantity_packages: Liefermenge als Zahl, genau wie in der Mengenspalte gedruckt (z. B. 24 bei "24,00Do", 6 bei "6,00 Fl"). Nichts multiplizieren, nichts umrechnen.
+- unit_code: Einheiten-Kürzel der Zeile, das direkt hinter der Menge steht — genau einer von "Ka", "Fa", "Do", "Fl", "Ba", "St". Wenn kein Kürzel erkennbar ist: "St".
 - units_per_packaging: Stück pro Gebinde aus der Spalte "Geb."; wenn dort nichts steht: 1.
 - content_amount: Inhalt je Gebinde als Zahl aus der Spalte "Inh." (z. B. 0.7 bei "0,7 l", 30 bei "30,00"). Sonst null.
 - content_unit: Einheit des Inhalts — einer von "l", "ml", "cl", "g", "kg". Sonst null.
@@ -86,6 +91,12 @@ const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
 const UNIT_ALIASES = { ka: 'Ka', fa: 'Fa', do: 'Do', fl: 'Fl', ba: 'Ba', st: 'St', kg: 'kg' };
 
+/** Einheiten-Kürzel direkt hinter der Menge im Zeilentext ("… 24,00Do" → Do). */
+function unitFromRawText(raw) {
+  const match = String(raw || '').match(/([0-9][0-9.,]*)\s*(Ka|Fa|Do|Fl|Ba|St)\s*$/i);
+  return match ? UNIT_ALIASES[match[2].toLowerCase()] || '' : '';
+}
+
 /** Deterministischer Preis-Filter: Inhaltsangaben dürfen nie als Preis durchgehen. */
 export function sanitizePrice(position) {
   const contentAmount = num(position.content_amount);
@@ -103,7 +114,9 @@ export function sanitizePrice(position) {
 
 function normalizePosition(p, fallbackPage) {
   const legacyUnit = p?.packaging || (p?.unit_code ? '' : p?.unit) || '';
-  const unitCode = UNIT_ALIASES[p?.unit_code] || unitCodeFromLegacy(legacyUnit);
+  const unitCode = UNIT_ALIASES[String(p?.unit_code || '').trim().toLowerCase()]
+    || unitFromRawText(p?.raw_text)
+    || unitCodeFromLegacy(legacyUnit);
   const perPack = num(p?.units_per_packaging) ?? num(p?.unit_size) ?? 1;
   const packages = num(p?.quantity_packages) ?? num(p?.quantity);
   const mapped = {
@@ -113,8 +126,8 @@ function normalizePosition(p, fallbackPage) {
     quantity: packages,
     quantity_packages: packages,
     unit_code: unitCode,
-    quantity_units: null,
-    unit: legacyUnit,
+    quantity_units: packages,
+    unit: unitLabel(unitCode),
     packaging: legacyUnit,
     unit_size: perPack,
     units_per_packaging: perPack,
