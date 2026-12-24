@@ -9,6 +9,7 @@ import { de } from 'date-fns/locale';
 import { DollarSign, CreditCard, Banknote, Receipt, ShoppingBag, Users, Gift, FileText, Pencil, Check, X } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import RevenueBlocksSection from '@/components/dailyanalysis/RevenueBlocksSection';
 
 export default function DayDetailModal({ open, onOpenChange, revenue, tipDistribution, laborCost, staffCount }) {
     const queryClient = useQueryClient();
@@ -229,6 +230,9 @@ export default function DayDetailModal({ open, onOpenChange, revenue, tipDistrib
                         )}
                     </div>
                 </div>
+
+                {/* Blöcke des Tages — rein lesend */}
+                <RevenueBlocksSection date={revenue.date} dayRevenue={revenue.revenue} />
             </DialogContent>
         </Dialog>
     );

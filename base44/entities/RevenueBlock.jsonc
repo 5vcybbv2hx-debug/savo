@@ -1,0 +1,133 @@
+{
+  "name": "RevenueBlock",
+  "type": "object",
+  "properties": {
+    "date": {
+      "type": "string",
+      "format": "date",
+      "description": "Tag, zu dem der Block geh\u00f6rt (YYYY-MM-DD)"
+    },
+    "block": {
+      "type": "string",
+      "enum": [
+        "vormittag",
+        "abend",
+        "nacht"
+      ],
+      "description": "Tagesblock: vormittag, abend oder nacht"
+    },
+    "label": {
+      "type": "string",
+      "description": "Anzeigename des Blocks, z. B. 'Vormittag 10\u201314'"
+    },
+    "revenue": {
+      "type": "number",
+      "description": "Umsatz des Blocks netto Eigenbedarf in Euro"
+    },
+    "revenue_cash": {
+      "type": "number",
+      "description": "Umsatz Bar in Euro"
+    },
+    "revenue_ec": {
+      "type": "number",
+      "description": "Umsatz EC-Karte in Euro"
+    },
+    "revenue_other": {
+      "type": "number",
+      "description": "Umsatz sonstige Zahlart in Euro"
+    },
+    "revenue_tips": {
+      "type": "number",
+      "description": "Trinkgeld des Blocks in Euro"
+    },
+    "vat": {
+      "type": "number",
+      "description": "Umsatzsteuer des Blocks in Euro"
+    },
+    "labor_cost": {
+      "type": "number",
+      "description": "Personalkosten des Blocks in Euro"
+    },
+    "staff_count": {
+      "type": "number",
+      "description": "Anzahl Mitarbeiter im Block"
+    },
+    "registers": {
+      "type": "string",
+      "description": "Welche Kassen/Personen im Block gelaufen sind"
+    },
+    "receipt_url": {
+      "type": "string",
+      "description": "Link zum Beleg des Blocks"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Notiz zum Block"
+    },
+    "sort_order": {
+      "type": "number",
+      "description": "Reihenfolge innerhalb des Tages"
+    }
+  },
+  "required": [
+    "date"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    }
+  }
+}
