@@ -172,6 +172,23 @@ export async function ownerEmployees(base44: any) {
     return (employees || []).filter((e: any) => admins.includes((e.email || '').toLowerCase()));
 }
 
+/**
+ * Fester Empfänger der täglichen Manager-Warnungen: Pierre Hugendubel.
+ * Die vier Warnungen (Minijob-Grenze, Eigenbedarf ohne Beleg, Inventur fällig,
+ * Schicht unbesetzt) gehen ausschließlich an ihn.
+ */
+export const DAILY_OPS_RECIPIENT_ID = '6956ee399bcc60ae02132395';
+export const DAILY_OPS_RECIPIENT_EMAIL = 'info@savo-lounge-club.de';
+
+/** Genau ein Empfänger (Pierre) — per Mitarbeiter-ID, Fallback E-Mail. */
+export async function dailyOpsRecipient(base44: any): Promise<string[]> {
+    const employees = await base44.asServiceRole.entities.Employee.filter({ is_active: true });
+    const list = employees || [];
+    const hit = list.find((e: any) => e.id === DAILY_OPS_RECIPIENT_ID)
+        || list.find((e: any) => (e.email || '').toLowerCase() === DAILY_OPS_RECIPIENT_EMAIL);
+    return [hit?.id || DAILY_OPS_RECIPIENT_ID];
+}
+
 /** Mitarbeiter zu einer User-ID (für "Melder nie benachrichtigen"). */
 export async function employeeForUserId(base44: any, userId?: string | null) {
     if (!userId) return null;

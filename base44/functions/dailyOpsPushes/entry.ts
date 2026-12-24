@@ -1,12 +1,15 @@
 /**
  * dailyOpsPushes — die täglichen Manager-Meldungen in einem Lauf (08:00).
  *
- *   #8  Unbesetzte Schicht in den nächsten 3 Tagen      → canEditShifts
+ *   #8  Unbesetzte Schicht in den nächsten 3 Tagen      → Pierre
  *   #9  Lieferung für heute erwartet                    → canViewSuppliers
- *   #10 Inventur fällig / überfällig                    → canEditInventory
- *   #12 Eigenbedarf ohne Beleg                          → canViewAnalytics
+ *   #10 Inventur fällig / überfällig                    → Pierre
+ *   #12 Eigenbedarf ohne Beleg                          → Pierre
  *   #13 Frist 3 Tage vor Fälligkeit                     → Pierre
  *   #14 Minijob bei 90 % der 603-€-Grenze               → Pierre
+ *
+ * #8, #10, #12 und #14 gehen ausschließlich an Pierre Hugendubel
+ * (Mitarbeiter-ID siehe DAILY_OPS_RECIPIENT_ID) — nicht mehr an alle Manager.
  *
  * Jede Prüfung läuft eigenständig: ein Fehler in einer Meldung stoppt die
  * anderen nicht.
@@ -24,7 +27,7 @@ import {
     pushPeople,
     employeesWithPermission,
     ownerEmployees,
-    employeeForUserId,
+    dailyOpsRecipient,
 } from '../../shared/pushPermissions.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -47,6 +50,8 @@ Deno.serve(async (req) => {
         const db = base44.asServiceRole.entities;
         const today = berlinToday();
         const out: Record<string, unknown> = {};
+        // Einziger Empfänger der vier Manager-Warnungen: Pierre
+        const opsRecipients = await dailyOpsRecipient(base44);
 
         // ── #8 Unbesetzte Schichten (heute + 2 Tage) ─────────────────────────
         try {
@@ -79,10 +84,9 @@ Deno.serve(async (req) => {
             if (gaps.length === 0) {
                 out.unfilled = { sent: 0, skipped: 'all_covered' };
             } else {
-                const targets = await employeesWithPermission(base44, 'canEditShifts');
                 const text = gaps.slice(0, 3).map(g => `${formatDE(g.date)} ${g.type} ${g.have}/${g.need}`).join(' · ')
                     + (gaps.length > 3 ? ` · +${gaps.length - 3} weitere` : '');
-                out.unfilled = await pushPeople(base44, targets.map((t: any) => t.id), {
+                out.unfilled = await pushPeople(base44, opsRecipients, {
                     title: 'Schicht unbesetzt',
                     message: text,
                     route: '/Calendar',
@@ -134,8 +138,7 @@ Deno.serve(async (req) => {
                 const message = lastDate
                     ? `Letzte Inventur: ${formatDE(lastDate)} (${age} Tage her)`
                     : 'Noch keine Inventur erfasst';
-                const targets = await employeesWithPermission(base44, 'canEditInventory');
-                out.inventory = await pushPeople(base44, targets.map((t: any) => t.id), {
+                out.inventory = await pushPeople(base44, opsRecipients, {
                     title: overdue ? 'Inventur überfällig' : 'Inventur fällig',
                     message,
                     route: '/Inventory',
@@ -162,21 +165,14 @@ Deno.serve(async (req) => {
             if (missing.length === 0) {
                 out.ownConsumption = { sent: 0, skipped: 'none' };
             } else {
-                const targets = await employeesWithPermission(base44, 'canViewAnalytics');
-                const skipIds: string[] = [];
-                for (const revenue of missing) {
-                    const melder = await employeeForUserId(base44, revenue.created_by_id);
-                    if (melder) skipIds.push(melder.id);
-                }
                 const total = missing.reduce((sum, r) => sum + Number(r.own_consumption || 0), 0);
                 const label = missing.length === 1 ? formatDE(missing[0].date) : `${missing.length} Tage`;
-                out.ownConsumption = await pushPeople(base44, targets.map((t: any) => t.id), {
+                out.ownConsumption = await pushPeople(base44, opsRecipients, {
                     title: 'Eigenbedarf ohne Beleg',
                     message: `${label}: Eigenbedarf ${euro(total)} ohne Beleg`,
                     route: '/AccountingReceipts',
                     category: 'admin',
                     dedupeMs: DAILY_DEDUPE_MS,
-                    skipIds,
                 });
             }
         } catch (e: any) {
@@ -217,7 +213,6 @@ Deno.serve(async (req) => {
             const month = today.slice(0, 7);
             const employees = await db.Employee.filter({ is_active: true });
             const entries = await db.TimeEntry.filter({ date: { $gte: `${month}-01` } });
-            const owners = await ownerEmployees(base44);
 
             const hits: { name: string; earnings: number }[] = [];
             for (const employee of employees || []) {
@@ -237,7 +232,7 @@ Deno.serve(async (req) => {
                 out.minijob = { sent: 0, skipped: 'none' };
             } else {
                 const list = hits.map(h => `${h.name} ${euro(h.earnings)}`).join(', ');
-                out.minijob = await pushPeople(base44, owners.map((o: any) => o.id), {
+                out.minijob = await pushPeople(base44, opsRecipients, {
                     title: 'Minijob-Grenze',
                     message: `90 % von 603 € erreicht: ${list}`,
                     route: '/MinijobCheck',
