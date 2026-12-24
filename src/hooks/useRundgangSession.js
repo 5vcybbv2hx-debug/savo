@@ -8,8 +8,13 @@ import { getBusinessDay } from '@/lib/businessDay';
 
 /**
  * Protokoll eines Rundgang-Geschäftstags (05:00–05:00).
- * Genau ein RundgangSession-Datensatz pro Geschäftstag: er wird beim Start des
- * Rundgangs angelegt und beim Abschluss auf is_completed=true gesetzt.
+ *
+ * Pro Tag sind mehrere Runden möglich: jede Runde ist ein eigener
+ * RundgangSession-Datensatz. Abgeschlossene Runden bleiben als Historie stehen —
+ * es wird nie etwas gelöscht.
+ *
+ * Die laufende Runde ist die OFFENE Sitzung des Tages (is_completed = false).
+ * Gibt es keine offene, wird eine neue angelegt (gleiches Schema, started_at neu).
  *
  * Die Abfrage liest nur — angelegt wird über ensureSession(). So kann kein
  * zwischengespeicherter Lese-Wert (z. B. aus der Kellerliste) das Anlegen
@@ -20,14 +25,33 @@ export function useRundgangSession(slotsTotal = 0) {
     const qc = useQueryClient();
     const { employeeId } = usePermissions();
 
-    const { data: session, isLoading } = useQuery({
+    const { data, isLoading } = useQuery({
         queryKey: QK.rundgangSessionToday(businessDay),
         queryFn: async () => {
-            const page = await base44.entities.RundgangSession.filter({ date: businessDay }, { limit: 1 });
-            return page?.items?.[0] || null;
+            const page = await base44.entities.RundgangSession.filter(
+                { date: businessDay },
+                { sort: 'started_at', limit: 100 }
+            );
+            const all = page?.items || [];
+            // Laufende Runde = jüngste noch offene Sitzung des Tages
+            const open = [...all].reverse().find(s => s.is_completed !== true) || null;
+            return { all, open };
         },
         staleTime: STALE.FAST,
     });
+
+    const rounds = data?.all || [];
+    const session = data?.open || null;
+
+    // Laufende Runde als Nummer (1 = erste Runde des Tages)
+    const openIndex = session ? rounds.findIndex(s => s.id === session.id) : -1;
+    const roundNumber = openIndex >= 0 ? openIndex + 1 : rounds.length + 1;
+
+    // Abgeschlossene Runden des Tages (Historie) — für die dezente Kopfzeile
+    const completedRounds = rounds
+        .map((s, i) => ({ id: s.id, round: i + 1, completed_at: s.completed_at || null, is_completed: s.is_completed === true }))
+        .filter(s => s.is_completed);
+    const lastCompletedRound = completedRounds.length ? completedRounds[completedRounds.length - 1] : null;
 
     const sessionRef = useRef(null);
     const ensureRef = useRef(null);
@@ -39,14 +63,17 @@ export function useRundgangSession(slotsTotal = 0) {
         qc.invalidateQueries({ queryKey: QK.rundgangSessions(14) });
     }, [qc, businessDay]);
 
-    // Session des Geschäftstags anlegen, falls sie fehlt — idempotent,
-    // auch wenn mehrere Aufrufe gleichzeitig starten.
+    // Offene Sitzung des Tages holen — fehlt sie, eine neue Runde anlegen.
+    // Idempotent, auch wenn mehrere Aufrufe gleichzeitig starten.
     const ensureSession = useCallback(async () => {
         if (sessionRef.current?.id) return sessionRef.current;
         if (ensureRef.current) return ensureRef.current;
 
         const promise = (async () => {
-            const page = await base44.entities.RundgangSession.filter({ date: businessDay }, { limit: 1 });
+            const page = await base44.entities.RundgangSession.filter(
+                { date: businessDay, is_completed: false },
+                { sort: '-started_at', limit: 1 }
+            );
             const existing = page?.items?.[0];
             if (existing) {
                 sessionRef.current = existing;
@@ -80,7 +107,7 @@ export function useRundgangSession(slotsTotal = 0) {
         }
     }, [businessDay, employeeId, slotsTotal, invalidate]);
 
-    // Session beim Start des Rundgangs anlegen
+    // Laufende Runde beim Start des Rundgangs sicherstellen
     useEffect(() => { ensureSession().catch(() => {}); }, [ensureSession]);
 
     // Fächer-Anzahl nachziehen, sobald die Lagerstruktur geladen ist
@@ -93,22 +120,23 @@ export function useRundgangSession(slotsTotal = 0) {
             .catch(() => {});
     }, [session?.id, session?.slots_total, slotsTotal, invalidate]);
 
-    const countedRef = useRef(new Set());   // Slot-IDs, die heute schon gezählt wurden
+    const countedRef = useRef(new Set());   // Slot-IDs, die in dieser Runde gezählt wurden
     const statsRef = useRef(null);          // { changed, areas } — lokal fortgeschrieben
+    const notesRef = useRef(null);          // Bemerkungen je assignment_id — lokal fortgeschrieben
+    const sessionIdRef = useRef(null);
 
+    // Beim Wechsel der Runde alle lokalen Merklisten auf die neue Sitzung setzen —
+    // sonst würde die alte Runde die neue Runde "vorbelegen".
     useEffect(() => {
-        if (!session) return;
-        // Merkliste lebt in der Session selbst: nach Neuladen wird nicht doppelt gezählt.
-        if (Array.isArray(session.counted_slots) && session.counted_slots.length) {
-            countedRef.current = new Set(session.counted_slots);
-        }
-        if (!statsRef.current) {
-            statsRef.current = {
-                changed: session.slots_changed ?? 0,
-                areas: session.areas_touched ?? [],
-            };
-        }
-    }, [session]);
+        const id = session?.id || null;
+        if (sessionIdRef.current === id) return;
+        sessionIdRef.current = id;
+        countedRef.current = new Set(Array.isArray(session?.counted_slots) ? session.counted_slots : []);
+        statsRef.current = session
+            ? { changed: session.slots_changed ?? 0, areas: session.areas_touched ?? [] }
+            : null;
+        notesRef.current = null;
+    }, [session?.id]);
 
     const recordSlotChange = async (slotId, areaName) => {
         if (!slotId || countedRef.current.has(slotId)) return;
@@ -136,10 +164,8 @@ export function useRundgangSession(slotsTotal = 0) {
     };
 
     // Optionale Bemerkung je Fach (Schlüssel = assignment_id). Sie liegt als JSON
-    // im notes-Feld der Session — damit hängt sie am Fach und am Tag und ist im
-    // Tagesprotokoll wieder lesbar. Nie Pflicht, blockiert nie das Abschließen.
-    const notesRef = useRef(null);          // Bemerkungen je assignment_id — lokal fortgeschrieben
-
+    // im notes-Feld der Sitzung — damit hängt sie am Fach und an der Runde und ist
+    // im Tagesprotokoll wieder lesbar. Nie Pflicht, blockiert nie das Abschließen.
     const saveSlotNotes = async (assignmentIds = [], note = '') => {
         if (!assignmentIds.length) return;
         try {
@@ -164,6 +190,9 @@ export function useRundgangSession(slotsTotal = 0) {
         } catch {}
     };
 
+    // Runde abschließen: offene Sitzung auf is_completed setzen und danach
+    // sofort eine neue Runde anlegen, damit der Kopf wieder "Rundgang abschließen"
+    // anbietet und die nächste Runde mit 0/… startet.
     const completeSession = async () => {
         const current = await ensureSession();
         if (!current?.id) return;
@@ -171,8 +200,24 @@ export function useRundgangSession(slotsTotal = 0) {
             is_completed: true,
             completed_at: new Date().toISOString(),
         });
+
+        sessionRef.current = null;
+        sessionIdRef.current = null;
+        countedRef.current = new Set();
+        statsRef.current = null;
+        notesRef.current = null;
+
         invalidate();
+        await ensureSession().catch(() => {});
     };
 
-    return { session, isLoading, recordSlotChange, completeSession, saveSlotNotes };
+    return {
+        session,
+        roundNumber,
+        lastCompletedRound,
+        isLoading,
+        recordSlotChange,
+        completeSession,
+        saveSlotNotes,
+    };
 }

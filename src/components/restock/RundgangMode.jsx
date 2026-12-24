@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useEffect } from 'react';
+import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { STALE } from '@/lib/queryUtils';
@@ -201,7 +201,7 @@ export default function RundgangMode({ restockItems, articles, createMutation, u
     }, [restockAreas, furnitureByArea, slotsByFurniture, assignmentsBySlot]);
 
     // ── Rundgang-Protokoll (rein additiv) ──────────────────────────────────────
-    const { session, recordSlotChange, completeSession, saveSlotNotes } = useRundgangSession(flatSlots.length);
+    const { session, roundNumber, lastCompletedRound, recordSlotChange, completeSession, saveSlotNotes } = useRundgangSession(flatSlots.length);
 
     // ── Bemerkungen des Tages (je Fach, aus dem Protokoll der Session) ─────────
     const sessionNotes = useMemo(() => {
@@ -227,14 +227,41 @@ export default function RundgangMode({ restockItems, articles, createMutation, u
     const rundgangFlow = useFrictionFlow('rundgang', { enabled: isKellerRundgang });
 
     // ── Fortschritts-Logik ─────────────────────────────────────────────────────
-    // Erledigt ist ein Fach ausschließlich, wenn es in counted_slots steht.
-    // RestockItems (Kellerliste, "zu wenig"-Meldungen) entscheiden NICHT mehr darüber.
-    const countedSlots = useMemo(() => new Set(session?.counted_slots || []), [session?.counted_slots]);
+    // Erledigt zählt nur, was in der LAUFENDEN Runde erfasst wurde. Maßgeblich ist
+    // der Startzeitpunkt der offenen Sitzung: ein RestockItem gehört zu dieser Runde,
+    // wenn es danach angelegt wurde — oder wenn sein Fach in dieser Runde neu erfasst
+    // wurde (zweite Runde aktualisiert das Item der ersten). Positionen aus früheren
+    // Runden desselben Tages setzen den Fortschritt nicht mehr auf grün.
+    const roundStart = session?.started_at ? new Date(session.started_at).getTime() : null;
+    const countedThisRound = useMemo(() => new Set(session?.counted_slots || []), [session?.counted_slots]);
 
-    const isSlotDone = (slotId) => {
-        if (!(assignmentsBySlot[slotId] || []).length) return false;
-        return countedSlots.has(slotId);
-    };
+    const roundItems = useMemo(() => {
+        if (!roundStart) return [];
+        return restockItems.filter(item => {
+            const created = item.created_date ? new Date(item.created_date).getTime() : 0;
+            if (created >= roundStart) return true;
+            // Ein schon vorhandenes Item zählt mit, wenn sein Fach in dieser Runde
+            // neu erfasst wurde (zweite Runde aktualisiert das Item von vorher).
+            return item.storage_slot_id ? countedThisRound.has(item.storage_slot_id) : false;
+        });
+    }, [restockItems, roundStart, countedThisRound]);
+
+    const roundItemsByAssignment = useMemo(() => {
+        const map = {};
+        roundItems.forEach(item => {
+            if (!item.assignment_id) return;
+            if (!map[item.assignment_id]) map[item.assignment_id] = [];
+            map[item.assignment_id].push(item);
+        });
+        return map;
+    }, [roundItems]);
+
+    // Ein Fach gilt als erledigt, wenn für ALLE Assignments ein Item dieser Runde existiert.
+    const isSlotDone = useCallback((slotId) => {
+        const slotAssignments = assignmentsBySlot[slotId] || [];
+        if (!slotAssignments.length) return false;
+        return slotAssignments.every(a => (roundItemsByAssignment[a.id] || []).length > 0);
+    }, [assignmentsBySlot, roundItemsByAssignment]);
 
     const overallProgress = useMemo(() => {
         let total = 0, done = 0;
@@ -244,12 +271,12 @@ export default function RundgangMode({ restockItems, articles, createMutation, u
                     .filter(s => (assignmentsBySlot[s.id] || []).length > 0)
                     .forEach(slot => {
                         total++;
-                        if (countedSlots.has(slot.id)) done++;
+                        if (isSlotDone(slot.id)) done++;
                     });
             });
         });
         return { total, done };
-    }, [restockAreas, furnitureByArea, slotsByFurniture, assignmentsBySlot, countedSlots]);
+    }, [restockAreas, furnitureByArea, slotsByFurniture, assignmentsBySlot, isSlotDone]);
 
     const handleCompleteRundgang = async () => {
         rundgangFlow.click();
@@ -263,6 +290,8 @@ export default function RundgangMode({ restockItems, articles, createMutation, u
     // ── Automatischer Abschluss: genau einmal pro Tag, sobald alles gezählt ist ─
     // Der Ref verhindert eine Schleife, wenn die Query nach dem Schreiben neu lädt.
     const autoCompletedRef = useRef(false);
+    // Neue Runde → automatischer Abschluss darf wieder greifen
+    useEffect(() => { autoCompletedRef.current = false; }, [session?.id]);
     useEffect(() => {
         if (!allDone || !session || session.is_completed === true || autoCompletedRef.current) return;
         autoCompletedRef.current = true;
@@ -445,9 +474,16 @@ export default function RundgangMode({ restockItems, articles, createMutation, u
             {/* Fortschrittsbalken */}
             <div className="sticky top-0 z-20 bg-background/90 backdrop-blur-sm border-b border-border/40 px-1 py-2">
                 <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <span className="text-xs font-semibold text-muted-foreground">
-                        {overallProgress.done}/{overallProgress.total} Fächer geprüft
-                    </span>
+                    <div className="min-w-0">
+                        <span className="text-xs font-semibold text-muted-foreground">
+                            Rundgang {roundNumber} · {overallProgress.done}/{overallProgress.total} Fächer geprüft
+                        </span>
+                        {lastCompletedRound?.completed_at && (
+                            <p className="text-[10px] text-muted-foreground/70 leading-tight">
+                                {lastCompletedRound.round}. Runde {format(new Date(lastCompletedRound.completed_at), 'HH:mm')} abgeschlossen
+                            </p>
+                        )}
+                    </div>
                     <div className="flex items-center gap-2 shrink-0">
                         {allDone && (
                             <span className="text-xs font-bold text-status-ok dark:text-status-ok">
@@ -544,7 +580,7 @@ export default function RundgangMode({ restockItems, articles, createMutation, u
                                                         furniture={fur}
                                                         slots={furSlots}
                                                         assignments={assignments}
-                                                        restockItems={restockItems}
+                                                        restockItems={roundItems}
                                                         activeSlotId={null}
                                                         onSlotTap={handleSlotTap}
                                                         readOnly={false}
