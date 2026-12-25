@@ -1,0 +1,142 @@
+{
+  "name": "CashPouch",
+  "type": "object",
+  "properties": {
+    "date": {
+      "type": "string",
+      "format": "date",
+      "description": "Gesch\u00e4ftstag, zu dem die Abrechnung geh\u00f6rt (YYYY-MM-DD)"
+    },
+    "employee_id": {
+      "type": "string",
+      "description": "Employee-ID der Person, die die Kasse hatte"
+    },
+    "employee_name": {
+      "type": "string",
+      "description": "Name der Person (Anzeige)"
+    },
+    "register_label": {
+      "type": "string",
+      "description": "Kasse / Doc, z. B. '1855021334 \u00b7 Doc 54'"
+    },
+    "bar_revenue": {
+      "type": "number",
+      "description": "Bar-Umsatz dieser Kasse in Euro"
+    },
+    "wage_exact": {
+      "type": "number",
+      "description": "Lohn exakt: Stunden \u00d7 Stundensatz in Euro"
+    },
+    "wage_paid": {
+      "type": "number",
+      "description": "Bar ausgezahlter Lohn, auf den n\u00e4chsten 5 \u20ac aufgerundet (\u00fcberschreibbar)"
+    },
+    "float_amount": {
+      "type": "number",
+      "default": 173,
+      "description": "Wechselgeld-Sockel des Beutels in Euro (Standard 173)"
+    },
+    "soll": {
+      "type": "number",
+      "description": "Soll = float_amount + bar_revenue \u2212 wage_paid"
+    },
+    "n50": {
+      "type": "number",
+      "description": "Anzahl 50-\u20ac-Scheine"
+    },
+    "n20": {
+      "type": "number",
+      "description": "Anzahl 20-\u20ac-Scheine"
+    },
+    "n10": {
+      "type": "number",
+      "description": "Anzahl 10-\u20ac-Scheine"
+    },
+    "n5": {
+      "type": "number",
+      "description": "Anzahl 5-\u20ac-Scheine"
+    },
+    "ist": {
+      "type": "number",
+      "description": "Ist in Euro \u2014 nur Scheine, M\u00fcnzen werden nicht gez\u00e4hlt"
+    },
+    "diff": {
+      "type": "number",
+      "description": "Differenz: ist \u2212 soll (positiv = \u00dcberschuss/Bar-Trinkgeld)"
+    },
+    "note": {
+      "type": "string",
+      "description": "Notiz zur Abrechnung"
+    },
+    "is_counted": {
+      "type": "boolean",
+      "default": false,
+      "description": "true = Ist wurde gez\u00e4hlt; ungez\u00e4hlte Zeilen z\u00e4hlen nicht in die Summen"
+    },
+    "created_by": {
+      "type": "string",
+      "description": "Wer die Abrechnung erfasst hat"
+    }
+  },
+  "required": [
+    "date"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    }
+  }
+}

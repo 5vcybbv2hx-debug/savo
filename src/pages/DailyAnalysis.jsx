@@ -17,6 +17,7 @@ import PDFUploadModal from '@/components/dailyanalysis/PDFUploadModal.jsx';
 import PosUmsatzVorbelegungCard from '@/components/dailyanalysis/PosUmsatzVorbelegungCard.jsx';
 import VoucherPayoutHint from '@/components/dailyanalysis/VoucherPayoutHint.jsx';
 import CashBagCountCard from '@/components/dailyanalysis/CashBagCountCard.jsx';
+import CashPouchSection from '@/components/dailyanalysis/CashPouchSection.jsx';
 import BestellberichtImport from '@/components/dailyanalysis/BestellberichtImport.jsx';
 import StaffDrinkInvoiceCard from '@/components/dailyanalysis/StaffDrinkInvoiceCard.jsx';
 import TipCalculator from '@/components/dailyanalysis/TipCalculator.jsx';
@@ -919,6 +920,13 @@ export default function DailyAnalysis() {
                     cashRevenue={todayRevenue?.revenue_cash || 0}
                 />
             )}
+
+            {/* Geldbeutel-Abrechnung je Person — Scheine zählen, Soll/Ist, Differenz */}
+            <CashPouchSection
+                key={`pouch-${selectedDate}`}
+                date={selectedDate}
+                cashRevenue={todayRevenue?.revenue_cash || 0}
+            />
 
             {/* Bar minus Personnel */}
             {revenue > 0 && (
