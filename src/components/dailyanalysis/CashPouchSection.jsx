@@ -227,23 +227,30 @@ export default function CashPouchSection({ date, cashRevenue = 0 }) {
                         <Wallet className="w-4 h-4 text-primary shrink-0" />
                         <p className="text-sm font-semibold text-foreground">Geldbeutel</p>
                     </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                        <Button size="sm" variant="outline" className="h-9 gap-1.5" onClick={addRow}>
-                            <Plus className="w-3.5 h-3.5" /> Person
-                        </Button>
-                        <Button size="sm" variant="outline" className="h-9 gap-1.5" onClick={copyText} disabled={drafts.length === 0}>
-                            <ClipboardCopy className="w-3.5 h-3.5" /> Als Text
-                        </Button>
-                        <Button
-                            size="sm"
-                            className="h-9 gap-1.5"
-                            onClick={save}
-                            disabled={saving || drafts.length === 0}
-                        >
-                            {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-                            Speichern
-                        </Button>
-                    </div>
+                    <Button
+                        size="sm"
+                        className="h-9 gap-1.5 shrink-0"
+                        onClick={save}
+                        disabled={saving || drafts.length === 0}
+                    >
+                        {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                        Speichern
+                    </Button>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                    <Button size="sm" variant="outline" className="h-9 gap-1.5 flex-1 min-w-0" onClick={addRow}>
+                        <Plus className="w-3.5 h-3.5 shrink-0" /> <span className="truncate">Person</span>
+                    </Button>
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-9 gap-1.5 flex-1 min-w-0"
+                        onClick={copyText}
+                        disabled={drafts.length === 0}
+                    >
+                        <ClipboardCopy className="w-3.5 h-3.5 shrink-0" /> <span className="truncate">Abrechnung als Text</span>
+                    </Button>
                 </div>
 
                 <p className="text-[11px] text-muted-foreground">
