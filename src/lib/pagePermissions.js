@@ -69,7 +69,8 @@ export const PAGE_PERMISSIONS = {
     // ── Analytik ───────────────────────────────────────────────────────────────
     DailyAnalysis:           'canViewAnalytics',
     RevenueHistory:          'isManager',
-    Vouchers:                'canRedeemVouchers',
+    // Übersicht (Manager/Vollzeit) oder Einlöse-Ansicht (alle mit Einlöse-Recht)
+    Vouchers:                ['canViewVouchers', 'canRedeemVouchers'],
     Reports:                 'canViewAnalytics',
     LazyReports:             'canViewAnalytics',
     SalesAnalysis:           'canViewAnalytics',

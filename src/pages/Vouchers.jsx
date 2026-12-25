@@ -75,6 +75,9 @@ const FILTERS = [
 export default function Vouchers() {
     const queryClient = useQueryClient();
     const permissions = usePermissions();
+    // Übersicht (Bestand, KPIs, Historie): Manager, Admin und Vollzeit.
+    // Alle anderen Rollen sehen weiterhin nur die Einlöse-Ansicht.
+    const canViewOverview = permissions.isManager || permissions.isAdmin || permissions.employeeRole === 'Vollzeit';
     const [receiptVoucher, setReceiptVoucher] = useState(null);   // 80mm-Beleg
     const [print62, setPrint62] = useState(null);                 // 62mm: { voucher } oder { batch: true }
     const navigate = useNavigate();
@@ -222,7 +225,7 @@ export default function Vouchers() {
         if (!wantsScan) return;
 
         // Team-Ansicht: deren Scan-Einstieg reagiert auf ?scan=1
-        if (!permissions.isManager) {
+        if (!canViewOverview) {
             if (searchParams.get('redeem') === '1') {
                 const next = new URLSearchParams(searchParams);
                 next.delete('redeem');
@@ -240,7 +243,7 @@ export default function Vouchers() {
         next.delete('redeem');
         next.delete('scan');
         setSearchParams(next, { replace: true });
-    }, [searchParams, permissions.isLoading, permissions.isManager, isLoading, setSearchParams]);
+    }, [searchParams, permissions.isLoading, canViewOverview, isLoading, setSearchParams]);
 
     /**
      * Scan-Inhalt auswerten: URL mit nr/t oder reine Nummer.
@@ -282,8 +285,8 @@ export default function Vouchers() {
         );
     }
 
-    // Nicht-Manager (Aushilfe, Barkeeper, Vollzeit, Orga): nur Einlöse-Ansicht
-    if (!permissions.isManager) {
+    // Alle anderen Rollen (Aushilfe, Barkeeper, Orga): nur Einlöse-Ansicht
+    if (!canViewOverview) {
         if (!permissions.canRedeemVouchers) {
             return <PermissionDenied message="Du hast keine Berechtigung, Gutscheine einzulösen." />;
         }
@@ -326,12 +329,12 @@ export default function Vouchers() {
             <PageHeader
                 title="Gutscheine"
                 subtitle={`${vouchers.length} Gutscheine · ${kpis.openCount} offen`}
-                action={
+                action={permissions.isManager ? (
                     <Button size="sm" onClick={() => setShowCreate(true)}>
                         <Plus className="w-4 h-4 mr-1.5" />
                         Neuer Gutschein
                     </Button>
-                }
+                ) : undefined}
                 menu={[
                     { label: 'Gutschein drucken', icon: Printer, onClick: () => setPrint62({ batch: true }) },
                 ]}

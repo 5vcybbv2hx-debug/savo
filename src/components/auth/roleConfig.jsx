@@ -135,6 +135,9 @@ export const PERMISSION_MATRIX = {
     // ── Aushilfen-Aktionen ────────────────────────────────────────────────────
     // Einzelaktionen, die pro Mitarbeiter in Employee.permissions gesetzt werden
     // (true/false). Default = bisheriges Verhalten, damit nichts wegfällt.
+    // Gutschein-Übersicht (Bestand, KPIs, Historie): Manager + Vollzeit (+ Admin).
+    // Einlösen regelt canRedeemVouchers, Erstatten/Auszahlen canRefundVouchers.
+    canViewVouchers:             { roles: [M.MANAGER, M.VOLLZEIT],                          terminal: false },
     canRedeemVouchers:           { roles: [M.MANAGER, M.VOLLZEIT, M.BARKEEPER, M.AUSHILFE, M.ORGA], action: true, terminal: false },
     canRefundVouchers:           { roles: [M.MANAGER],                                       action: true, terminal: false },
     canReportIncident:           { roles: [M.MANAGER, M.VOLLZEIT, M.BARKEEPER, M.AUSHILFE, M.ORGA], action: true, terminal: false },
