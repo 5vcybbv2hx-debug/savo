@@ -7,13 +7,16 @@ import { CheckCircle2, Circle, ClipboardList, Loader2, CheckCheck } from 'lucide
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import { isTaskDueToday, todayStr } from '@/lib/cleaningSchedule';
+import { isTaskDueToday } from '@/lib/cleaningSchedule';
+import { useActiveCleaningNight } from '@/hooks/useActiveCleaningNight';
 
 export default function CleaningChecklist() {
     const params = new URLSearchParams(window.location.search);
     const area = params.get('area') || '';
 
     const queryClient = useQueryClient();
+    // Aktiver Putz-Abend: bleibt beim Vortag, solange jemand eingestempelt ist.
+    const nightDate = useActiveCleaningNight();
 
     const { data: currentUser } = useQuery({
         queryKey: ['user'],
@@ -66,7 +69,7 @@ export default function CleaningChecklist() {
     }, [queryClient, area]);
 
     // Nur heute fällige Aufgaben (Wochentag + KW-Parität) — nichts Dauerhaft-Offenes
-    const tasks = allTasks.filter(t => isTaskDueToday(t, todayStr()));
+    const tasks = allTasks.filter(t => isTaskDueToday(t, nightDate));
     const activeTasks = tasks.filter(t => !t.is_completed);
     const doneTasks = tasks.filter(t => t.is_completed);
     const allDone = tasks.length > 0 && activeTasks.length === 0;
@@ -79,7 +82,7 @@ export default function CleaningChecklist() {
                 is_completed: nowDone,
                 completed_by: nowDone ? (currentUser?.full_name || currentUser?.email || 'Unbekannt') : null,
                 completed_at: nowDone ? new Date().toISOString() : null,
-                last_reset: nowDone ? new Date().toISOString().split('T')[0] : task.last_reset
+                last_reset: nowDone ? nightDate : task.last_reset
             }
         });
     };

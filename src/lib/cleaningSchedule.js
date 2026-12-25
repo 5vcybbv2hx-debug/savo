@@ -74,9 +74,29 @@ export function todayStr() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-/** Zu welchem Abend gehört "jetzt"? Vor 05:00 noch zum Abend davor. */
-export function currentNightDate(date = new Date()) {
-  if (date.getHours() < NIGHT_START_HOUR) {
+/**
+ * Läuft die Nachtschicht noch? Solange jemand eingestempelt ist, dessen Schicht
+ * vor der heutigen 05:00-Grenze begann, bleibt der Abend davor der aktive Abend —
+ * auch nach 05:00. Eine Schicht, die erst am Abend startet, zählt nicht.
+ */
+export function keepsPreviousNight(openClockEntries, date = new Date()) {
+  if (!Array.isArray(openClockEntries) || openClockEntries.length === 0) return false;
+  const boundary = new Date(date);
+  boundary.setHours(NIGHT_START_HOUR, 0, 0, 0);
+  return openClockEntries.some((entry) => {
+    if (!entry?.clock_in || entry.clock_out) return false;
+    const start = new Date(entry.clock_in);
+    return !Number.isNaN(start.getTime()) && start < boundary;
+  });
+}
+
+/**
+ * Zu welchem Abend gehört "jetzt"?
+ * Vor 05:00 noch zum Abend davor — und nach 05:00 so lange, wie noch jemand
+ * von der laufenden Nachtschicht eingestempelt ist (nightShiftRunning).
+ */
+export function currentNightDate(date = new Date(), nightShiftRunning = false) {
+  if (date.getHours() < NIGHT_START_HOUR || nightShiftRunning) {
     const d = new Date(date.getTime() - 86400000);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }

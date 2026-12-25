@@ -26,7 +26,8 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import AreasManager from '@/components/cleaning/AreasManager';
 import OpenTasksToday from '@/components/cleaning/OpenTasksToday';
-import { currentNightDate, nextDay, isCompletedInNight, isDemandNight, isTaskDueToday, shiftDays, todayStr } from '@/lib/cleaningSchedule';
+import { nextDay, isCompletedInNight, isDemandNight, isTaskDueToday, shiftDays } from '@/lib/cleaningSchedule';
+import { useActiveCleaningNight } from '@/hooks/useActiveCleaningNight';
 import WeekdayTasksSection from '@/components/cleaning/WeekdayTasksSection';
 import { usePermissions } from '@/components/auth/usePermissions';
 import { getUserDisplayName } from '@/lib/userDisplayName';
@@ -93,7 +94,7 @@ export default function Cleaning() {
         staleTime: STALE.SLOW,
     });
     // Laufende Nachtschicht (05:00–05:00) und ihre Einstufung als Bedarfsnacht
-    const nightDate = currentNightDate();
+    const nightDate = useActiveCleaningNight();
     const nightNextDay = nextDay(nightDate);
     const { data: nightCalendar = [] } = useQuery({
         queryKey: ['business-calendar-night', nightDate],
@@ -107,7 +108,9 @@ export default function Cleaning() {
 
     // Fälligkeit: wöchentliche Aufgaben nur an ihrem Wochentag, bei
     // biweekly_pattern zusätzlich nur in ihrer KW-Parität (_1 ungerade, _2 gerade).
-    const today = todayStr();
+    // Fälligkeit, Fortschritt und Haken beziehen sich auf den aktiven Abend,
+    // nicht auf das Kalenderdatum.
+    const today = nightDate;
     const tasks = allTasks.filter(t => isTaskDueToday(t, today));
 
     // Wochentagsaufgaben erscheinen in einem eigenen Block — mit Hinweis,
@@ -325,7 +328,7 @@ export default function Cleaning() {
 
                 <PageHeader
                     title="Putzliste"
-                    subtitle={format(new Date(), "EEEE, d. MMMM", { locale: de })}
+                    subtitle={format(new Date(`${nightDate}T12:00:00`), "EEEE, d. MMMM", { locale: de })}
                     menu={(permissions.isManager || permissions.isAdmin) ? [
                         { label: 'Aufgabe anlegen', icon: Plus, onClick: () => setModalOpen(true) },
                         { label: 'Bereiche verwalten', icon: Settings, onClick: () => setAreasOpen(true) },
