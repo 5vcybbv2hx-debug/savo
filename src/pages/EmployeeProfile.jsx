@@ -13,6 +13,7 @@ import EmployeePersonalFormExport from '@/components/employees/EmployeePersonalF
 import RVBefreiungExport from '@/components/employees/RVBefreiungExport';
 import DocumentManager from '@/components/employees/DocumentManager';
 import { Button } from '@/components/ui/button';
+import WheelDatePicker from '@/components/ui/WheelDatePicker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card } from '@/components/ui/card';
@@ -564,7 +565,13 @@ export default function EmployeeProfile() {
             <Section title="Persönliche Daten">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Field label="Geburtstag">
-                  <Input type="date" value={form.birthday} onChange={e => set('birthday', e.target.value)} disabled={!canEdit} />
+                  <WheelDatePicker
+                    value={form.birthday}
+                    onChange={(iso) => set('birthday', iso)}
+                    minYear={1900}
+                    maxYear={new Date().getFullYear()}
+                    disabled={!canEdit}
+                  />
                 </Field>
                 <Field label="Geburtsname">
                   <Input value={form.birth_name} onChange={e => set('birth_name', e.target.value)} disabled={!canEdit} />
@@ -576,7 +583,13 @@ export default function EmployeeProfile() {
                   <Input value={form.nationality} onChange={e => set('nationality', e.target.value)} disabled={!canEdit} />
                 </Field>
                 <Field label="Eintrittsdatum">
-                  <Input type="date" value={form.entry_date} onChange={e => set('entry_date', e.target.value)} disabled={!permissions.isManager} />
+                  <WheelDatePicker
+                    value={form.entry_date}
+                    onChange={(iso) => set('entry_date', iso)}
+                    minYear={2000}
+                    maxYear={new Date().getFullYear() + 2}
+                    disabled={!permissions.isManager}
+                  />
                 </Field>
               </div>
             </Section>
