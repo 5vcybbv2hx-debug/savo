@@ -160,6 +160,12 @@ export default function TeamMonthView() {
         queryFn:  () => base44.entities.Event.list('-date', 200),
         staleTime: STALE.MEDIUM,
     });
+    // Teamsitzungstermine — Sondereintrag im Monatskalender
+    const { data: teamMeetings = [] } = useQuery({
+        queryKey: ['team-meetings'],
+        queryFn:  () => base44.entities.TeamMeetingSchedule.list('date', 100),
+        staleTime: STALE.MEDIUM,
+    });
     const { data: reservations = [] } = useQuery({
         queryKey: ['reservations'],
         queryFn:  () => base44.entities.Reservation.filter({ is_archived: false }),
@@ -224,6 +230,7 @@ export default function TeamMonthView() {
                 holidays={holidays}
                 employees={employees}
                 maintenanceTasks={maintenanceTasks}
+                teamMeetings={teamMeetings}
                 events={events}
                 reservations={reservations}
                 onEventClick={handleEventClick}

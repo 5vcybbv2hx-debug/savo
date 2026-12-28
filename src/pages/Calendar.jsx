@@ -119,6 +119,13 @@ export default function Calendar() {
         staleTime: STALE.MEDIUM,
     });
 
+    // Teamsitzungstermine — Sondereintrag im Kalender (zählt nicht als Schicht)
+    const { data: teamMeetings = [] } = useQuery({
+        queryKey: ['team-meetings'],
+        queryFn: () => base44.entities.TeamMeetingSchedule.list('date', 100),
+        staleTime: STALE.MEDIUM,
+    });
+
     const { data: provisionalRequests = [] } = useQuery({
         queryKey: ['provisional-shift-requests'],
         queryFn: () => base44.entities.ProvisionalShiftRequest.list('-date', 200),
@@ -445,6 +452,7 @@ export default function Calendar() {
                             <MobileWeekView
                                 shifts={shifts}
                                 employees={employees}
+                                teamMeetings={teamMeetings}
                                 isLoading={shiftsLoading}
                                 onAddShift={handleAddShift}
                                 onSelectShift={handleSelectShift}
@@ -537,6 +545,7 @@ export default function Calendar() {
                     <ShiftCalendar
                         shifts={filteredShifts}
                         allShifts={shifts}
+                        teamMeetings={teamMeetings}
                         employees={employees}
                         requirements={requirements}
                         vacationRequests={vacationRequests}

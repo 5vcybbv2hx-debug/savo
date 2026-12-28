@@ -166,6 +166,12 @@ function ScheduleCard({ schedule, rsvpData, currentEmployee, onRsvp, isManager, 
                         🕐 {schedule.time} Uhr
                         {schedule.location && <> · 📍 {schedule.location}</>}
                     </p>
+                    {/* Kein stilles Fehlen der Buttons: ohne Zuordnung gibt es einen Hinweis */}
+                    {!currentEmployee && (
+                        <p className="text-[11px] text-status-warn mt-1.5 leading-snug">
+                            Kein Mitarbeiterkonto verknüpft — bitte bei Pierre melden.
+                        </p>
+                    )}
                     {/* RSVP Zähler — klickbar für Detailansicht */}
                     {(zusagen.length > 0 || absagen.length > 0) && (
                         <button
@@ -311,7 +317,16 @@ export default function TeamMeeting() {
         staleTime: 120_000,
     });
 
-    const currentEmployee = employees.find(e => e.email === currentUser?.email);
+    // Mitarbeiter-Zuordnung robust: erst verknüpfte user_id, dann E-Mail
+    // getrimmt und ohne Groß-/Kleinschreibung.
+    const currentEmployee = useMemo(() => {
+        if (!currentUser || employees.length === 0) return null;
+        const email = (currentUser.email || '').trim().toLowerCase();
+        return employees.find(e => e.user_id && e.user_id === currentUser.id)
+            || employees.find(e => (e.email || '').trim().toLowerCase() === email)
+            || null;
+    }, [employees, currentUser]);
+
     const currentSchedule = schedules[0] || null;
 
     // Themen sind privat: nur die eigene Person + Manager sehen ein Thema.
@@ -368,8 +383,12 @@ export default function TeamMeeting() {
 
     const rsvpMutation = useMutation({
         mutationFn: async (status) => {
+            // Nur mit gefundenem Mitarbeiter schreiben (kein Zugriff auf currentEmployee.id ohne Konto)
+            if (!currentEmployee?.id || !currentSchedule?.date) {
+                throw new Error('Kein Mitarbeiterkonto verknüpft');
+            }
             const existing = rsvpData.find(r =>
-                r.employee_id === currentEmployee?.id && r.meeting_date === currentSchedule?.date
+                r.employee_id === currentEmployee.id && r.meeting_date === currentSchedule.date
             );
             const payload = { employee_id: currentEmployee.id, meeting_date: currentSchedule.date, status, employee_name: currentEmployee.name };
             return existing
@@ -377,6 +396,7 @@ export default function TeamMeeting() {
                 : base44.entities.TeamMeetingRSVP.create(payload);
         },
         onSuccess: () => queryClient.invalidateQueries({ queryKey: ['meeting-rsvp'] }),
+        onError: (error) => toast.error(error?.message || 'Zu-/Absage fehlgeschlagen'),
     });
 
     // ── Handler ───────────────────────────────────────────────────────────────

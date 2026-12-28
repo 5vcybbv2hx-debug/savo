@@ -104,7 +104,7 @@ function SwipeableShiftCard({ shift, onOpen, onDelete, canEdit }) {
     );
 }
 
-export default function MobileWeekView({ shifts = [], employees = [], isLoading, onAddShift, onSelectShift, onSaveShift, onDeleteShift, weekStart: weekStartProp, onWeekChange }) {
+export default function MobileWeekView({ shifts = [], employees = [], teamMeetings = [], isLoading, onAddShift, onSelectShift, onSaveShift, onDeleteShift, weekStart: weekStartProp, onWeekChange }) {
     const permissions = usePermissions();
     const [weekStart, setWeekStart] = useState(() => weekStartProp || startOfWeek(new Date(), { weekStartsOn: 1 }));
     const [bottomSheet, setBottomSheet] = useState(null); // shift or null
@@ -221,6 +221,8 @@ export default function MobileWeekView({ shifts = [], employees = [], isLoading,
                     const isToday = isSameDay(day, new Date());
                     const dayShifts = shiftsForDay(day);
                     const holidayName = getHolidayName(day, holidays);
+                    // Teamsitzung — Sondereintrag, zählt nicht als Schicht
+                    const dayMeetings = teamMeetings.filter(m => m.date === format(day, 'yyyy-MM-dd'));
 
                     // Warteliste + Auslastung je Schichtart (nur wo es Wünsche gibt)
                     const dayStr = format(day, 'yyyy-MM-dd');
@@ -278,6 +280,16 @@ export default function MobileWeekView({ shifts = [], employees = [], isLoading,
 
                             {/* Shifts column */}
                             <div className="flex-1 p-1 space-y-1 min-h-[80px]">
+                                {dayMeetings.map(meeting => (
+                                    <div
+                                        key={meeting.id}
+                                        title={`Teamsitzung ${meeting.time}${meeting.location ? ` · ${meeting.location}` : ''}`}
+                                        className="rounded-lg bg-primary/10 border border-primary/30 px-1 py-1 text-center"
+                                    >
+                                        <p className="text-[9px] font-bold text-primary leading-tight truncate">Teamsitzung</p>
+                                        <p className="text-[8px] text-primary/80 leading-tight">{meeting.time?.slice(0, 5)}</p>
+                                    </div>
+                                ))}
                                 {isLoading ? (
                                     <ShiftSkeleton />
                                 ) : dayShifts.length > 0 ? (

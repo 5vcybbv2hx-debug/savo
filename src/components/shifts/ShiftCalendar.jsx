@@ -3,7 +3,7 @@ import { useQueryClient, useMutation } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { format, startOfWeek, startOfMonth, endOfMonth, addDays, addWeeks, addMonths, isSameDay, isSameMonth, startOfDay, parseISO } from 'date-fns';
 import { de } from 'date-fns/locale';
-import { ChevronLeft, ChevronRight, Plus, Calendar as CalendarIcon, Palmtree, CheckCircle2, XCircle, Pencil } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Calendar as CalendarIcon, Palmtree, CheckCircle2, XCircle, Pencil, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { createPageUrl } from '@/utils';
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { getHolidaysBW, getHolidayName } from './getHolidays';
 import { usePermissions } from '@/components/auth/usePermissions';
 
-export default function ShiftCalendar({ shifts, allShifts, employees, requirements = [], vacationRequests = [], unavailabilityRequests = [], provisionalRequests = [], swapRequests = [], onAddShift, onSelectShift, onShiftMove, selectedDate, setSelectedDate, onNavigate }) {
+export default function ShiftCalendar({ shifts, allShifts, employees, teamMeetings = [], requirements = [], vacationRequests = [], unavailabilityRequests = [], provisionalRequests = [], swapRequests = [], onAddShift, onSelectShift, onShiftMove, selectedDate, setSelectedDate, onNavigate }) {
     const permissions = usePermissions();
     const queryClient = useQueryClient();
     const [viewMode, setViewMode] = useState('week');
@@ -115,6 +115,12 @@ export default function ShiftCalendar({ shifts, allShifts, employees, requiremen
             .sort((a, b) => a.start_time.localeCompare(b.start_time));
     };
     
+    // Teamsitzungstermine — eigener Sondereintrag, zählt nicht als Schicht
+    const getMeetingsForDay = (date) => {
+        const dateStr = format(date, 'yyyy-MM-dd');
+        return teamMeetings.filter(m => m.date === dateStr);
+    };
+
     const getEmployeeColor = (employeeId) => {
         const employee = employees.find(e => e.id === employeeId);
         return employee?.color || '#64748b';
@@ -270,6 +276,7 @@ export default function ShiftCalendar({ shifts, allShifts, employees, requiremen
             <div className="grid grid-cols-7 divide-x divide-y divide-slate-700">
                 {calendarDays.map((day, idx) => {
                     const dayShifts = getShiftsForDay(day);
+                    const dayMeetings = getMeetingsForDay(day);
                     const dayProvisional = getProvisionalForDay(day);
                     const isToday = isSameDay(day, new Date());
                     const isSelected = selectedDate && isSameDay(day, selectedDate);
@@ -381,6 +388,21 @@ export default function ShiftCalendar({ shifts, allShifts, employees, requiremen
                                         {shift.shift_type && (
                                             <Badge className="text-[8px] h-3.5 px-1 bg-white/20 border-0 text-foreground">{shift.shift_type.slice(0,3)}</Badge>
                                         )}
+                                    </div>
+                                ))}
+
+                                {/* Teamsitzung — Sondereintrag, zählt nicht als Schicht */}
+                                {dayMeetings.map((meeting) => (
+                                    <div
+                                        key={meeting.id}
+                                        title={`Teamsitzung ${meeting.time}${meeting.location ? ` · ${meeting.location}` : ''}`}
+                                        className="px-1.5 py-1 rounded text-[10px] font-medium flex items-center gap-1 flex-shrink-0 bg-primary/10 border border-primary/30 text-primary"
+                                    >
+                                        <Users className="w-3 h-3 shrink-0" />
+                                        <div className="flex-1 min-w-0">
+                                            <p className="text-[10px] truncate font-semibold leading-tight">Teamsitzung</p>
+                                            <p className="text-[9px] opacity-80 leading-tight">{meeting.time?.slice(0, 5)}</p>
+                                        </div>
                                     </div>
                                 ))}
 

@@ -56,6 +56,12 @@ const EVENT_STYLES = {
         dot: 'bg-purple-400',
         text: 'text-purple-200',
     },
+    // Teamsitzung — Sondereintrag, zählt nicht als Schicht
+    teammeeting: {
+        bg: 'bg-primary/15 border-l-2 border-primary hover:bg-primary/25',
+        dot: 'bg-primary',
+        text: 'text-primary',
+    },
 };
 
 export default function UnifiedCalendarView({
@@ -63,6 +69,7 @@ export default function UnifiedCalendarView({
     vacations = [],
     holidays = [],
     maintenanceTasks = [],
+    teamMeetings = [],
     employees = [],
     reservations = [],
     events = [],
@@ -134,6 +141,13 @@ export default function UnifiedCalendarView({
         events.forEach(ev => {
             if (ev.date === dayStr) {
                 dayEvents.push({ type: 'event', id: `event-${ev.id}`, data: ev });
+            }
+        });
+
+        // Teamsitzung (Sondereintrag)
+        teamMeetings.forEach(meeting => {
+            if (meeting.date === dayStr) {
+                dayEvents.push({ type: 'teammeeting', id: `meeting-${meeting.id}`, data: meeting });
             }
         });
 
@@ -396,13 +410,17 @@ export default function UnifiedCalendarView({
                                             ? `🎂 ${event.data.name}`
                                             : event.type === 'event'
                                             ? `🎉 ${event.data.title}`
+                                            : event.type === 'teammeeting'
+                                            ? `🤝 Teamsitzung`
                                             : event.data.name;
 
                                         return (
                                             <div
                                                 key={event.id}
-                                                onClick={() => onEventClick(event)}
-                                                title={label}
+                                                onClick={() => { if (event.type !== 'teammeeting') onEventClick(event); }}
+                                                title={event.type === 'teammeeting'
+                                                    ? `Teamsitzung ${event.data.time}${event.data.location ? ` · ${event.data.location}` : ''}`
+                                                    : label}
                                                 className={cn(
                                                     'text-[10px] md:text-xs px-1.5 py-0.5 rounded cursor-pointer truncate transition-all',
                                                     style.bg, style.text
@@ -449,6 +467,10 @@ export default function UnifiedCalendarView({
                 <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                     <div className="w-3 h-3 rounded-sm bg-purple-500/30 border-l-2 border-purple-500" />
                     Geburtstag
+                </div>
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <div className="w-3 h-3 rounded-sm bg-primary/30 border-l-2 border-primary" />
+                    Teamsitzung
                 </div>
                 <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                     <div className="w-3 h-3 rounded-sm border border-dashed border-amber-500/70 text-[8px] font-bold text-amber-300 flex items-center justify-center">
