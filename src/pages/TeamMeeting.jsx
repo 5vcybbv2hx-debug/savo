@@ -142,13 +142,15 @@ function TopicCard({ topic, isManager, onOpen, onStatusChange, onDelete }) {
 }
 
 // ── Termin-Card ───────────────────────────────────────────────────────────────
-function ScheduleCard({ schedule, rsvpData, currentEmployee, onRsvp, isManager, canRespond = true }) {
+function ScheduleCard({ schedule, rsvpData, currentEmployee, onRsvp, optimisticRsvp = null, isSaving = false, isManager, canRespond = true }) {
     const [showRsvpList, setShowRsvpList] = React.useState(false);
     if (!schedule) return null;
 
     // ── NUR RSVPs für diesen konkreten Termin filtern ──────────────────────
     const scheduleRsvps = rsvpData.filter(r => r.meeting_date === schedule.date);
-    const myRsvp  = scheduleRsvps.find(r => r.employee_id === currentEmployee?.id)?.status;
+    const storedRsvp = scheduleRsvps.find(r => r.employee_id === currentEmployee?.id)?.status;
+    // Frisch getippte Antwort sofort zeigen (✓ blau / ✗ rot), ohne auf den Reload zu warten
+    const myRsvp = optimisticRsvp && optimisticRsvp.date === schedule.date ? optimisticRsvp.status : storedRsvp;
     const zusagen = scheduleRsvps.filter(r => r.status === 'zusage');
     const absagen = scheduleRsvps.filter(r => r.status === 'absage');
 
@@ -190,8 +192,9 @@ function ScheduleCard({ schedule, rsvpData, currentEmployee, onRsvp, isManager, 
                     <div className="flex gap-2 shrink-0">
                         <button
                             onClick={() => onRsvp('zusage')}
+                            disabled={isSaving}
                             className={cn(
-                                'min-h-[44px] min-w-[44px] rounded-xl border text-sm font-semibold transition-all px-3',
+                                'min-h-[44px] min-w-[44px] rounded-xl border text-sm font-semibold transition-all px-3 disabled:opacity-50',
                                 myRsvp === 'zusage'
                                     ? 'bg-status-ok/70 border-status-ok/70 text-white'
                                     : 'border-border text-muted-foreground hover:border-status-ok/50 hover:text-status-ok'
@@ -201,8 +204,9 @@ function ScheduleCard({ schedule, rsvpData, currentEmployee, onRsvp, isManager, 
                         </button>
                         <button
                             onClick={() => onRsvp('absage')}
+                            disabled={isSaving}
                             className={cn(
-                                'min-h-[44px] min-w-[44px] rounded-xl border text-sm font-semibold transition-all px-3',
+                                'min-h-[44px] min-w-[44px] rounded-xl border text-sm font-semibold transition-all px-3 disabled:opacity-50',
                                 myRsvp === 'absage'
                                     ? 'bg-destructive border-destructive text-white'
                                     : 'border-border text-muted-foreground hover:border-destructive/50 hover:text-destructive'
@@ -381,22 +385,36 @@ export default function TeamMeeting() {
         onError: () => toast.error('Fehler beim Speichern'),
     });
 
+    // Zusage/Absage läuft über die Backend-Function (Service-Role): so scheitert
+    // keine Aushilfe mehr an Entity-Rechten. Die eigene Antwort wird sofort
+    // angezeigt, damit ein Tipp nicht wie ein stilles Nichts wirkt.
+    const [rsvpOptimistic, setRsvpOptimistic] = useState(null); // { date, status }
+
     const rsvpMutation = useMutation({
-        mutationFn: async (status) => {
-            // Nur mit gefundenem Mitarbeiter schreiben (kein Zugriff auf currentEmployee.id ohne Konto)
-            if (!currentEmployee?.id || !currentSchedule?.date) {
+        mutationFn: async ({ status, meeting_date }) => {
+            if (!currentEmployee?.id || !meeting_date) {
                 throw new Error('Kein Mitarbeiterkonto verknüpft');
             }
-            const existing = rsvpData.find(r =>
-                r.employee_id === currentEmployee.id && r.meeting_date === currentSchedule.date
-            );
-            const payload = { employee_id: currentEmployee.id, meeting_date: currentSchedule.date, status, employee_name: currentEmployee.name };
-            return existing
-                ? base44.entities.TeamMeetingRSVP.update(existing.id, payload)
-                : base44.entities.TeamMeetingRSVP.create(payload);
+            const response = await base44.functions.invoke('teamMeetingRsvp', {
+                employee_id: currentEmployee.id,
+                employee_name: currentEmployee.name,
+                meeting_date,
+                status,
+            });
+            if (response.data?.error) throw new Error(response.data.error);
+            return response.data;
         },
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: ['meeting-rsvp'] }),
-        onError: (error) => toast.error(error?.message || 'Zu-/Absage fehlgeschlagen'),
+        onSuccess: (_data, variables) => {
+            setRsvpOptimistic({ date: variables.meeting_date, status: variables.status });
+            queryClient.invalidateQueries({ queryKey: ['meeting-rsvp'] });
+            toast.success(variables.status === 'zusage' ? 'Zusage gespeichert' : 'Absage gespeichert');
+        },
+        onError: (error, variables) => {
+            setRsvpOptimistic(null);
+            const label = variables?.status === 'absage' ? 'Absage' : 'Zusage';
+            const detail = error?.response?.data?.error || error?.message;
+            toast.error(`${label} konnte nicht gespeichert werden${detail ? `: ${detail}` : ''}`);
+        },
     });
 
     // ── Handler ───────────────────────────────────────────────────────────────
@@ -554,7 +572,9 @@ export default function TeamMeeting() {
                         schedule={currentSchedule}
                         rsvpData={rsvpData}
                         currentEmployee={currentEmployee}
-                        onRsvp={(status) => rsvpMutation.mutate(status)}
+                        onRsvp={(status) => rsvpMutation.mutate({ status, meeting_date: currentSchedule.date })}
+                        optimisticRsvp={rsvpOptimistic}
+                        isSaving={rsvpMutation.isPending}
                         isManager={permissions.isManager}
                         canRespond={!!permissions.canRespondTeamMeeting}
                     />
