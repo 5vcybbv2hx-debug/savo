@@ -21,6 +21,10 @@
         "zusage",
         "absage"
       ],
+      "enumColors": [
+        "green",
+        "red"
+      ],
       "description": "Zusage oder Absage zur Teamsitzung"
     }
   },
@@ -32,10 +36,30 @@
   ],
   "rls": {
     "create": {
-      "created_by_id": "{{user.id}}"
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
     },
     "read": null,
-    "update": null,
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
     "delete": null
   }
 }
