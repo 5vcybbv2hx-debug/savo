@@ -343,7 +343,8 @@ export default function RundgangMode({ restockItems, articles, createMutation, u
                         quantity: ist,
                         needed_quantity: needed,
                         quantity_from_storage: restockedQty,
-                        is_completed: false,
+                        // Kein Bedarf mehr → Posten abschließen statt offen mit Bedarf 0 zu lassen
+                        is_completed: needed === 0,
                         stock_reduced: true, // current_stock wurde bereits beim IST-Eintrag reduziert
                     },
                 });
