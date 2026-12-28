@@ -16,6 +16,8 @@ import { cn } from '@/lib/utils';
 import PageHeader from '@/components/ui/PageHeader';
 import { sendPushNotification } from '@/lib/pushService';
 import { transferKellerToTheke, reduceCurrentStock } from '@/lib/stockSync';
+import { countOpenRestockArticles } from '@/lib/restockNeed';
+import { loadOpenRestockItems } from '@/lib/restockCarryover';
 import KellerTab from '@/components/storage/KellerTab';
 import WarehouseQuickLinks from '@/components/warehouse/WarehouseQuickLinks';
 import { useSwipeNavigation } from '@/hooks/useSwipeNavigation';
@@ -113,10 +115,11 @@ export default function Warehouse() {
         enabled: permissions.canViewShopping,
     });
 
-    // Auffüll-Items heute
+    // Offene Auffüllposten — gleiche Quelle wie die Kellerliste (Geschäftstag 05:00–05:00),
+    // damit Badge und Liste nie auseinanderlaufen.
     const { data: restockItems = [] } = useQuery({
         queryKey: ['restock-open'],
-        queryFn: () => base44.entities.RestockItem.filter({ date: today }, '-created_date', 200),
+        queryFn: () => loadOpenRestockItems(300),
         staleTime: STALE.SHORT,
         enabled: permissions.canViewRestock,
     });
@@ -137,8 +140,8 @@ export default function Warehouse() {
 
     const openOrdersCount = orders.length;
     const openQuickListCount = quickListItems.length;
-    const openRestockItems = restockItems.filter(i => !i.is_completed);
-    const openRestockCount = openRestockItems.length;
+    // Zählt Artikel mit Bedarf > 0 — dieselbe Menge, die die Kellerliste zeigt.
+    const openRestockCount = countOpenRestockArticles(restockItems);
 
     return (
         <div className="max-w-2xl mx-auto px-5 py-4 pb-32 md:pb-8" {...swipeHandlers}>

@@ -14,6 +14,8 @@ import ClothingOrderCard from '@/components/dashboard/ClothingOrderCard';
 import ShiftSwapInboxCard from '@/components/shifts/ShiftSwapInboxCard';
 import WhatsAppMessageGenerator from '@/components/employees/WhatsAppMessageGenerator';
 import { cn } from '@/lib/utils';
+import { countOpenRestockArticles } from '@/lib/restockNeed';
+import { loadOpenRestockItems } from '@/lib/restockCarryover';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -661,7 +663,7 @@ export default function SmartDashboard({ currentUser, currentEmployee, isManager
 
     const { data: openRestock = [] } = useQuery({
         queryKey: ['dashboard-restock', today],
-        queryFn: () => base44.entities.RestockItem.filter({ date: today, is_completed: false }),
+        queryFn: () => loadOpenRestockItems(300),
         staleTime: STALE.MEDIUM,
         refetchInterval: false,
         enabled: permissions.canViewRestock,
@@ -710,7 +712,7 @@ export default function SmartDashboard({ currentUser, currentEmployee, isManager
     const lowStockCount    = lowStockArticles.length;
     const openOrdersCount  = openOrders.length;
     const openQuickCount   = openQuickList.length;
-    const openRestockCount = openRestock.length;
+    const openRestockCount = countOpenRestockArticles(openRestock);
 
     return (
         <div className="min-h-screen bg-background pb-28 md:pb-8">

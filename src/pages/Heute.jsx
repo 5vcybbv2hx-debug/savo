@@ -14,6 +14,7 @@ import { useCurrentEmployee } from '@/hooks/useCurrentEmployee';
 import { isTaskDueToday } from '@/lib/cleaningSchedule';
 import { isDueToday, isRecurring } from '@/lib/todoRecurrence';
 import { getBusinessDay } from '@/lib/businessDay';
+import { countOpenRestockArticles } from '@/lib/restockNeed';
 import { STALE } from '@/lib/queryUtils';
 import { createPageUrl } from '@/utils';
 import StampButton from '@/components/heute/StampButton';
@@ -362,7 +363,7 @@ export default function Heute() {
                         icon={RefreshCw}
                         title="Getränke auffüllen"
                         to="/Warehouse?tab=keller&rundgang=1"
-                        badge={openRestock.length || undefined}
+                        badge={countOpenRestockArticles(openRestock) || undefined}
                     />
                 )}
                 {permissions.canViewCleaning && (

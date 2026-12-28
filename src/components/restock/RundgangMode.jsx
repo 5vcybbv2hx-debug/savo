@@ -347,7 +347,8 @@ export default function RundgangMode({ restockItems, articles, createMutation, u
                         stock_reduced: true, // current_stock wurde bereits beim IST-Eintrag reduziert
                     },
                 });
-            } else {
+            } else if (needed > 0) {
+                // Kein Bedarf → kein Posten anlegen (sonst entstehen Datensätze mit Bedarf 0)
                 createMutation.mutate({
                     article_id: a.article_id,
                     article_name: a.article_name,

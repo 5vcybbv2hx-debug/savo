@@ -1,6 +1,7 @@
 import { format } from 'date-fns';
 import { base44 } from '@/api/base44Client';
 import { getBusinessDay } from '@/lib/businessDay';
+import { hasRestockNeed } from '@/lib/restockNeed';
 
 /**
  * Kellerliste: alle offenen Positionen ab dem aktuellen Geschäftstag.
@@ -31,7 +32,9 @@ export async function loadRestockItemsForToday(limit = 200) {
     if (pastDates.length === 0) return items;
 
     const lastPastDay = pastDates.reduce((max, d) => (d > max ? d : max), '');
-    const carry = items.filter(i => i.date === lastPastDay && !i.is_completed);
+    // Nur Posten mit echtem Bedarf übernehmen — Posten mit Bedarf 0 werden nicht
+    // weitergeschoben (sie gelten als erledigt).
+    const carry = items.filter(i => i.date === lastPastDay && hasRestockNeed(i));
     if (carry.length === 0) return items;
 
     await base44.entities.RestockItem.bulkUpdate(carry.map(i => ({ id: i.id, date: today })));

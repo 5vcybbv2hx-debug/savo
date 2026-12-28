@@ -125,7 +125,8 @@ export default function LayoutTab({ permissions }) {
                 return null;
             }
             const needed = Math.max(0, (assignment.min_stock ?? 0) - (assignment.quantity ?? 0));
-            if (needed === 0 && assignment.min_stock != null) {
+            // Kein Bedarf → kein Posten anlegen (keine Datensätze mit Bedarf 0)
+            if (needed <= 0) {
                 toast.info(`${assignment.article_name} — Bestand bereits ausreichend`);
                 return null;
             }
@@ -137,7 +138,7 @@ export default function LayoutTab({ permissions }) {
                 storage_slot_id: slot.id,
                 slot_name: slot.name || slot.full_name,
                 assignment_id: assignment.id,
-                needed_quantity: needed || null,
+                needed_quantity: needed,
                 quantity: 0,
                 area_id: slot.area_id || null,
                 area_name: slot.area_name || null,

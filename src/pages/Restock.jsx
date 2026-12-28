@@ -8,6 +8,7 @@ import { transferKellerToTheke, transferRestockItemsToTheke, reduceCurrentStock,
 import { sendPushNotification } from '@/lib/pushService';
 import { buildOrderRows, restockItemKey, hasOpenOrderRow, toShoppingPayload } from '@/lib/restockOrderRows';
 import { loadRestockItemsForToday } from '@/lib/restockCarryover';
+import { restockNeed } from '@/lib/restockNeed';
 import { useErrorHandler } from '@/components/error/ErrorHandler';
 import { queueMutation, syncMutations } from '@/components/utils/offlineSync';
 import { format } from 'date-fns';
@@ -462,7 +463,9 @@ export default function Restock() {
     // Alle heutigen Items (bereichsübergreifend)
     const todayItems = useMemo(() => {
         return restockItems
-            .filter(item => item.date === today)
+            // Offene Posten ohne Bedarf gelten als erledigt und tauchen nicht auf —
+            // so stimmen Zähler und Liste überein.
+            .filter(item => item.date === today && (item.is_completed || restockNeed(item) > 0))
             .sort((a, b) => {
                 if (a.is_completed !== b.is_completed) return a.is_completed ? 1 : -1;
                 return (b.created_date || '').localeCompare(a.created_date || '');

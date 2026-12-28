@@ -23,6 +23,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { isHoliday, isHolidayEve, getHolidayName, getHolidayEveInfo } from '@/lib/germanHolidays';
 import { isTaskDueToday } from '@/lib/cleaningSchedule';
+import { countOpenRestockArticles } from '@/lib/restockNeed';
+import { loadOpenRestockItems } from '@/lib/restockCarryover';
 
 const TODAY = format(new Date(), 'yyyy-MM-dd');
 const YESTERDAY = format(subDays(new Date(), 1), 'yyyy-MM-dd');
@@ -169,8 +171,8 @@ function useOpenRestockCount() {
     return useQuery({
         queryKey: ['brief-restock', TODAY],
         queryFn: async () => {
-            const items = await base44.entities.RestockItem.filter({ date: TODAY });
-            return (items || []).filter(r => r.is_completed !== true).length;
+            const items = await loadOpenRestockItems(300);
+            return countOpenRestockArticles(items);
         },
         staleTime: 60 * 1000,
         placeholderData: 0,

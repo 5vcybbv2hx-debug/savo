@@ -6,6 +6,7 @@ import { STALE } from '@/lib/queryUtils';
 import { format } from 'date-fns';
 import { Inbox, Minus, Plus, Square, AlertTriangle, Layers, ClipboardList } from 'lucide-react';
 import { loadOpenRestockItems } from '@/lib/restockCarryover';
+import { openRestockGroups } from '@/lib/restockNeed';
 import KellerRundgang from '@/components/storage/KellerRundgang';
 import { cn } from '@/lib/utils';
 import { sendPushNotification } from '@/lib/pushService';
@@ -137,26 +138,9 @@ export default function KellerTab({ badgeCount, initialMode = 'liste' }) {
     const openRestockItems = restockItems.filter(i => !i.is_completed);
 
     // Keller-Ansicht: Aggregierung nach Artikel
-    const kellerGroups = (() => {
-        const groups = {};
-        openRestockItems.forEach(item => {
-            const artId = item.article_id || 'unknown';
-            if (!groups[artId]) {
-                groups[artId] = {
-                    article_id: artId,
-                    article_name: item.article_name || 'Unbekannter Artikel',
-                    total_needed: 0,
-                    items: [],
-                };
-            }
-            const qty = item.needed_quantity != null ? parseFloat(item.needed_quantity) : (parseFloat(item.quantity) || 0);
-            groups[artId].total_needed += qty;
-            groups[artId].items.push(item);
-        });
-        return Object.values(groups)
-            .filter(g => g.total_needed > 0)
-            .sort((a, b) => a.article_name.localeCompare(b.article_name));
-    })();
+    // Liste und Badge kommen aus derselben Menge (openRestockGroups):
+    // nur Artikel mit Bedarf > 0. Altposten mit Bedarf 0 gelten als erledigt.
+    const kellerGroups = openRestockGroups(openRestockItems);
 
     return (
         <div className="space-y-4">
