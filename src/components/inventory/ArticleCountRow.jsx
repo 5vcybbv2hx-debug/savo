@@ -2,6 +2,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { AlertTriangle } from "lucide-react";
 import CountInput from './CountInput';
+import { stockUnit } from '@/lib/units';
 import { cn } from "@/lib/utils";
 
 /**
@@ -51,7 +52,7 @@ export default function ArticleCountRow({ article, counted, categories, isActive
 
                 <div className="flex items-center gap-4">
                     <div className="text-center">
-                        <p className="text-sm text-muted-foreground mb-1">Soll</p>
+                        <p className="text-sm text-muted-foreground mb-1">Soll · {stockUnit(article)}</p>
                         <p className="text-lg font-semibold text-foreground/75">{systemStock}</p>
                     </div>
 

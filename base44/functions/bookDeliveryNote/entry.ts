@@ -7,12 +7,40 @@ const toNum = (value) => {
 };
 
 /**
- * Gebuchte Menge = Menge genau so, wie sie auf dem Lieferschein steht.
- * Keine Multiplikation mit der Gebindegröße (Spalte "Geb."), keine Umrechnung
- * in Stück — "24 Dosen" bleibt 24.
+ * Wareneingang in Lagereinheiten (Flaschen bzw. Liter).
+ * Der Lieferschein zählt Gebinde, der Bestand zählt Flaschen:
+ *   2 Kästen × 24 = +48 Flaschen · 2 Fass × 30 l = +60 Liter
+ * "24 Dosen" oder "6 Flaschen" bleiben 1:1. Ohne Gebindeangabe auf dem Beleg
+ * gilt das Standardgebinde des Artikels.
  */
-const addUnitsOf = (p) => {
-  return toNum(p.quantity_packages) ?? toNum(p.quantity) ?? toNum(p.quantity_units) ?? 0;
+const PACK_UNIT = /karton|kiste|pack|kasten/i;
+
+const unitsPerPackOf = (p, article) => {
+  const per = toNum(p.units_per_packaging) ?? toNum(p.unit_size);
+  if (per && per > 0) return per;
+  const options = (article?.supplier_details || []).flatMap((s) => s.packaging_options || []);
+  const standard = options.find((o) => o.is_default) || options[0];
+  const upp = toNum(standard?.units_per_pack);
+  return upp && upp > 0 ? upp : 1;
+};
+
+const litersPerKegOf = (p, article) => {
+  const liters = toNum(p.content_amount);
+  if (liters && liters > 0) return liters;
+  const label = `${p.unit || ''} ${p.packaging || ''}`;
+  const match = /(\d+(?:[.,]\d+)?)\s*l/i.exec(label);
+  if (match) return Number(match[1].replace(',', '.'));
+  const fromArticle = toNum(article?.content_amount);
+  return fromArticle && fromArticle > 0 ? fromArticle : 30;
+};
+
+const addUnitsOf = (p, article = null) => {
+  const packages = toNum(p.quantity_packages) ?? toNum(p.quantity) ?? toNum(p.quantity_units) ?? 0;
+  const code = String(p.unit_code || '').trim();
+  const unitText = `${p.unit || ''} ${p.packaging || ''}`;
+  if (code === 'Fa' || /fass/i.test(unitText)) return packages * litersPerKegOf(p, article);
+  if (code === 'Ka' || PACK_UNIT.test(unitText)) return packages * unitsPerPackOf(p, article);
+  return packages;
 };
 
 const normalizeNumber = (value) => String(value ?? '').trim().replace(/^0+/, '').toLowerCase();
@@ -163,7 +191,7 @@ export default async function (req) {
           .catch((e) => (e.status === 404 ? null : Promise.reject(e)));
         if (!article) throw new Error('Artikel nicht gefunden');
 
-        const addUnits = addUnitsOf(p);
+        const addUnits = addUnitsOf(p, article);
         const oldStock = toNum(article.current_stock) || 0;
 
         await base44.asServiceRole.entities.Article.update(articleId, {

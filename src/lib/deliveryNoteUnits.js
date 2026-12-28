@@ -1,8 +1,11 @@
 /**
  * deliveryNoteUnits.js — Einheiten-Mapping für Lieferscheine.
- * Kasten/Dose/Flasche/Fass werden auf die Lagereinheit umgerechnet,
- * das Fass bleibt als Anzahl Fässer (Inhalt in Litern ist nur Information).
+ * Lagereinheit ist immer die Einzelflasche (Fass: Liter).
+ * Der Lieferschein zählt Gebinde, der Bestand zählt Flaschen:
+ *   2 Kästen × 24 = 48 Flaschen  →  stockUnits()
+ * Preise bleiben pro Gebinde — dafür gilt weiter quantityUnits().
  */
+import { litersPerKeg, unitsPerPackage, stockUnit } from '@/lib/units';
 
 export const UNIT_CODES = ['Ka', 'Fa', 'Do', 'Fl', 'Ba', 'St', 'kg'];
 
@@ -68,10 +71,37 @@ export function quantityUnits(position) {
 const fmt = (n) => String(Math.round(Number(n) * 1000) / 1000).replace('.', ',');
 
 /**
- * Anzeige der Belegmenge: "24 Dose (Geb. 24)" bzw. "2 Fass (30,00 l)".
- * Bewusst ohne Umrechnung — gebucht wird genau diese Menge.
+ * Lagereinheiten (Flaschen bzw. Liter), die diese Position dem Bestand zugibt.
+ *   Kasten/Karton/Kiste × units_per_pack  ·  Fass × Liter je Fass  ·  sonst 1:1
+ * Ohne Gebindeangabe auf dem Beleg gilt das Standardgebinde des Artikels.
  */
-export function unitBreakdown(position) {
+export function stockUnits(position, article = null) {
+  const packages = packageCount(position);
+  if (packages === null) return null;
+
+  const code = position?.unit_code || unitCodeFromLegacy(position?.unit);
+  const unitText = `${position?.unit || ''} ${position?.packaging || ''}`;
+
+  if (code === 'Fa' || /fass/i.test(unitText)) {
+    const liters = Number(position?.content_amount);
+    const per = Number.isFinite(liters) && liters > 0 ? liters : (article ? litersPerKeg(article) : 30);
+    return packages * per;
+  }
+
+  if (code === 'Ka' || /karton|kiste|pack/i.test(unitText)) {
+    const per = perPackaging(position);
+    const factor = per > 1 ? per : (article ? unitsPerPackage(article) : 1);
+    return packages * factor;
+  }
+
+  return packages;
+}
+
+/**
+ * Anzeige der Belegmenge: "2 Kasten (Geb. 24) · +48 Flaschen".
+ * Gebindemenge bleibt sichtbar, die Zugangsmenge steht in Lagereinheiten dahinter.
+ */
+export function unitBreakdown(position, article = null) {
   const packages = packageCount(position);
   const code = position?.unit_code || unitCodeFromLegacy(position?.unit);
   const per = perPackaging(position);
@@ -79,10 +109,14 @@ export function unitBreakdown(position) {
     ? `${fmt(position.content_amount)} ${position.content_unit || ''}`.trim()
     : null;
 
-  if (packages === null) return { code, text: '', units: null };
+  if (packages === null) return { code, text: '', units: null, stock_units: null };
 
+  const stock = stockUnits(position, article);
   const label = unitLabel(code);
   const gebinde = per > 1 ? ` (Geb. ${fmt(per)})` : '';
-  const text = `${fmt(packages)} ${label}${gebinde}${content ? ` · ${content}` : ''}`;
-  return { code, text, units: packages };
+  const stockHint = stock !== null && stock !== packages
+    ? ` · +${fmt(stock)} ${article ? stockUnit(article) : (code === 'Fa' ? 'Liter' : 'Flaschen')}`
+    : '';
+  const text = `${fmt(packages)} ${label}${gebinde}${content ? ` · ${content}` : ''}${stockHint}`;
+  return { code, text, units: packages, stock_units: stock };
 }

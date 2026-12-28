@@ -12,6 +12,7 @@ import {
     Layers, CheckCircle2, Package, X, ChevronRight, ChevronDown, Camera
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { stockUnit } from '@/lib/units';
 import RegelGrid from '@/components/storage/RegelGrid';
 import PhotoCountSheet from '@/components/warehouse/PhotoCountSheet';
 import RundgangProtocol from '@/components/restock/RundgangProtocol';
@@ -667,6 +668,7 @@ export default function RundgangMode({ restockItems, articles, createMutation, u
                         <div className="px-4 py-3 space-y-3 max-h-[60vh] overflow-y-auto">
                             {istPopover.assignments.map(a => {
                                 const val = istValues[a.id] ?? 0;
+                                const unit = stockUnit(articles.find(x => x.id === a.article_id));
                                 const hasMin = a.min_stock != null && a.min_stock > 0;
                                 const needed = hasMin ? Math.max(0, a.min_stock - val) : null;
                                 const ratio = hasMin ? val / a.min_stock : 1;
@@ -681,6 +683,7 @@ export default function RundgangMode({ restockItems, articles, createMutation, u
                                     <div key={a.id} className="space-y-2 p-3 rounded-xl bg-muted/20 border border-border/30">
                                         <div className="flex items-center justify-between gap-2">
                                             <span className="text-sm font-bold text-foreground truncate flex-1">{a.article_name}</span>
+                                            <span className="text-[10px] text-muted-foreground shrink-0">{unit}</span>
                                             {hasMin && (
                                                 <Badge variant="outline" className="text-[10px] px-1.5 py-0 shrink-0">
                                                     Soll: {a.min_stock}

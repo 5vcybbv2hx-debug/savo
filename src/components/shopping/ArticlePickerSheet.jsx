@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useRef } from 'react';
 import { X, Search, Package, AlertTriangle, Plus, Minus } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { stockUnit } from '@/lib/units';
 
 export default function ArticlePickerSheet({ open, onClose, articles, suppliers, onAdd }) {
     const [query, setQuery] = useState('');
@@ -120,7 +121,7 @@ export default function ArticlePickerSheet({ open, onClose, articles, suppliers,
                                                     isLowStock ? 'text-status-danger' : 'text-status-ok'
                                                 )}>
                                                     {isLowStock && <AlertTriangle className="inline w-3 h-3 mr-0.5" />}
-                                                    Bestand: {article.current_stock} {article.content_unit || ''}
+                                                    Bestand: {article.current_stock} {stockUnit(article)}
                                                 </span>
                                             )}
                                         </div>

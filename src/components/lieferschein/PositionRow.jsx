@@ -44,7 +44,7 @@ export default function PositionRow({ position, index, articles, openItems, othe
   const qtyMismatch = shoppingItem?.quantity != null && position.quantity_packages != null
     && Number(position.quantity_packages) !== Number(shoppingItem.quantity);
   const lineTotal = hasPrice ? (quantityUnits(position) || 0) * (Number(position.unit_price) || 0) : 0;
-  const breakdown = unitBreakdown(position);
+  const breakdown = unitBreakdown(position, article);
   const matchBadge = position.article_id ? MATCH_BADGES[position.match_source] : null;
 
   return (

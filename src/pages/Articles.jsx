@@ -8,6 +8,7 @@
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { sanitizeCsvCell } from '@/lib/csvSafe';
+import { stockUnit } from '@/lib/units';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { STALE } from '@/lib/queryUtils';
 import {
@@ -79,8 +80,7 @@ function ArticleRow({ article, isLowStock, onEdit, onToggleActive, isManager, as
                         'text-xs font-medium',
                         isLowStock ? 'text-status-warn' : 'text-muted-foreground'
                     )}>
-                        {stock}{minStock > 0 ? ` / ${minStock}` : ''}
-                        {article.content_unit ? ` ${article.content_unit}` : ''}
+                        {stock}{minStock > 0 ? ` / ${minStock}` : ''} {stockUnit(article)}
                         {isLowStock && ' ⚠️'}
                     </span>
                     {/* Zapfhahn */}

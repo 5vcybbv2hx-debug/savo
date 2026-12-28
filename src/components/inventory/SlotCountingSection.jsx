@@ -3,6 +3,7 @@ import { Card } from "@/components/ui/card";
 import { Layers, ChevronRight, ChevronDown, CheckCircle2, Circle, Package } from 'lucide-react';
 import { cn } from "@/lib/utils";
 import CountInput from './CountInput';
+import { stockUnit } from '@/lib/units';
 
 const FURNITURE_ICONS = {
   'Kühlschrank': '🧊',
@@ -71,6 +72,12 @@ export default function SlotCountingSection({
         });
         return map;
     }, [assignments]);
+
+    const articleById = useMemo(() => {
+        const map = {};
+        articles.forEach(a => { map[a.id] = a; });
+        return map;
+    }, [articles]);
 
     const isSlotCounted = (slotId) => {
         const slotAssignments = assignmentsBySlot[slotId];
@@ -176,7 +183,7 @@ export default function SlotCountingSection({
                                                             isCounted={isSlotCounted(slot.id)}
                                                             slotValues={slotValues}
                                                             touchedAssignments={touchedAssignments}
-                                                            onCountChange={onCountChange}
+                                                            onCountChange={onCountChange} articleById={articleById}
                                                         />
                                                     ))}
                                                 </div>
@@ -215,7 +222,7 @@ export default function SlotCountingSection({
                                                         isCounted={isSlotCounted(slot.id)}
                                                         slotValues={slotValues}
                                                         touchedAssignments={touchedAssignments}
-                                                        onCountChange={onCountChange}
+                                                        onCountChange={onCountChange} articleById={articleById}
                                                     />
                                                 ))}
                                             </div>
@@ -232,7 +239,7 @@ export default function SlotCountingSection({
 }
 
 // ── Slot-Gruppe (Fach Header + aufklappbare Artikel-Liste) ────────────────────
-function SlotGroup({ slot, expanded, onToggle, assignments, isCounted, slotValues, touchedAssignments, onCountChange }) {
+function SlotGroup({ slot, expanded, onToggle, assignments, isCounted, slotValues, touchedAssignments, onCountChange, articleById }) {
     return (
         <div className="border-b border-border/20 last:border-0">
             {/* Fach Header */}
@@ -265,6 +272,7 @@ function SlotGroup({ slot, expanded, onToggle, assignments, isCounted, slotValue
                         const oldValue = assignment.quantity ?? 0;
                         const hasChanged = isTouched && value !== oldValue;
                         const hasMinStock = assignment.min_stock != null;
+                        const unit = stockUnit(articleById?.[assignment.article_id]);
 
                         return (
                             <div key={assignment.id}
@@ -275,10 +283,10 @@ function SlotGroup({ slot, expanded, onToggle, assignments, isCounted, slotValue
                                         {assignment.article_name}
                                     </p>
                                     <p className="text-[10px] text-muted-foreground">
-                                        Letzte: {oldValue}{assignment.unit ? ` ${assignment.unit}` : ''}
+                                        Letzte: {oldValue} {unit}
                                         {hasMinStock && (
                                             <span className="ml-2 text-primary">
-                                                Soll: {assignment.min_stock}{assignment.unit ? ` ${assignment.unit}` : ''}
+                                                Soll: {assignment.min_stock} {unit}
                                             </span>
                                         )}
                                         {hasChanged && value !== undefined && (
