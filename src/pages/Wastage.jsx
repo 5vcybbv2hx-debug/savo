@@ -4,7 +4,7 @@ import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { STALE } from '@/lib/queryUtils';
 import { format, parseISO, endOfMonth } from 'date-fns';
-import { Trash2, Camera, Plus, AlertTriangle } from 'lucide-react';
+import { Trash2, Camera, Plus, AlertTriangle, Download } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import {
     AlertDialog, AlertDialogAction, AlertDialogCancel,
@@ -21,7 +21,9 @@ import PDFExportButton from '@/components/export/PDFExportButton';
 import { usePermissions } from '@/components/auth/usePermissions';
 import PermissionDenied from '@/components/auth/PermissionDenied';
 import WastageTemplates from '@/components/wastage/WastageTemplates';
+import WastageYearSummary from '@/components/wastage/WastageYearSummary';
 import MonthPicker, { useMonthSelection } from '@/components/ui/MonthPicker';
+import { buildWastageCsv, wastageCsvFilename } from '@/lib/wastageCsv';
 
 const wastageTypes = [
     { value: 'Bruch',       label: 'Bruch (heruntergefallen)', icon: '💥', badgeClass: 'bg-destructive/10 text-destructive border-destructive/20' },
@@ -50,9 +52,12 @@ export default function Wastage() {
     const [wastageType, setWastageType]       = useState('Bruch');
     const [notes, setNotes]                   = useState('');
     const [entryDate, setEntryDate]           = useState(format(new Date(), 'yyyy-MM-dd'));
-    const [filterMonth, setFilterMonth]       = useMonthSelection('wastage');
+    const [filterMonth, setFilterMonth]       = useMonthSelection('wastage', { allowYear: true });
     const [filterType, setFilterType]         = useState('Alle');
     const [deleteConfirmId, setDeleteConfirmId] = useState(null);
+
+    // "2026" = ganzes Jahr, "2026-12" = einzelner Monat
+    const isYearView = /^\d{4}$/.test(filterMonth);
 
     const { data: wastageItems = [] } = useQuery({
         queryKey: ['wastage-items', filterMonth],
@@ -60,8 +65,8 @@ export default function Wastage() {
             // ACHTUNG: Base44-Filter ist exakter Gleichheitsvergleich — {date: '2026-09'}
             // trifft NIE auf '2026-09-16' (Regression seit 24.06., Commit 3ed78259).
             // Bewaehrtes Muster wie AdminTimeEditor/TimeEntry: laden + clientseitig filtern.
-            const start = `${filterMonth}-01`;
-            const end = format(endOfMonth(parseISO(start)), 'yyyy-MM-dd');
+            const start = isYearView ? `${filterMonth}-01-01` : `${filterMonth}-01`;
+            const end = isYearView ? `${filterMonth}-12-31` : format(endOfMonth(parseISO(start)), 'yyyy-MM-dd');
             const all = await base44.entities.Wastage.list('-date', 1000);
             return all.filter(i => i.date >= start && i.date <= end);
         },
@@ -84,6 +89,15 @@ export default function Wastage() {
         const map = new Map();
         articles.forEach(a => {
             if (a.tap_number != null && a.barcode) map.set(a.barcode, a.tap_number);
+        });
+        return map;
+    }, [articles]);
+
+    // Einkaufspreis je Barcode — Grundlage für Wert in CSV und Jahressumme
+    const priceByBarcode = React.useMemo(() => {
+        const map = new Map();
+        articles.forEach(a => {
+            if (a.purchase_price != null && a.barcode) map.set(a.barcode, a.purchase_price);
         });
         return map;
     }, [articles]);
@@ -187,6 +201,23 @@ export default function Wastage() {
 
     const monthlyTotal = monthItems.reduce((sum, i) => sum + (parseFloat(i.quantity) || 0), 0);
 
+    const handleCsvExport = () => {
+        if (filteredItems.length === 0) {
+            toast.warning('Keine Einträge im gewählten Zeitraum');
+            return;
+        }
+        const csv = buildWastageCsv(filteredItems, priceByBarcode);
+        const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = wastageCsvFilename(filterMonth);
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+    };
+
     if (!permissions.canEditShopping) return <PermissionDenied />;
 
     return (
@@ -200,21 +231,31 @@ export default function Wastage() {
                             <h1 className="page-title">Schwund & Verluste</h1>
                             <p className="page-subtitle">Dokumentation von Bruch, Nachtwächter und Verlusten</p>
                         </div>
-                        <PDFExportButton
-                            data={filteredItems}
-                            filename={`schwund-${filterMonth}`}
-                            title="Schwund & Verluste"
-                            columns={[
-                                { label: 'Datum',   field: 'date' },
-                                { label: 'Artikel', field: 'article_name' },
-                                { label: 'Menge',   field: 'quantity' },
-                                { label: 'Art',     field: 'type' },
-                                { label: 'Von',     field: 'noted_by' },
-                                { label: 'Notizen', field: 'notes' },
-                            ]}
-                            variant="outline"
-                            className="border-status-ok/70 text-status-ok hover:bg-status-ok/70 hover:text-white"
-                        />
+                        <div className="flex items-center gap-2">
+                            <PDFExportButton
+                                data={filteredItems}
+                                filename={`schwund-${filterMonth}`}
+                                title="Schwund & Verluste"
+                                columns={[
+                                    { label: 'Datum',   field: 'date' },
+                                    { label: 'Artikel', field: 'article_name' },
+                                    { label: 'Menge',   field: 'quantity' },
+                                    { label: 'Art',     field: 'type' },
+                                    { label: 'Von',     field: 'noted_by' },
+                                    { label: 'Notizen', field: 'notes' },
+                                ]}
+                                variant="outline"
+                                className="border-status-ok/70 text-status-ok hover:bg-status-ok/70 hover:text-white"
+                            />
+                            <Button
+                                variant="outline"
+                                onClick={handleCsvExport}
+                                className="min-h-[44px]"
+                            >
+                                <Download className="w-4 h-4 mr-2" />
+                                CSV
+                            </Button>
+                        </div>
                     </div>
 
                     {/* Stats — 4 types + monthly total */}
@@ -232,7 +273,7 @@ export default function Wastage() {
                             <div className="text-center">
                                 <div className="text-2xl mb-1">📊</div>
                                 <div className="text-2xl font-bold text-foreground">{monthlyTotal.toFixed(1)}</div>
-                                <div className="text-xs text-muted-foreground mt-1">Gesamt (Monat)</div>
+                                <div className="text-xs text-muted-foreground mt-1">Gesamt ({isYearView ? 'Jahr' : 'Monat'})</div>
                             </div>
                         </Card>
                     </div>
@@ -395,6 +436,7 @@ export default function Wastage() {
                     <MonthPicker
                         value={filterMonth}
                         onChange={setFilterMonth}
+                        allowYear
                         className="flex-1 max-w-xs"
                     />
                     <div className="flex-1 max-w-xs">
@@ -412,6 +454,11 @@ export default function Wastage() {
                         </Select>
                     </div>
                 </div>
+
+                {/* Jahressummen */}
+                {isYearView && (
+                    <WastageYearSummary items={monthItems} priceByBarcode={priceByBarcode} />
+                )}
 
                 {/* Liste */}
                 {Object.keys(groupedItems).length > 0 ? (
@@ -487,7 +534,7 @@ export default function Wastage() {
                         <div className="text-center text-muted-foreground">
                             <AlertTriangle className="w-12 h-12 mx-auto mb-3 opacity-30" />
                             <p className="text-lg font-medium">Keine Einträge</p>
-                            <p className="text-sm mt-1">Für diesen Monat wurden noch keine Verluste dokumentiert</p>
+                            <p className="text-sm mt-1">Für diesen Zeitraum wurden noch keine Verluste dokumentiert</p>
                         </div>
                     </Card>
                 )}
