@@ -54,6 +54,7 @@ import ReservationRequests from './pages/ReservationRequests';
 import ReserviertSchilder from './pages/ReserviertSchilder';
 import Reibung from './pages/Reibung';
 import Notifications from './pages/Notifications';
+import TeamNotes from './pages/TeamNotes';
 
 const { Pages, CorePages, SpecialPagesWithLayout, PublicPages, Layout, mainPage } = pagesConfig;
 const mainPageKey = mainPage ?? Object.keys(Pages)[0];
@@ -280,6 +281,15 @@ const AuthenticatedApp = () => {
       <Route path="/Vouchers" element={
         <LayoutWrapper currentPageName="Vouchers">
           <Vouchers />
+        </LayoutWrapper>
+      } />
+
+      {/* Notizen vom Chef — vollflächige Liste (Heute-Zeile öffnet bevorzugt das Sheet) */}
+      <Route path="/TeamNotes" element={
+        <LayoutWrapper currentPageName="TeamNotes">
+          <RoleGuard permission="canViewTodos">
+            <TeamNotes />
+          </RoleGuard>
         </LayoutWrapper>
       } />
 

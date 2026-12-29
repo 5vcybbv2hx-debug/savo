@@ -52,7 +52,7 @@ const PRIORITY_CONFIG = {
 
 // ── Create/Edit Modal ────────────────────────────────────────────────────────
 
-function NewsEditor({ open, onClose, editItem, currentUser, employees }) {
+export function NewsEditor({ open, onClose, editItem, currentUser, employees }) {
     const queryClient = useQueryClient();
     const [title, setTitle] = useState(editItem?.title || '');
     const [body, setBody] = useState(editItem?.body || '');

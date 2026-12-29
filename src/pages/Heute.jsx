@@ -23,6 +23,7 @@ import TeamClockRow from '@/components/heute/TeamClockRow';
 import HeuteRow from '@/components/heute/HeuteRow';
 import HeuteTiles from '@/components/heute/HeuteTiles';
 import NoteToBossSheet from '@/components/heute/NoteToBossSheet';
+import TeamNotesSheet from '@/components/news/TeamNotesSheet';
 import CallHub from '@/components/emergency/CallHub';
 import OlliAssistant from '@/components/olli/OlliAssistant';
 import OlliBubble from '@/components/olli/OlliBubble';
@@ -52,6 +53,7 @@ export default function Heute() {
     const permissions = usePermissions();
     const { data: currentEmployee } = useCurrentEmployee();
     const [noteOpen, setNoteOpen] = useState(false);
+    const [notesOpen, setNotesOpen] = useState(false);
     const [callOpen, setCallOpen] = useState(false);
     const [olliOpen, setOlliOpen] = useState(false);
     const navigate = useNavigate();
@@ -396,7 +398,8 @@ export default function Heute() {
                     <HeuteRow
                         icon={Newspaper}
                         title="Notizen"
-                        to="/Todos"
+                        subtitle={news.length === 1 ? '1 Notiz vom Chef' : `${news.length} Notizen vom Chef`}
+                        onClick={() => setNotesOpen(true)}
                         badge={news.length || undefined}
                     />
                     <HeuteRow
@@ -423,6 +426,14 @@ export default function Heute() {
                     <HeuteTiles tiles={tiles} />
                 </Section>
             )}
+
+            {/* Notizen vom Chef — Sheet statt Seitenwechsel */}
+            <TeamNotesSheet
+                open={notesOpen}
+                onOpenChange={setNotesOpen}
+                isManager={isManager}
+                currentUser={user}
+            />
 
             <NoteToBossSheet
                 open={noteOpen}
