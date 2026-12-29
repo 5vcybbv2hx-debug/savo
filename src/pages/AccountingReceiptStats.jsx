@@ -1,10 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
-import { format, subMonths, addMonths, endOfMonth } from 'date-fns';
+import { format, subMonths, endOfMonth } from 'date-fns';
 import { de } from 'date-fns/locale';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
+import MonthPicker, { useMonthSelection } from '@/components/ui/MonthPicker';
 import {
     monthsBack, monthOf, summarize, goodsByMonth, goodsByGroup,
     supplierComparison, depositBalance, priceIncreases, openLines,
@@ -19,10 +19,8 @@ import OpenMatching from '@/components/accounting/receipt-stats/OpenMatching';
 import ArticleAssignDialog from '@/components/accounting/receipt-stats/ArticleAssignDialog';
 import { rememberSupplierArticleName } from '@/lib/supplierArticleNames';
 
-const currentMonth = () => format(new Date(), 'yyyy-MM');
-
 export default function AccountingReceiptStats() {
-    const [month, setMonth] = useState(currentMonth);
+    const [month, setMonth] = useMonthSelection('receiptstats');
     const [assignTarget, setAssignTarget] = useState(null);
     const queryClient = useQueryClient();
 
@@ -97,26 +95,9 @@ export default function AccountingReceiptStats() {
                         <h1 className="page-title">Belege-Statistik</h1>
                         <p className="page-subtitle">Wareneinsatz, Preise, Lieferanten, Pfand</p>
                     </div>
-                    <div className="flex items-center gap-1.5">
-                        <button
-                            onClick={() => setMonth(format(subMonths(monthDate, 1), 'yyyy-MM'))}
-                            className="w-8 h-8 flex items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
-                            title="Vormonat"
-                        >
-                            <ChevronLeft className="w-4 h-4" />
-                        </button>
-                        <span className="text-[13.5px] font-semibold text-foreground min-w-[110px] text-center">
-                            {format(monthDate, 'MMMM yyyy', { locale: de })}
-                        </span>
-                        <button
-                            onClick={() => setMonth(format(addMonths(monthDate, 1), 'yyyy-MM'))}
-                            className="w-8 h-8 flex items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
-                            title="Folgemonat"
-                        >
-                            <ChevronRight className="w-4 h-4" />
-                        </button>
-                    </div>
                 </div>
+
+                <MonthPicker value={month} onChange={setMonth} />
 
                 {isLoading ? (
                     <div className="flex items-center justify-center py-20">

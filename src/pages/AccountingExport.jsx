@@ -17,10 +17,11 @@ import PermissionDenied from '@/components/auth/PermissionDenied';
 import { Button } from '@/components/ui/button';
 import {
     Download, FileText, Archive, CheckCircle2,
-    ChevronLeft, ChevronRight, AlertTriangle,
+    AlertTriangle,
     ChevronDown, BookOpen, Receipt, Package, FileJson
 } from 'lucide-react';
-import { format, subMonths, addMonths } from 'date-fns';
+import { format } from 'date-fns';
+import MonthPicker, { useMonthSelection } from '@/components/ui/MonthPicker';
 import { de } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -30,27 +31,6 @@ import { sanitizeCsvCell } from '@/lib/csvSafe';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const fmt = n => (n ?? 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-function MonthNav({ value, onChange }) {
-    const date = new Date(value + '-01');
-    const isCurrentMonth = value === format(new Date(), 'yyyy-MM');
-    return (
-        <div className="flex items-center gap-2">
-            <button onClick={() => onChange(format(subMonths(date, 1), 'yyyy-MM'))}
-                className="w-9 h-9 flex items-center justify-center rounded-xl border border-border text-muted-foreground hover:text-foreground hover:bg-accent transition-all">
-                <ChevronLeft className="w-4 h-4" />
-            </button>
-            <span className="text-base font-bold text-foreground min-w-[130px] text-center">
-                {format(date, 'MMMM yyyy', { locale: de })}
-            </span>
-            <button onClick={() => onChange(format(addMonths(date, 1), 'yyyy-MM'))}
-                disabled={isCurrentMonth}
-                className="w-9 h-9 flex items-center justify-center rounded-xl border border-border text-muted-foreground hover:text-foreground hover:bg-accent transition-all disabled:opacity-30 disabled:cursor-not-allowed">
-                <ChevronRight className="w-4 h-4" />
-            </button>
-        </div>
-    );
-}
 
 // ── DATEV EXTF Buchungsstapel ─────────────────────────────────────────────────
 function buildDATEVCsv(receipts, cashbookEntries, invoices, month, beraterNr, mandantenNr) {
@@ -160,7 +140,7 @@ function downloadFile(content, filename, mime) {
 // ── Hauptseite ────────────────────────────────────────────────────────────────
 export default function AccountingExport() {
     const permissions = usePermissions();
-    const [selectedMonth, setSelectedMonth] = useState(format(new Date(), 'yyyy-MM'));
+    const [selectedMonth, setSelectedMonth] = useMonthSelection('export');
     const [exporting,     setExporting]     = useState(false);
     const [showAdvanced,  setShowAdvanced]  = useState(false);
     const [beraterNr,     setBeraterNr]     = useState('');
@@ -290,7 +270,7 @@ export default function AccountingExport() {
                 </div>
 
                 {/* ── Monatsauswahl ────────────────────────────────────────── */}
-                <MonthNav value={selectedMonth} onChange={setSelectedMonth} />
+                <MonthPicker value={selectedMonth} onChange={setSelectedMonth} />
 
                 {/* ── Monats-Übersicht ─────────────────────────────────────── */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">

@@ -21,10 +21,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import {
     Plus, TrendingUp, TrendingDown, BookOpen,
-    Trash2, ExternalLink, ChevronLeft, ChevronRight,
+    Trash2, ExternalLink, ChevronRight,
     Zap, ChevronDown, Wallet, FileText
 } from 'lucide-react';
-import { format, subMonths, addMonths, parseISO } from 'date-fns';
+import { format, parseISO } from 'date-fns';
+import MonthPicker, { useMonthSelection } from '@/components/ui/MonthPicker';
 import { de } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -72,26 +73,6 @@ const EMPTY_FORM = {
     payment_method: 'Bar',
     source:         'manuell',
 };
-
-// ── Monatsnavigation ──────────────────────────────────────────────────────────
-function MonthNav({ value, onChange }) {
-    const date = new Date(value + '-01');
-    return (
-        <div className="flex items-center gap-1.5">
-            <button onClick={() => onChange(format(subMonths(date, 1), 'yyyy-MM'))}
-                className="w-8 h-8 flex items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-accent transition-all">
-                <ChevronLeft className="w-4 h-4" />
-            </button>
-            <span className="text-sm font-bold text-foreground min-w-[110px] text-center">
-                {format(date, 'MMMM yyyy', { locale: de })}
-            </span>
-            <button onClick={() => onChange(format(addMonths(date, 1), 'yyyy-MM'))}
-                className="w-8 h-8 flex items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-accent transition-all">
-                <ChevronRight className="w-4 h-4" />
-            </button>
-        </div>
-    );
-}
 
 // ── Buchungs-Formular ─────────────────────────────────────────────────────────
 function EntryForm({ data, onChange }) {
@@ -281,7 +262,7 @@ export default function AccountingCashbook() {
     const permissions = usePermissions();
     const queryClient = useQueryClient();
 
-    const [selectedMonth, setSelectedMonth] = useState(format(new Date(), 'yyyy-MM'));
+    const [selectedMonth, setSelectedMonth] = useMonthSelection('cashbook');
     const [typeFilter,    setTypeFilter]    = useState('alle');
     const [modalOpen,     setModalOpen]     = useState(false);
     const [editOpen,      setEditOpen]      = useState(false);
@@ -419,7 +400,7 @@ export default function AccountingCashbook() {
                 </div>
 
                 {/* ── Monatsnavigation ────────────────────────────────────── */}
-                <MonthNav value={selectedMonth} onChange={setSelectedMonth} />
+                <MonthPicker value={selectedMonth} onChange={setSelectedMonth} />
 
                 {/* ── Kassenstand Bar ──────────────────────────────────────── */}
                 <div className={cn(

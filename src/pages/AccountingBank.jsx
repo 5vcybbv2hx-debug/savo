@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
-import MonthNavigator from '@/components/accounting/MonthNavigator';
+import MonthPicker, { useMonthSelection } from '@/components/ui/MonthPicker';
 
 const fmt = (n) => n?.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) ?? '0,00';
 
@@ -181,7 +181,7 @@ export default function AccountingBank() {
     const queryClient = useQueryClient();
     const csvRef = useRef();
     const [selectedAccountId, setSelectedAccountId] = useState(null);
-    const [selectedMonth, setSelectedMonth] = useState(format(new Date(), 'yyyy-MM'));
+    const [selectedMonth, setSelectedMonth] = useMonthSelection('bank');
     const [search, setSearch] = useState('');
     const [matchFilter, setMatchFilter] = useState('alle');
     const [showAddAccount, setShowAddAccount] = useState(false);
@@ -275,7 +275,6 @@ export default function AccountingBank() {
                         )}
                     </div>
                     <div className="flex items-center gap-2">
-                        <MonthNavigator value={selectedMonth} onChange={setSelectedMonth} />
                         <Button size="sm" variant="outline" onClick={() => setShowAddAccount(true)} className="gap-1">
                             <Plus className="w-4 h-4" />
                         </Button>
@@ -284,6 +283,9 @@ export default function AccountingBank() {
             </div>
 
             <div className="px-4 md:px-6 max-w-3xl mx-auto pt-4 space-y-4">
+
+                {/* Monatsauswahl */}
+                <MonthPicker value={selectedMonth} onChange={setSelectedMonth} />
 
                 {/* Konten-Auswahl */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

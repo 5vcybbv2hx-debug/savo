@@ -21,6 +21,7 @@ import PDFExportButton from '@/components/export/PDFExportButton';
 import { usePermissions } from '@/components/auth/usePermissions';
 import PermissionDenied from '@/components/auth/PermissionDenied';
 import WastageTemplates from '@/components/wastage/WastageTemplates';
+import MonthPicker, { useMonthSelection } from '@/components/ui/MonthPicker';
 
 const wastageTypes = [
     { value: 'Bruch',       label: 'Bruch (heruntergefallen)', icon: '💥', badgeClass: 'bg-destructive/10 text-destructive border-destructive/20' },
@@ -49,7 +50,7 @@ export default function Wastage() {
     const [wastageType, setWastageType]       = useState('Bruch');
     const [notes, setNotes]                   = useState('');
     const [entryDate, setEntryDate]           = useState(format(new Date(), 'yyyy-MM-dd'));
-    const [filterMonth, setFilterMonth]       = useState(format(new Date(), 'yyyy-MM'));
+    const [filterMonth, setFilterMonth]       = useMonthSelection('wastage');
     const [filterType, setFilterType]         = useState('Alle');
     const [deleteConfirmId, setDeleteConfirmId] = useState(null);
 
@@ -390,16 +391,12 @@ export default function Wastage() {
                 </Card>
 
                 {/* Filter */}
-                <div className="flex flex-col sm:flex-row gap-3 mb-6">
-                    <div className="flex-1 max-w-xs">
-                        <Label className="mb-1.5 block text-sm">Monat</Label>
-                        <Input
-                            type="month"
-                            value={filterMonth}
-                            onChange={(e) => setFilterMonth(e.target.value)}
-                            className="min-h-[44px]"
-                        />
-                    </div>
+                <div className="flex flex-col sm:flex-row sm:items-start gap-3 mb-6">
+                    <MonthPicker
+                        value={filterMonth}
+                        onChange={setFilterMonth}
+                        className="flex-1 max-w-xs"
+                    />
                     <div className="flex-1 max-w-xs">
                         <Label className="mb-1.5 block text-sm">Typ filtern</Label>
                         <Select value={filterType} onValueChange={setFilterType}>

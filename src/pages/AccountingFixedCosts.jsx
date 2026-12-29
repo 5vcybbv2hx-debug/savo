@@ -24,10 +24,11 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Switch } from '@/components/ui/switch';
 import {
     Plus, RefreshCw, AlertTriangle, CheckCircle2,
-    ChevronLeft, ChevronRight, Trash2, ChevronDown,
+    Trash2, ChevronDown,
     CalendarClock, Euro
 } from 'lucide-react';
-import { format, addMonths, subMonths, differenceInDays } from 'date-fns';
+import { format, differenceInDays } from 'date-fns';
+import MonthPicker, { useMonthSelection } from '@/components/ui/MonthPicker';
 import { de } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -62,26 +63,6 @@ const EMPTY_FORM = {
     contact_person: '', contact_phone: '',
     tax_treatment: 'Betriebsausgabe', document_url: '',
 };
-
-// ── Monatsnavigation ──────────────────────────────────────────────────────────
-function MonthNav({ value, onChange }) {
-    const date = new Date(value + '-01');
-    return (
-        <div className="flex items-center gap-1.5">
-            <button onClick={() => onChange(format(subMonths(date, 1), 'yyyy-MM'))}
-                className="w-8 h-8 flex items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-accent transition-all">
-                <ChevronLeft className="w-4 h-4" />
-            </button>
-            <span className="text-sm font-bold text-foreground min-w-[110px] text-center">
-                {format(date, 'MMMM yyyy', { locale: de })}
-            </span>
-            <button onClick={() => onChange(format(addMonths(date, 1), 'yyyy-MM'))}
-                className="w-8 h-8 flex items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-accent transition-all">
-                <ChevronRight className="w-4 h-4" />
-            </button>
-        </div>
-    );
-}
 
 // ── Fixkosten-Formular ────────────────────────────────────────────────────────
 function FixedCostForm({ data, onChange }) {
@@ -253,7 +234,7 @@ export default function AccountingFixedCosts() {
     const queryClient = useQueryClient();
     const now = new Date();
 
-    const [selectedMonth, setSelectedMonth] = useState(format(now, 'yyyy-MM'));
+    const [selectedMonth, setSelectedMonth] = useMonthSelection('fixedcosts');
     const [view,          setView]          = useState('monat'); // 'monat' | 'verwaltung'
     const [catFilter,     setCatFilter]     = useState('alle');
     const [modalOpen,     setModalOpen]     = useState(false);
@@ -513,14 +494,13 @@ export default function AccountingFixedCosts() {
                 {view === 'monat' && (
                     <>
                         {/* ── Monatsnavigation ────────────────────────────── */}
+                        <MonthPicker value={selectedMonth} onChange={setSelectedMonth} />
+
                         <div className="flex items-center justify-between">
-                            <MonthNav value={selectedMonth} onChange={setSelectedMonth} />
-                            <div className="text-right">
-                                <p className="text-sm font-bold text-foreground">{fmt(totals.total)} €</p>
-                                <p className="text-[10px] text-muted-foreground">
-                                    {totals.open > 0 ? `${totals.open} offen` : 'alle bezahlt'}
-                                </p>
-                            </div>
+                            <p className="text-sm font-bold text-foreground">{fmt(totals.total)} €</p>
+                            <p className="text-[10px] text-muted-foreground">
+                                {totals.open > 0 ? `${totals.open} offen` : 'alle bezahlt'}
+                            </p>
                         </div>
 
                         {/* ── KPI ─────────────────────────────────────────── */}

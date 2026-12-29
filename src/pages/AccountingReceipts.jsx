@@ -23,10 +23,11 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
     Camera, Upload, Sparkles, Receipt, Trash2, ExternalLink,
-    Plus, Search, X, ChevronLeft, ChevronRight, ImageOff, Pencil, AlertCircle, Files, RefreshCw, BarChart3, Printer
+    Plus, Search, X, ChevronRight, ImageOff, Pencil, AlertCircle, Files, RefreshCw, BarChart3, Printer
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { format, subMonths, addMonths } from 'date-fns';
+import { format } from 'date-fns';
+import MonthPicker, { useMonthSelection } from '@/components/ui/MonthPicker';
 import { de } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -59,26 +60,6 @@ const CATEGORY_ACCOUNT = {
     'Bewirtung': '4650', 'Büro': '4930', 'Marketing': '4600', 'Sonstiges': '4990',
 };
 const fmt = n => (n ?? 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-// ── Monatsnavigation ──────────────────────────────────────────────────────────
-function MonthNav({ value, onChange }) {
-    const date = new Date(value + '-01');
-    return (
-        <div className="flex items-center gap-1.5">
-            <button onClick={() => onChange(format(subMonths(date, 1), 'yyyy-MM'))}
-                className="w-8 h-8 flex items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-accent transition-all">
-                <ChevronLeft className="w-4 h-4" />
-            </button>
-            <span className="text-sm font-bold text-foreground min-w-[110px] text-center">
-                {format(date, 'MMMM yyyy', { locale: de })}
-            </span>
-            <button onClick={() => onChange(format(addMonths(date, 1), 'yyyy-MM'))}
-                className="w-8 h-8 flex items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-accent transition-all">
-                <ChevronRight className="w-4 h-4" />
-            </button>
-        </div>
-    );
-}
 
 // ── Beleg-Formular ────────────────────────────────────────────────────────────
 function ReceiptForm({ data, onChange, duplicate }) {
@@ -307,7 +288,7 @@ export default function AccountingReceipts() {
     const permissions  = usePermissions();
     const queryClient  = useQueryClient();
 
-    const [selectedMonth, setSelectedMonth] = useState(format(new Date(), 'yyyy-MM'));
+    const [selectedMonth, setSelectedMonth] = useMonthSelection('receipts');
     const [catFilter,     setCatFilter]     = useState('alle');
     const [searchOpen,    setSearchOpen]    = useState(false);
     const [search,        setSearch]        = useState('');
@@ -1003,12 +984,11 @@ Bei Lieferscheinen (receipt_type "lieferschein") alle Preisfelder leer lassen.`,
                 )}
 
                 {/* ── Monatsnavigation + Summe ─────────────────────────────── */}
+                <MonthPicker value={selectedMonth} onChange={setSelectedMonth} />
+
                 <div className="flex items-center justify-between">
-                    <MonthNav value={selectedMonth} onChange={setSelectedMonth} />
-                    <div className="text-right">
-                        <p className="text-sm font-bold text-foreground">{fmt(totalGross)} €</p>
-                        <p className="text-[10px] text-muted-foreground">{filtered.length} Belege</p>
-                    </div>
+                    <p className="text-sm font-bold text-foreground">{fmt(totalGross)} €</p>
+                    <p className="text-[10px] text-muted-foreground">{filtered.length} Belege</p>
                 </div>
 
                 {/* ── Suche (nur wenn offen) ───────────────────────────────── */}
