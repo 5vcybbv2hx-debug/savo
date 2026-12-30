@@ -1,26 +1,30 @@
 /**
  * Verkaufs-Analyse — Zeitraum-Auswertung für Manager.
- * Datenbasis: DailyRevenue (Umsatz, Zahlarten), TimeEntry (Personalkosten),
- * Shift (Öffnungstage). Keine Schätzungen, keine Platzhalter.
+ * Datenbasis: DailyRevenue (Umsatz, Zahlarten), PosTagesumsatz (Bon-Summen),
+ * TimeEntry (Personalkosten), Shift (Öffnungstage), SalesReport/SalesDataItem
+ * (Artikelmengen je Produkt) und Article (Einkaufspreis für den Deckungsbeitrag).
+ * Keine Schätzungen, keine Platzhalter.
  */
 import React, { useState } from 'react';
 import { AlertTriangle, TrendingUp } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import useSalesAnalysis from '@/components/sales-analysis/useSalesAnalysis';
-import PeriodSwitch from '@/components/sales-analysis/PeriodSwitch';
+import PeriodPicker from '@/components/sales-analysis/PeriodPicker';
+import DataStatusCard from '@/components/sales-analysis/DataStatusCard';
 import SalesKpiGrid from '@/components/sales-analysis/SalesKpiGrid';
 import RevenueTrendCard from '@/components/sales-analysis/RevenueTrendCard';
 import WeekdayProfileCard from '@/components/sales-analysis/WeekdayProfileCard';
 import PaymentSplitCard from '@/components/sales-analysis/PaymentSplitCard';
 import TopDaysCard from '@/components/sales-analysis/TopDaysCard';
-import ArticlesEmptyCard from '@/components/sales-analysis/ArticlesEmptyCard';
-import { rangeLabel } from '@/lib/salesAnalysis';
+import ArticlesCard from '@/components/sales-analysis/ArticlesCard';
+import SalesReportEmptyCard from '@/components/sales-analysis/SalesReportEmptyCard';
+import { defaultSelection, monthKeyLabel } from '@/lib/salesAnalysisRange';
 
 function Skeleton() {
     return (
         <div className="space-y-4">
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5">
-                {[0, 1, 2, 3, 4, 5].map((i) => (
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+                {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
                     <Card key={i} className="p-3.5">
                         <div className="h-2.5 w-20 rounded bg-surface animate-pulse" />
                         <div className="h-5 w-24 rounded bg-surface animate-pulse mt-3" />
@@ -36,10 +40,15 @@ function Skeleton() {
 }
 
 export default function SalesAnalysis() {
-    const [periodKey, setPeriodKey] = useState('30');
-    const { current, previous, ranges, isLoading, error } = useSalesAnalysis(periodKey);
+    const [selection, setSelection] = useState(() => defaultSelection());
+    const {
+        current, previousYear, currentArticles, previousArticles,
+        ranges, dataStatus, isLoading, error,
+    } = useSalesAnalysis(selection);
 
-    const hasData = current.openingDays > 0 || current.daysWithClosing > 0;
+    const hasPreviousYear = previousYear.daysWithClosing > 0 || previousYear.transactions > 0;
+    const hasClosing = current.daysWithClosing > 0;
+    const hasArticles = currentArticles.rows.length > 0;
 
     return (
         <div className="p-4 md:p-6 max-w-5xl mx-auto space-y-4">
@@ -50,12 +59,12 @@ export default function SalesAnalysis() {
                         Verkaufs-Analyse
                     </h1>
                     <p className="page-subtitle">
-                        {rangeLabel(ranges.current)} · Vergleich zu {rangeLabel(ranges.previous)}
+                        {ranges.label} · Vergleich zu {ranges.prevLabel}
                     </p>
                 </div>
             </div>
 
-            <PeriodSwitch value={periodKey} onChange={setPeriodKey} />
+            <PeriodPicker selection={selection} onChange={setSelection} />
 
             {error && (
                 <Card className="p-4 border-destructive/40">
@@ -71,7 +80,15 @@ export default function SalesAnalysis() {
 
             {!isLoading && !error && (
                 <>
-                    <SalesKpiGrid current={current} previous={previous} />
+                    <DataStatusCard months={dataStatus} anchorLabel={monthKeyLabel(ranges.anchorMonth)} />
+
+                    <SalesKpiGrid
+                        current={current}
+                        previousYear={previousYear}
+                        articles={currentArticles}
+                        previousArticles={previousArticles}
+                        hasPreviousYear={hasPreviousYear}
+                    />
 
                     {current.gaps > 0 && (
                         <p className="text-[11px] text-muted-foreground px-1">
@@ -80,23 +97,33 @@ export default function SalesAnalysis() {
                         </p>
                     )}
 
-                    {!hasData ? (
-                        <Card className="p-6 text-center">
-                            <p className="text-sm font-medium text-foreground">Keine Daten im Zeitraum</p>
-                            <p className="text-xs text-muted-foreground mt-1">
-                                Sobald Tagesabschlüsse gebucht sind, erscheinen hier die Kennzahlen.
-                            </p>
-                        </Card>
-                    ) : (
+                    {hasClosing ? (
                         <>
-                            <RevenueTrendCard period={current} />
+                            <RevenueTrendCard
+                                period={current}
+                                previous={previousYear}
+                                previousLabel={ranges.prevLabel}
+                                hasPreviousYear={hasPreviousYear}
+                            />
                             <div className="grid md:grid-cols-2 gap-2.5">
                                 <WeekdayProfileCard period={current} />
                                 <PaymentSplitCard period={current} />
                             </div>
                             <TopDaysCard period={current} />
-                            <ArticlesEmptyCard />
                         </>
+                    ) : (
+                        <Card className="p-6 text-center">
+                            <p className="text-sm font-medium text-foreground">Keine Tagesabschlüsse im Zeitraum</p>
+                            <p className="text-xs text-muted-foreground mt-1">
+                                Sobald Tagesabschlüsse gebucht sind, erscheinen hier Umsatz, Zahlarten und Personal.
+                            </p>
+                        </Card>
+                    )}
+
+                    {hasArticles ? (
+                        <ArticlesCard articles={currentArticles} label={ranges.label} />
+                    ) : (
+                        <SalesReportEmptyCard label={ranges.label} defaultDate={ranges.current.to} />
                     )}
                 </>
             )}

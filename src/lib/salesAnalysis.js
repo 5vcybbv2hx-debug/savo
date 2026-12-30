@@ -21,52 +21,9 @@ export {
     buildRateMap, delta, fmtEUR, fmtEUR2, fmtNum, fmtPct, weekdayIndex,
 } from '@/lib/monthlyAnalysis';
 
-export const PERIODS = [
-    { key: '7', label: '7 Tage' },
-    { key: '30', label: '30 Tage' },
-    { key: '90', label: '90 Tage' },
-    { key: 'month', label: 'Monat' },
-];
-
-const DAY_MS = 86400000;
-
-const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
-
 export const isoOf = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 
 const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
-
-/**
- * Aktueller Zeitraum + Vorperiode gleicher Länge.
- * Der Zeitraum endet am letzten abgeschlossenen Tag (gestern), damit der
- * laufende Abend nicht dauerhaft als Lücke erscheint.
- */
-export function buildPeriods(periodKey, now = new Date()) {
-    const end = addDays(startOfDay(now), -1);
-    const start = periodKey === 'month'
-        ? new Date(end.getFullYear(), end.getMonth(), 1)
-        : addDays(end, -(Number(periodKey) - 1));
-
-    const days = Math.round((end - start) / DAY_MS) + 1;
-    const prevEnd = addDays(start, -1);
-    const prevStart = addDays(prevEnd, -(days - 1));
-
-    return {
-        current: { from: isoOf(start), to: isoOf(end), days },
-        previous: { from: isoOf(prevStart), to: isoOf(prevEnd), days },
-        fetch: { from: isoOf(prevStart), to: isoOf(end) },
-    };
-}
-
-/** "01.11.–18.12.2026" bzw. mit beiden Jahren bei Jahreswechsel. */
-export function rangeLabel({ from, to }) {
-    const f = new Date(`${from}T12:00:00`);
-    const t = new Date(`${to}T12:00:00`);
-    const dm = (x) => `${pad2(x.getDate())}.${pad2(x.getMonth() + 1)}.`;
-    return f.getFullYear() === t.getFullYear()
-        ? `${dm(f)}–${dm(t)}${t.getFullYear()}`
-        : `${dm(f)}${f.getFullYear()} – ${dm(t)}${t.getFullYear()}`;
-}
 
 /** Relative Veränderung in Prozent — null, wenn die Vorperiode 0 war. */
 export function relDelta(current, previous) {
@@ -77,7 +34,15 @@ export function relDelta(current, previous) {
 /** Kurzformat für Achsen: 1.250 € → "1.250 €". */
 export const fmtEURShort = (n) => `${Math.round(n || 0).toLocaleString('de-DE')} €`;
 
-export function computePeriod({ from, to, revenues, timeEntries, shifts, rateMap }) {
+export function computePeriod({ from, to, revenues, timeEntries, shifts, rateMap, bonRows }) {
+    // Bon-Summen kommen getrennt aus dem Bestellbericht (PosTagesumsatz) —
+    // nie mit den Artikelmengen des Verkaufsberichts vermischt.
+    const transactions = (bonRows || []).reduce((sum, b) => {
+        const d = String(b.business_date || '').slice(0, 10);
+        if (d < from || d > to) return sum;
+        return sum + (Number(b.order_count) || 0);
+    }, 0);
+
     const revByDate = new Map();
     for (const r of revenues || []) {
         const d = (r.date || '').slice(0, 10);
@@ -167,6 +132,8 @@ export function computePeriod({ from, to, revenues, timeEntries, shifts, rateMap
         other,
         openingDays,
         daysWithClosing,
+        transactions,
+        avgBon: transactions ? revenue / transactions : null,
         gaps: openingDays - daysWithClosing,
         avgPerDay: daysWithClosing ? revenue / daysWithClosing : 0,
         cardShare: revenue ? (card / revenue) * 100 : 0,
