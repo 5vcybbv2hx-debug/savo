@@ -3,6 +3,7 @@
  *
  * Datenquellen (bewusst getrennt von den Bon-Summen des Bestellberichts):
  *  · SalesReport mit report_type "Artikelverkäufe" → extracted_data.items
+ *    (oder .positions; extracted_data darf auch als JSON-String vorliegen)
  *  · SalesDataItem (Verkaufsübersichten je Bericht)
  * Beide beschreiben denselben Bericht — je Bericht gilt genau eine Quelle
  * (die gespeicherten Zeilen, sonst die Auslesung), damit nichts doppelt zählt.
@@ -44,6 +45,128 @@ export function buildArticleIndex(articles) {
     return { byNumber, byName };
 }
 
+// ── Berichte lesen ───────────────────────────────────────────────────────────
+
+const REPORT_TYPE_KEY = 'artikelverk';
+const POSITION_KEYS = ['items', 'positions', 'rows', 'lines'];
+
+/** "Artikelverkäufe" · "artikelverkäufe" · "Artikelverkaeufe" → gleich */
+function typeKey(value) {
+    return String(value || '')
+        .toLowerCase()
+        .replace(/ä/g, 'ae')
+        .replace(/ö/g, 'oe')
+        .replace(/ü/g, 'ue')
+        .replace(/ß/g, 'ss')
+        .replace(/[^a-z0-9]/g, '');
+}
+
+export function isArticleReport(report) {
+    return typeKey(report?.report_type).includes(REPORT_TYPE_KEY);
+}
+
+/** extracted_data liegt als Objekt oder als JSON-String vor — beides lesen. */
+export function readExtracted(report) {
+    const raw = report?.extracted_data;
+    if (!raw) return {};
+    if (typeof raw === 'string') {
+        try {
+            const parsed = JSON.parse(raw);
+            return parsed && typeof parsed === 'object' ? parsed : {};
+        } catch {
+            return {};
+        }
+    }
+    return typeof raw === 'object' ? raw : {};
+}
+
+/** Zeitraum des Berichts: aus extracted_data.from/to, sonst report_date. */
+export function reportPeriod(report) {
+    const ed = readExtracted(report);
+    const fallback = normalizeItemDate(report?.report_date);
+    const a = normalizeItemDate(ed.from || ed.start || ed.date || fallback);
+    const b = normalizeItemDate(ed.to || ed.end || ed.date || a || fallback);
+    if (!a && !b) return null;
+    const from = a || b;
+    const to = b || a;
+    return from <= to ? { from, to } : { from: to, to: from };
+}
+
+function positionRevenue(it) {
+    const direct = it.revenue ?? it.umsatz ?? it.gross ?? it.brutto ?? it.amount;
+    if (direct != null && direct !== '') return Number(direct) || 0;
+    return (Number(it.net ?? it.netto) || 0) + (Number(it.vat ?? it.mwst) || 0);
+}
+
+/** Artikelzeilen eines Berichts (erster gefundener Positionsschlüssel). */
+export function reportRows(report) {
+    const ed = readExtracted(report);
+    const list = POSITION_KEYS.map((k) => ed[k]).find((v) => Array.isArray(v) && v.length) || [];
+    const headDate = normalizeItemDate(ed.date);
+    return list.map((it) => ({
+        name: it.name ?? it.item_name ?? it.bezeichnung ?? it.produkt ?? '',
+        category: it.category ?? it.kategorie ?? it.group ?? '',
+        quantity: Number(it.quantity ?? it.menge ?? it.quantity_sold ?? it.anzahl) || 0,
+        revenue: positionRevenue(it),
+        articleNumber: it.article_number || it.article_no || it.artikelnummer || it.artikel_nr || '',
+        date: normalizeItemDate(it.date || it.datum || headDate),
+    }));
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const daysBetween = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS) + 1;
+
+function monthsBetween(from, to) {
+    const out = [];
+    if (!from || !to) return out;
+    let y = Number(from.slice(0, 4));
+    let m = Number(from.slice(5, 7));
+    const endY = Number(to.slice(0, 4));
+    const endM = Number(to.slice(5, 7));
+    if (!y || !m || !endY || !endM) return out;
+    while ((y < endY || (y === endY && m <= endM)) && out.length < 120) {
+        out.push(`${y}-${pad2(m)}`);
+        m += 1;
+        if (m > 12) { m = 1; y += 1; }
+    }
+    return out;
+}
+
+/**
+ * Berichte, die das Fenster überlappen — ohne Doppelzählung:
+ * der Bericht mit dem größten Zeitraum gilt, kleinere nur für Tage,
+ * die dort noch fehlen.
+ */
+export function selectArticleReports({ reports, from, to }) {
+    const candidates = [];
+    for (const rep of reports || []) {
+        if (!isArticleReport(rep)) continue;
+        const period = reportPeriod(rep);
+        if (!period) continue;
+        const start = period.from > from ? period.from : from;
+        const end = period.to < to ? period.to : to;
+        if (start > end) continue;
+        candidates.push({
+            report: rep,
+            span: daysBetween(period.from, period.to),
+            overlap: { start, end },
+            overlapDays: daysBetween(start, end),
+        });
+    }
+
+    candidates.sort((a, b) => b.span - a.span || b.overlapDays - a.overlapDays);
+
+    const accepted = [];
+    const covered = [];
+    for (const c of candidates) {
+        const already = covered.some((r) => r.start <= c.overlap.start && r.end >= c.overlap.end);
+        if (already) continue;
+        accepted.push(c.report);
+        covered.push(c.overlap);
+    }
+    return accepted;
+}
+
 /**
  * Zeilen des Zeitraums einsammeln — je Bericht nur eine Quelle.
  * @returns {{rows: Array, reportMonths: Set<string>}}
@@ -68,30 +191,20 @@ export function collectArticleSales({ reports, dataItems, from, to }) {
     const usedReports = new Set();
     const reportMonths = new Set();
 
-    for (const rep of reports || []) {
-        if (rep.report_type !== 'Artikelverkäufe') continue;
-        const d = normalizeItemDate(rep.report_date);
-        if (!d || d < from || d > to) continue;
+    for (const rep of selectArticleReports({ reports, from, to })) {
         usedReports.add(rep.id);
-        reportMonths.add(d.slice(0, 7));
+        const period = reportPeriod(rep);
+        if (period) for (const m of monthsBetween(period.from, period.to)) reportMonths.add(m);
 
         const stored = storedByReport.get(rep.id);
-        const list = stored?.length
-            ? stored
-            : (rep.extracted_data?.items || []).map((it) => ({
-                name: it.name,
-                category: it.category,
-                quantity: it.quantity,
-                revenue: it.revenue,
-                articleNumber: it.article_number || it.article_no,
-            }));
-        rows.push(...list);
+        rows.push(...(stored?.length ? stored : reportRows(rep)));
     }
 
     // Verkaufsübersichten ohne (mehr vorhandenen) Bericht: nur echte Artikelzeilen,
     // Umsatzzeilen aus Z-Abschlägen haben keine Kategorie und bleiben draußen.
+    const knownReports = new Set((reports || []).map((r) => r.id));
     for (const [reportId, list] of storedByReport) {
-        if (usedReports.has(reportId)) continue;
+        if (usedReports.has(reportId) || knownReports.has(reportId)) continue;
         for (const row of list) {
             if (row.category) rows.push(row);
         }
@@ -158,9 +271,10 @@ export function aggregateArticles(rows, articleIndex) {
 export function articleMonthsOf({ reports, dataItems }) {
     const months = new Set();
     for (const rep of reports || []) {
-        if (rep.report_type !== 'Artikelverkäufe') continue;
-        const d = normalizeItemDate(rep.report_date);
-        if (d) months.add(d.slice(0, 7));
+        if (!isArticleReport(rep)) continue;
+        const period = reportPeriod(rep);
+        if (!period) continue;
+        for (const m of monthsBetween(period.from, period.to)) months.add(m);
     }
     for (const it of dataItems || []) {
         if (!it.category) continue;
