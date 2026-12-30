@@ -10,8 +10,13 @@
  *
  * Abgleich mit dem Artikelstamm über Artikelnummer (Barcode + Lieferanten-
  * nummern) und Name. Ohne Treffer bleibt der Deckungsbeitrag leer statt 0.
+ *
+ * Kosten je Portion in fester Reihenfolge: Rezeptkosten (recipeCosting.js,
+ * Quelle der Wahrheit) → gepflegter Karten-Einkaufspreis → Artikel-Einkaufspreis
+ * je Portion → keine Kosten. Flaschenpreise gelten nie als Portionspreis.
  */
 import { pad2 } from '@/lib/monthlyAnalysis';
+import { calcIngredientCost, calcRecipeCost } from '@/lib/recipeCosting';
 
 /** "2026-03-10" · "10.03.2026" · "2026-03-10T…" → "2026-03-10" */
 export function normalizeItemDate(value) {
@@ -42,7 +47,8 @@ export function buildArticleIndex(articles) {
         const key = nameKey(a.name);
         if (key) byName.set(key, a);
     }
-    return { byNumber, byName };
+    // `list` für die Rezeptkosten (calcRecipeCost sucht Zutaten per article_id)
+    return { byNumber, byName, list: articles || [] };
 }
 
 // ── Karte (MenuItem) ────────────────────────────────────────────────────────
@@ -91,7 +97,7 @@ export function buildMenuIndex({ menuItems, recipes }) {
         for (const id of recipe.linked_menu_item_ids || []) linkRecipe(recipe, menuById.get(id));
     }
 
-    return { byName, byArticleId, byRecipeName };
+    return { byName, byArticleId, byRecipeName, recipesById };
 }
 
 function resolveMenuItem(entry, menuIndex) {
@@ -271,6 +277,67 @@ export function collectArticleSales({ reports, dataItems, from, to }) {
     return { rows, reportMonths };
 }
 
+// ── Kosten je Portion ──────────────────────────────────────────────────────
+
+/** "2 cl" · "0,33 l" · "4cl" → { amount, unit }; null, wenn nicht lesbar. */
+function parseSize(size) {
+    const v = String(size || '').toLowerCase().replace(',', '.').trim();
+    const m = v.match(/(\d+(?:\.\d+)?)\s*(ml|cl|kg|g|l)\b/);
+    if (!m) return null;
+    return { amount: parseFloat(m[1]), unit: m[2] };
+}
+
+/** Kategorien, die als Flasche eingekauft werden — nie als Portionspreis verwenden. */
+const BOTTLE_CATEGORY = /spirituos|wein|lik(ö|oe)r/i;
+
+/** Rezeptkosten je Portion — Rezeptkosten sind die Quelle der Wahrheit. */
+function recipeUnitCost(menuItem, menuIndex, articles) {
+    if (!menuItem?.linked_recipe_id) return null;
+    const recipe = menuIndex?.recipesById?.get(menuItem.linked_recipe_id);
+    if (!recipe?.ingredients?.length) return null;
+    const hasVariants = (recipe.mix_variants || []).length > 0;
+    const baseIngredients = hasVariants
+        ? recipe.ingredients.filter((i) => i.is_base !== false)
+        : recipe.ingredients;
+    const variant = hasVariants && menuItem.linked_variant_name
+        ? (recipe.mix_variants || []).find((v) => v.name === menuItem.linked_variant_name)
+        : null;
+    const cost = calcRecipeCost(baseIngredients, articles, {
+        variantIngredients: variant?.ingredients || [],
+    });
+    return cost > 0 ? cost : null;
+}
+
+/**
+ * Kosten je verkaufter Portion in fester Reihenfolge:
+ * (a) Menüpunkt mit Rezept → Rezeptkosten, (b) gepflegter Karten-Einkaufspreis,
+ * (c) Artikel-Einkaufspreis je Portion, (d) keine Kostenbasis.
+ * Flaschenpreise gelten nie als Portionspreis: bei Spirituosen/Wein wird über
+ * cl × Literpreis gerechnet (Größe am Menüpunkt), sonst bleibt die Zeile ohne Kosten.
+ */
+export function resolveUnitCost(entry, { articleIndex, menuIndex } = {}) {
+    const articles = articleIndex?.list || [];
+
+    const fromRecipe = recipeUnitCost(entry.menuItem, menuIndex, articles);
+    if (fromRecipe != null) return { cost: fromRecipe, basis: 'recipe' };
+
+    const menuPrice = parseFloat(entry.menuItem?.purchase_price);
+    if (Number.isFinite(menuPrice) && menuPrice > 0) return { cost: menuPrice, basis: 'article' };
+
+    const article = entry.article;
+    const unitPrice = parseFloat(article?.purchase_price);
+    if (!article || !Number.isFinite(unitPrice) || unitPrice <= 0) return { cost: null, basis: 'none' };
+
+    // Spirituosen & Wein: nur je Portion (cl × Literpreis / 1000), nie den Flaschenpreis
+    const size = parseSize(entry.menuItem?.size);
+    if (size) {
+        const portion = calcIngredientCost(article, size.amount, size.unit);
+        if (portion > 0) return { cost: portion, basis: 'article' };
+    }
+    if (BOTTLE_CATEGORY.test(article.category || '')) return { cost: null, basis: 'none' };
+    return { cost: unitPrice, basis: 'article' };
+}
+
 /**
  * Zeilen zu Artikeln verdichten, Anteil und Deckungsbeitrag rechnen.
  * Die Zuordnung (Karte / Artikel / fehlt) ändert nur die Kennzeichnung,
@@ -312,19 +379,25 @@ export function aggregateArticles(rows, articleIndex, menuIndex = null) {
     const totalRevenue = [...map.values()].reduce((s, e) => s + e.revenue, 0);
 
     const list = [...map.values()].map((e) => {
-        const unitCost = Number(e.article?.purchase_price) || 0;
-        const hasCost = !!e.article && unitCost > 0;
+        const { cost, basis } = resolveUnitCost(e, { articleIndex, menuIndex });
+        const hasCost = cost != null && cost > 0;
+        const contribution = hasCost ? e.revenue - cost * e.quantity : null;
         return {
             ...e,
             share: totalRevenue ? (e.revenue / totalRevenue) * 100 : 0,
-            unitCost,
+            unitCost: hasCost ? cost : null,
+            costBasis: basis,
             hasCost,
-            contribution: hasCost ? e.revenue - unitCost * e.quantity : null,
+            contribution,
+            contributionPct: hasCost && e.revenue ? (contribution / e.revenue) * 100 : null,
         };
     }).sort((a, b) => b.revenue - a.revenue);
 
     const quantity = list.reduce((s, e) => s + e.quantity, 0);
-    const contribution = list.reduce((s, e) => s + (e.contribution || 0), 0);
+    const withCostRows = list.filter((e) => e.hasCost);
+    const withoutCostRows = list.filter((e) => !e.hasCost);
+    const contribution = withCostRows.reduce((s, e) => s + e.contribution, 0);
+    const revenueWithCost = withCostRows.reduce((s, e) => s + e.revenue, 0);
     const categories = [...new Set(list.map((e) => e.category))].sort((a, b) => a.localeCompare(b, 'de'));
     const menuCount = list.filter((e) => e.match === 'menu').length;
     const missingCount = list.filter((e) => e.match === 'missing').length;
@@ -334,7 +407,13 @@ export function aggregateArticles(rows, articleIndex, menuIndex = null) {
         quantity,
         revenue: totalRevenue,
         contribution,
-        withCost: list.filter((e) => e.hasCost).length,
+        contributionPct: revenueWithCost ? (contribution / revenueWithCost) * 100 : null,
+        revenueWithCost,
+        withCost: withCostRows.length,
+        withoutCost: withoutCostRows.length,
+        withoutCostRevenue: withoutCostRows.reduce((s, e) => s + e.revenue, 0),
+        recipeCount: list.filter((e) => e.costBasis === 'recipe').length,
+        articleBasisCount: list.filter((e) => e.costBasis === 'article').length,
         categories,
         menuCount,
         missingCount,

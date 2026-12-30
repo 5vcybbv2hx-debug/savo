@@ -15,8 +15,12 @@ const COLUMNS = [
     { key: 'quantity', label: 'Menge', align: 'right' },
     { key: 'revenue', label: 'Umsatz', align: 'right' },
     { key: 'share', label: 'Anteil', align: 'right' },
+    { key: 'costBasis', label: 'Kostenbasis', align: 'left', sortable: false },
     { key: 'contribution', label: 'Deckungsbeitrag', align: 'right' },
+    { key: 'contributionPct', label: 'DB %', align: 'right' },
 ];
+
+const COST_BASIS_LABEL = { recipe: 'Rezept', article: 'Artikel', none: 'keine' };
 
 /**
  * Artikel-Liste des Zeitraums: Menge, Umsatz, Anteil, Deckungsbeitrag.
@@ -66,7 +70,7 @@ export default function ArticlesCard({ articles, label }) {
                 <div className="min-w-0">
                     <p className="card-head-title">Artikel</p>
                     <p className="card-head-meta">
-                        {articles.rows.length} Artikel · {label} · Deckungsbeitrag aus dem Einkaufspreis
+                        {articles.rows.length} Artikel · {label} · Deckungsbeitrag aus Rezeptkosten
                     </p>
                 </div>
             </div>
@@ -123,7 +127,7 @@ export default function ArticlesCard({ articles, label }) {
                 </button>
             </div>
 
-            <div className="mt-3 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2">
+            <div className="mt-3 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">
                 <div className="stat-block">
                     <p className="stat-label">Menge</p>
                     <p className="stat-value mt-1">{fmtNum(articles.quantity, 0)}</p>
@@ -137,10 +141,23 @@ export default function ArticlesCard({ articles, label }) {
                     <p className="stat-value mt-1"><Money value={articles.contribution} /></p>
                 </div>
                 <div className="stat-block">
-                    <p className="stat-label">mit Einkaufspreis</p>
+                    <p className="stat-label">DB-Quote</p>
+                    <p className="stat-value mt-1">
+                        {articles.contributionPct == null ? '–' : fmtPct(articles.contributionPct)}
+                    </p>
+                </div>
+                <div className="stat-block">
+                    <p className="stat-label">mit Kostenbasis</p>
                     <p className="stat-value mt-1">
                         {articles.withCost}
                         <span className="text-[12px] font-normal text-muted-foreground"> / {articles.rows.length}</span>
+                    </p>
+                </div>
+                <div className="stat-block">
+                    <p className="stat-label">ohne Kostenbasis</p>
+                    <p className="stat-value mt-1">
+                        {articles.withoutCost}
+                        <span className="text-[12px] font-normal text-muted-foreground"> · nicht in der Summe</span>
                     </p>
                 </div>
                 <div className="stat-block">
@@ -160,7 +177,7 @@ export default function ArticlesCard({ articles, label }) {
             </div>
 
             <div className="mt-3 overflow-x-auto scrollbar-hide -mx-1">
-                <table className="w-full min-w-[620px] text-[12px]">
+                <table className="w-full min-w-[720px] text-[12px]">
                     <thead>
                         <tr className="text-muted-foreground">
                             {COLUMNS.map((c) => (
@@ -213,10 +230,21 @@ export default function ArticlesCard({ articles, label }) {
                                 <td className="py-1.5 px-1 text-right tabular-nums text-muted-foreground">
                                     {fmtPct(r.share)}
                                 </td>
+                                <td className="py-1.5 px-1">
+                                    <span className={cn(
+                                        'text-[11px] whitespace-nowrap',
+                                        r.costBasis === 'none' ? 'text-muted-foreground' : 'text-foreground',
+                                    )}>
+                                        {COST_BASIS_LABEL[r.costBasis] || 'keine'}
+                                    </span>
+                                </td>
                                 <td className="py-1.5 px-1 text-right tabular-nums">
                                     {r.hasCost
                                         ? <Money value={r.contribution} className="text-foreground" />
-                                        : <span className="text-muted-foreground" title="Kein Artikel mit Einkaufspreis zugeordnet">–</span>}
+                                        : <span className="text-muted-foreground" title="Ohne Kostenbasis — zählt nicht in die Summe">–</span>}
+                                </td>
+                                <td className="py-1.5 px-1 text-right tabular-nums text-muted-foreground">
+                                    {r.contributionPct == null ? '–' : fmtPct(r.contributionPct)}
                                 </td>
                             </tr>
                         ))}
