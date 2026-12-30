@@ -426,7 +426,7 @@ export default function Articles() {
         toast.success(`${filteredArticles.length} Artikel als CSV exportiert`);
     };
 
-    if (!permissions.canEditShopping) return <PermissionDenied />;
+    if (!permissions.canEditArticles) return <PermissionDenied />;
 
     // ── Render ────────────────────────────────────────────────────────────────
     return (

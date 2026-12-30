@@ -218,7 +218,7 @@ export default function Wastage() {
         URL.revokeObjectURL(url);
     };
 
-    if (!permissions.canEditShopping) return <PermissionDenied />;
+    if (!permissions.canEditWastage) return <PermissionDenied />;
 
     return (
         <div className="min-h-screen bg-background">

@@ -97,7 +97,8 @@ export const PERMISSION_MATRIX = {
     // ── Lager & Artikel ───────────────────────────────────────────────────────
     canViewWarehouse:            { roles: [M.MANAGER, M.VOLLZEIT, M.BARKEEPER, M.AUSHILFE],  terminal: false },
     canCreateArticles:           { roles: [M.MANAGER, M.BARKEEPER],                          terminal: false },
-    canEditArticles:             { roles: [M.MANAGER, M.BARKEEPER],                          terminal: false },
+    // Vollzeit war schon immer auf der Artikelseite (bisher über canEditShopping geprüft)
+    canEditArticles:             { roles: [M.MANAGER, M.VOLLZEIT, M.BARKEEPER],              terminal: false },
     canDeleteArticles:           { roles: [M.MANAGER],                                       terminal: false },
     canChangeArticlePrices:      { roles: [M.MANAGER],      sensitive: true,                 terminal: false },
     canViewPriceHistory:         { roles: [M.MANAGER, M.BARKEEPER],                          terminal: false },
@@ -110,9 +111,14 @@ export const PERMISSION_MATRIX = {
     canLinkSuppliers:            { roles: [M.MANAGER, M.BARKEEPER],                          terminal: false },
 
     // ── Einkauf / Auffüllen ───────────────────────────────────────────────────
-    // Aushilfe hat keinen Zugriff auf Einkauf/Auffüllen
-    canViewShopping:             { roles: [M.MANAGER, M.VOLLZEIT, M.BARKEEPER],              terminal: false },
-    canEditShopping:             { roles: [M.MANAGER, M.VOLLZEIT, M.BARKEEPER],              terminal: false },
+    // Einkaufsliste (QuickList): offen für jede Kraft — Entscheidung Pierre vom 03.12.
+    // union: eine persönliche Freigabe im Employee-Datensatz erweitert das Recht,
+    // hebt es aber nie auf (Vereinigung statt Vorrang der Rollenliste).
+    canViewShopping:             { roles: [M.MANAGER, M.VOLLZEIT, M.BARKEEPER, M.AUSHILFE],  union: true, terminal: false },
+    canEditShopping:             { roles: [M.MANAGER, M.VOLLZEIT, M.BARKEEPER, M.AUSHILFE],  union: true, terminal: false },
+    // Lieferantenbestellungen (ShoppingList) — unverändert nur Manager/Vollzeit/Barkeeper
+    canViewShoppingOrders:       { roles: [M.MANAGER, M.VOLLZEIT, M.BARKEEPER],              terminal: false },
+    canEditShoppingOrders:       { roles: [M.MANAGER, M.VOLLZEIT, M.BARKEEPER],              terminal: false },
     canViewRestock:              { roles: [M.MANAGER, M.VOLLZEIT, M.BARKEEPER],              terminal: false },
     canEditRestock:              { roles: [M.MANAGER, M.VOLLZEIT, M.BARKEEPER],              terminal: false },
 
@@ -285,6 +291,8 @@ const CAN_TO_REGISTRY = {
     // Einkauf / Auffüllen
     canViewShopping:             { key: 'shopping_list', level: 'view' },
     canEditShopping:             { key: 'shopping_list', level: 'edit' },
+    canViewShoppingOrders:       { key: 'shopping_list', level: 'view' },
+    canEditShoppingOrders:       { key: 'shopping_list', level: 'edit' },
     canViewRestock:              { key: 'storage_stock', level: 'view' },
     canEditRestock:              { key: 'storage_stock', level: 'edit' },
     // Reinigung
@@ -376,6 +384,24 @@ export function can(permKey, ctx) {
 
     if (rule.adminOnly) return false;
     if (isTerminal && !rule.terminal) return false;
+
+    // 0) Union-Rechte (Einkaufsliste): die persönliche Freigabe im Employee-Datensatz
+    //    erweitert die Rolle, schränkt sie aber nie ein — true/view/edit gewährt,
+    //    alles andere fällt auf die Rollenliste zurück.
+    if (rule.union) {
+        const raw = customPerms?.[permKey];
+        if (raw === true || raw === 'view' || raw === 'edit') return true;
+        if (rule.roles.includes(employeeRole)) return true;
+        const unionMap = CAN_TO_REGISTRY[permKey];
+        if (unionMap && customPerms && unionMap.key in customPerms && employee) {
+            try {
+                return canAccessPermission(employee, unionMap.key, unionMap.level);
+            } catch {
+                return false;
+            }
+        }
+        return false;
+    }
 
     // 1) Bridge ins neue Registry-System (höchste Priorität): ein expliziter
     //    Override für den zugehörigen Registry-Key gewinnt — auch wenn noch ein

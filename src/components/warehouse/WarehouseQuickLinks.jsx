@@ -11,7 +11,7 @@ const QUICK_LINKS = [
     { page: 'Inventory',           label: 'Inventur',       desc: 'Zählung & Kontrolle',    icon: ClipboardList, permission: 'canViewInventory' },
     { page: 'Suppliers',           label: 'Lieferanten',    desc: 'Kontakte & Konditionen', icon: Truck,         permission: 'canViewSuppliers' },
     { page: 'Wastage',             label: 'Schwund',        desc: 'Bruch & Verlust',        icon: Trash2,        permission: 'canViewWastage' },
-    { page: 'Shopping',            label: 'Bestellung',     desc: 'Wareneingang',           icon: ShoppingCart,  permission: 'canViewShopping' },
+    { page: 'Shopping',            label: 'Bestellung',     desc: 'Wareneingang',           icon: ShoppingCart,  permission: 'canViewShoppingOrders' },
     { page: 'QuickList',           label: 'Einkaufsliste',  desc: 'Spontane Besorgung',     icon: ListChecks,    permission: 'canViewShopping' },
 ];
 

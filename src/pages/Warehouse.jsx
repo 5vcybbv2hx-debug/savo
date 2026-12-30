@@ -104,7 +104,7 @@ export default function Warehouse() {
             return [...offen, ...bestellt];
         },
         staleTime: STALE.MEDIUM,
-        enabled: permissions.canViewShopping,
+        enabled: permissions.canViewShoppingOrders,
     });
 
     // Offene Einkaufsliste
@@ -130,7 +130,7 @@ export default function Warehouse() {
         </div>
     );
 
-    if (!permissions.canViewWarehouse && !permissions.canViewShopping && !permissions.canViewRestock) {
+    if (!permissions.canViewWarehouse && !permissions.canViewShopping && !permissions.canViewRestock && !permissions.canViewShoppingOrders) {
         return <PermissionDenied />;
     }
 
@@ -226,7 +226,7 @@ export default function Warehouse() {
                                 page="Restock"
                             />
                         )}
-                        {permissions.canViewShopping && (
+                        {permissions.canViewShoppingOrders && (
                             <NavCard
                                 icon={ShoppingCart}
                                 label="Bestellungen"

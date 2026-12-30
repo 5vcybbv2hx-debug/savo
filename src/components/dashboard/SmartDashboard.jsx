@@ -376,7 +376,7 @@ function TodayTab({ currentUser, currentEmployee, permissions, employees, todayE
         (currentEmployee && !currentEmployee.sig_employee) ||
         (permissions.canViewAnalytics) ||
         (permissions.canViewRestock && openRestockCount > 0) ||
-        (permissions.canViewShopping && openOrdersCount > 0) ||
+        (permissions.canViewShoppingOrders && openOrdersCount > 0) ||
         (permissions.canViewShopping && openQuickListCount > 0) ||
         (lowStockCount > 0) ||
         (todayEvents.length > 0) ||
@@ -552,7 +552,7 @@ function TodayTab({ currentUser, currentEmployee, permissions, employees, todayE
                             {permissions.canViewRestock && openRestockCount > 0 && (
                                 <CompactRow to="Restock" icon={RefreshCw} label="Auffüllliste" count={openRestockCount} countLabel="offen" />
                             )}
-                            {permissions.canViewShopping && openOrdersCount > 0 && (
+                            {permissions.canViewShoppingOrders && openOrdersCount > 0 && (
                                 <CompactRow to="Shopping" icon={ShoppingCart} label="Bestellungen" count={openOrdersCount} countLabel="offen" />
                             )}
                             {permissions.canViewShopping && openQuickListCount > 0 && (
@@ -650,7 +650,7 @@ export default function SmartDashboard({ currentUser, currentEmployee, isManager
         },
         staleTime: STALE.MEDIUM,
         refetchInterval: false,
-        enabled: permissions.canViewShopping,
+        enabled: permissions.canViewShoppingOrders,
     });
 
     const { data: openQuickList = [] } = useQuery({

@@ -28,6 +28,7 @@ const AUSHILFE_KEYS = [
 const VOLLZEIT_KEYS = [
   ...AUSHILFE_KEYS,
   'canViewWastage', 'canViewInventory', 'canEditInventory', 'canViewSuppliers',
+  'canViewShoppingOrders', 'canEditShoppingOrders',
 ];
 
 const MANAGER_KEYS = [

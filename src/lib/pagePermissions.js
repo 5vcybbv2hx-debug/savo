@@ -17,7 +17,7 @@ export const PAGE_PERMISSIONS = {
     Cleaning:                'canViewCleaning',
     CleaningChecklist:       'canViewCleaning',
     Restock:                 'canViewRestock',
-    Shopping:                'canViewShopping',
+    Shopping:                'canViewShoppingOrders',
     QuickList:               'canViewShopping',
     Events:                  'canViewEvents',
     ExternalJobs:            'canViewEvents',

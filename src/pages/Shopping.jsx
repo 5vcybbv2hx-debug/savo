@@ -773,7 +773,7 @@ export default function Shopping() {
         return suppliers.filter(s => names.has(s.name));
     }, [items, suppliers]);
 
-    if (!permissions.canViewShopping)
+    if (!permissions.canViewShoppingOrders)
         return <PermissionDenied message="Du hast keine Berechtigung, die Bestellungen zu sehen." />;
 
     return (
@@ -797,7 +797,7 @@ export default function Shopping() {
                         </p>
                     </div>
 
-                    {permissions.canEditShopping && (
+                    {permissions.canEditShoppingOrders && (
                         <div className="flex items-center gap-2">
                             {activeTab === 'offen' && !selectMode && filteredItems.length > 0 && (
                                 <Button size="sm" variant="ghost" onClick={() => setSelectMode(true)}
@@ -857,7 +857,7 @@ export default function Shopping() {
                             </div>
                         </div>
                         {/* Bestellt-Button (lieferantenspezifisch) */}
-                        {permissions.canEditShopping && (() => {
+                        {permissions.canEditShoppingOrders && (() => {
                             const openItems = supplierFilter === 'alle'
                                 ? items.filter(i => i.status === 'offen')
                                 : items.filter(i => i.status === 'offen' && i.category === supplierFilter);
@@ -875,7 +875,7 @@ export default function Shopping() {
                 )}
 
                 {/* ── Wareneingang abschließen Banner ───────────────────── */}
-                {activeTab === 'erhalten' && filteredItems.length > 0 && permissions.canEditShopping && (
+                {activeTab === 'erhalten' && filteredItems.length > 0 && permissions.canEditShoppingOrders && (
                     <div className="flex items-center justify-between gap-3 p-4 rounded-xl border border-status-ok/25 bg-status-ok/5">
                         <div>
                             <p className="text-sm font-semibold text-foreground">
@@ -989,7 +989,7 @@ export default function Shopping() {
                 </div>
 
                 {/* ── Bulk-Wareneingang als primäre Aktion (nur Tab Bestellt) ─ */}
-                {activeTab === 'bestellt' && filteredItems.length > 0 && permissions.canEditShopping && (
+                {activeTab === 'bestellt' && filteredItems.length > 0 && permissions.canEditShoppingOrders && (
                     <Button
                         onClick={() => setBulkWareneingangOpen(true)}
                         className="w-full h-12 gap-2 bg-status-warn/70 hover:bg-status-warn/70 text-white font-semibold text-sm shadow-md">
@@ -999,7 +999,7 @@ export default function Shopping() {
                 )}
 
                 {/* ── EAN / Schnellsuche (nur Tab Offen) ───────────────── */}
-                {activeTab === 'offen' && permissions.canEditShopping && (
+                {activeTab === 'offen' && permissions.canEditShoppingOrders && (
                     <div className="relative">
                         <form onSubmit={handleEanSubmit} className="flex gap-2">
                             <Input
