@@ -38,6 +38,7 @@ import ReceiptPages from '@/components/accounting/receipts/ReceiptPages';
 import ReceiptPagesDialog from '@/components/accounting/receipts/ReceiptPagesDialog';
 import ScanCaptureDialog from '@/components/accounting/receipts/ScanCaptureDialog';
 import ReceiptCropDialog from '@/components/accounting/receipts/ReceiptCropDialog';
+import SalesReportImportDialog from '@/components/sales-analysis/SalesReportImportDialog';
 import {
     buildLineDecisions, isExpenseReceipt, kindLabel, lineUnitsPerPack,
     parseReceiptMeta, receiptTypeForKind, withReceiptMeta,
@@ -294,6 +295,7 @@ export default function AccountingReceipts() {
     const [search,        setSearch]        = useState('');
     const [sheetOpen,     setSheetOpen]     = useState(false);
     const [uploadOpen,    setUploadOpen]    = useState(false);
+    const [salesImportOpen, setSalesImportOpen] = useState(false);
     const [editOpen,      setEditOpen]      = useState(false);
     const [deleteTarget,  setDeleteTarget]  = useState(null);
     const [selected,      setSelected]      = useState(null);
@@ -965,6 +967,18 @@ Bei Lieferscheinen (receipt_type "lieferschein") alle Preisfelder leer lassen.`,
                         </Button>
                     </div>
                 </div>
+
+                {/* ── Verkaufsbericht-Import (Datenbasis der Verkaufs-Analyse) ── */}
+                <Button variant="outline" onClick={() => setSalesImportOpen(true)}
+                    className="w-full h-10 justify-start gap-2 border-border">
+                    <Upload className="w-4 h-4 text-primary shrink-0" />
+                    <span className="text-[13px] font-medium text-foreground">Verkaufsbericht hochladen</span>
+                    <span className="ml-auto text-[11px] text-muted-foreground">PDF / CSV</span>
+                </Button>
+                <SalesReportImportDialog
+                    open={salesImportOpen}
+                    onOpenChange={setSalesImportOpen}
+                />
 
                 {/* ── Einstieg Statistik ───────────────────────────────────── */}
                 {permissions.canViewAccountingCashbook && (

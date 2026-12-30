@@ -6,8 +6,9 @@
  * Keine Schätzungen, keine Platzhalter.
  */
 import React, { useState } from 'react';
-import { AlertTriangle, TrendingUp } from 'lucide-react';
+import { AlertTriangle, TrendingUp, Upload } from 'lucide-react';
 import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import useSalesAnalysis from '@/components/sales-analysis/useSalesAnalysis';
 import PeriodPicker from '@/components/sales-analysis/PeriodPicker';
 import DataStatusCard from '@/components/sales-analysis/DataStatusCard';
@@ -18,6 +19,7 @@ import PaymentSplitCard from '@/components/sales-analysis/PaymentSplitCard';
 import TopDaysCard from '@/components/sales-analysis/TopDaysCard';
 import ArticlesCard from '@/components/sales-analysis/ArticlesCard';
 import SalesReportEmptyCard from '@/components/sales-analysis/SalesReportEmptyCard';
+import SalesReportImportDialog from '@/components/sales-analysis/SalesReportImportDialog';
 import { defaultSelection, monthKeyLabel } from '@/lib/salesAnalysisRange';
 
 function Skeleton() {
@@ -41,6 +43,7 @@ function Skeleton() {
 
 export default function SalesAnalysis() {
     const [selection, setSelection] = useState(() => defaultSelection());
+    const [importOpen, setImportOpen] = useState(false);
     const {
         current, previousYear, currentArticles, previousArticles,
         ranges, dataStatus, isLoading, error,
@@ -53,7 +56,7 @@ export default function SalesAnalysis() {
     return (
         <div className="p-4 md:p-6 max-w-5xl mx-auto space-y-4">
             <div className="page-header">
-                <div>
+                <div className="min-w-0">
                     <h1 className="page-title flex items-center gap-2">
                         <TrendingUp className="w-5 h-5 text-primary" />
                         Verkaufs-Analyse
@@ -62,6 +65,14 @@ export default function SalesAnalysis() {
                         {ranges.label} · Vergleich zu {ranges.prevLabel}
                     </p>
                 </div>
+                <Button
+                    size="sm"
+                    onClick={() => setImportOpen(true)}
+                    className="h-auto py-2 gap-1.5 shrink-0 max-w-[48%]"
+                >
+                    <Upload className="w-4 h-4 shrink-0" />
+                    <span className="text-[12px] leading-tight text-left">Verkaufsbericht hochladen</span>
+                </Button>
             </div>
 
             <PeriodPicker selection={selection} onChange={setSelection} />
@@ -123,10 +134,16 @@ export default function SalesAnalysis() {
                     {hasArticles ? (
                         <ArticlesCard articles={currentArticles} label={ranges.label} />
                     ) : (
-                        <SalesReportEmptyCard label={ranges.label} defaultDate={ranges.current.to} />
+                        <SalesReportEmptyCard label={ranges.label} onUpload={() => setImportOpen(true)} />
                     )}
                 </>
             )}
+
+            <SalesReportImportDialog
+                open={importOpen}
+                onOpenChange={setImportOpen}
+                defaultDate={ranges.current.to}
+            />
         </div>
     );
 }

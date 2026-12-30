@@ -141,6 +141,9 @@ export default function ArticlesCard({ articles, label }) {
                                 <td className="py-1.5 px-1 min-w-[160px]">
                                     <p className="text-foreground truncate max-w-[220px]">{r.name}</p>
                                     <p className="text-[10.5px] text-muted-foreground truncate max-w-[220px]">{r.category}</p>
+                                    {!r.article && (
+                                        <p className="text-[10.5px] text-status-warn">nicht im Artikelstamm</p>
+                                    )}
                                 </td>
                                 <td className="py-1.5 px-1 text-right tabular-nums text-foreground">
                                     {fmtNum(r.quantity, 0)}
