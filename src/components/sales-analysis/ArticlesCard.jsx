@@ -1,14 +1,17 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, Search } from 'lucide-react';
+import { ArrowDown, ArrowUp, Plus, Search } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { fmtNum, fmtPct } from '@/lib/salesAnalysis';
 import Money from '@/components/money/Money';
+import MatchChip from '@/components/sales-analysis/MatchChip';
+import MissingMenuItemsDialog from '@/components/sales-analysis/MissingMenuItemsDialog';
 
 const LIMIT = 100;
 
 const COLUMNS = [
     { key: 'name', label: 'Artikel', align: 'left' },
+    { key: 'match', label: 'Zuordnung', align: 'left', sortable: false },
     { key: 'quantity', label: 'Menge', align: 'right' },
     { key: 'revenue', label: 'Umsatz', align: 'right' },
     { key: 'share', label: 'Anteil', align: 'right' },
@@ -17,16 +20,25 @@ const COLUMNS = [
 
 /**
  * Artikel-Liste des Zeitraums: Menge, Umsatz, Anteil, Deckungsbeitrag.
- * Sortierbar, mit Suche und Kategorie-Filter. Mobil einzeilig scrollbar.
+ * Sortierbar, mit Suche, Kategorie-Filter und Zuordnung (Karte / Artikel / fehlt).
+ * Mobil einzeilig scrollbar.
  */
 export default function ArticlesCard({ articles, label }) {
     const [query, setQuery] = useState('');
     const [category, setCategory] = useState('alle');
+    const [onlyMissing, setOnlyMissing] = useState(false);
+    const [createOpen, setCreateOpen] = useState(false);
     const [sort, setSort] = useState({ key: 'revenue', dir: 'desc' });
+
+    const missingRows = useMemo(
+        () => articles.rows.filter((r) => r.match === 'missing'),
+        [articles.rows],
+    );
 
     const rows = useMemo(() => {
         const q = query.trim().toLowerCase();
         const filtered = articles.rows.filter((r) => {
+            if (onlyMissing && r.match !== 'missing') return false;
             if (category !== 'alle' && r.category !== category) return false;
             if (!q) return true;
             return r.name.toLowerCase().includes(q) || r.category.toLowerCase().includes(q);
@@ -38,7 +50,7 @@ export default function ArticlesCard({ articles, label }) {
             const bv = b[sort.key] ?? -1;
             return (av - bv) * dir;
         });
-    }, [articles.rows, query, category, sort]);
+    }, [articles.rows, query, category, onlyMissing, sort]);
 
     const toggleSort = (key) => setSort((prev) => (
         prev.key === key
@@ -82,7 +94,36 @@ export default function ArticlesCard({ articles, label }) {
                 </select>
             </div>
 
-            <div className="mt-3 grid grid-cols-2 md:grid-cols-4 gap-2">
+            <div className="mt-2 flex items-center gap-2">
+                <button
+                    type="button"
+                    onClick={() => setOnlyMissing((v) => !v)}
+                    className={cn(
+                        'h-9 px-3 rounded-xl text-[12.5px] font-medium border transition-colors shrink-0',
+                        onlyMissing
+                            ? 'bg-primary text-primary-foreground border-primary'
+                            : 'bg-surface text-muted-foreground border-transparent hover:text-foreground',
+                    )}
+                >
+                    nur fehlende{articles.missingCount ? ` (${articles.missingCount})` : ''}
+                </button>
+                <button
+                    type="button"
+                    onClick={() => setCreateOpen(true)}
+                    disabled={!missingRows.length}
+                    className={cn(
+                        'h-9 px-3 rounded-xl text-[12.5px] font-medium border flex items-center gap-1.5 transition-colors min-w-0',
+                        missingRows.length
+                            ? 'border-primary/40 text-primary hover:bg-primary/10'
+                            : 'border-border text-muted-foreground/50 cursor-not-allowed',
+                    )}
+                >
+                    <Plus className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">Fehlende als Menüpunkte anlegen</span>
+                </button>
+            </div>
+
+            <div className="mt-3 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2">
                 <div className="stat-block">
                     <p className="stat-label">Menge</p>
                     <p className="stat-value mt-1">{fmtNum(articles.quantity, 0)}</p>
@@ -102,10 +143,24 @@ export default function ArticlesCard({ articles, label }) {
                         <span className="text-[12px] font-normal text-muted-foreground"> / {articles.rows.length}</span>
                     </p>
                 </div>
+                <div className="stat-block">
+                    <p className="stat-label">in der Karte</p>
+                    <p className="stat-value mt-1">
+                        {fmtPct(articles.menuShare)}
+                        <span className="text-[12px] font-normal text-muted-foreground"> · {articles.menuCount}</span>
+                    </p>
+                </div>
+                <div className="stat-block">
+                    <p className="stat-label">fehlt</p>
+                    <p className="stat-value mt-1">
+                        {articles.missingCount}
+                        <span className="text-[12px] font-normal text-muted-foreground"> / {articles.rows.length}</span>
+                    </p>
+                </div>
             </div>
 
             <div className="mt-3 overflow-x-auto scrollbar-hide -mx-1">
-                <table className="w-full min-w-[540px] text-[12px]">
+                <table className="w-full min-w-[620px] text-[12px]">
                     <thead>
                         <tr className="text-muted-foreground">
                             {COLUMNS.map((c) => (
@@ -116,21 +171,25 @@ export default function ArticlesCard({ articles, label }) {
                                         c.align === 'right' ? 'text-right' : 'text-left',
                                     )}
                                 >
-                                    <button
-                                        type="button"
-                                        onClick={() => toggleSort(c.key)}
-                                        className={cn(
-                                            'inline-flex items-center gap-1 hover:text-foreground transition-colors',
-                                            sort.key === c.key && 'text-foreground font-semibold',
-                                        )}
-                                    >
-                                        {c.label}
-                                        {sort.key === c.key && (
-                                            sort.dir === 'desc'
-                                                ? <ArrowDown className="w-3 h-3" />
-                                                : <ArrowUp className="w-3 h-3" />
-                                        )}
-                                    </button>
+                                    {c.sortable === false ? (
+                                        <span>{c.label}</span>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            onClick={() => toggleSort(c.key)}
+                                            className={cn(
+                                                'inline-flex items-center gap-1 hover:text-foreground transition-colors',
+                                                sort.key === c.key && 'text-foreground font-semibold',
+                                            )}
+                                        >
+                                            {c.label}
+                                            {sort.key === c.key && (
+                                                sort.dir === 'desc'
+                                                    ? <ArrowDown className="w-3 h-3" />
+                                                    : <ArrowUp className="w-3 h-3" />
+                                            )}
+                                        </button>
+                                    )}
                                 </th>
                             ))}
                         </tr>
@@ -141,9 +200,9 @@ export default function ArticlesCard({ articles, label }) {
                                 <td className="py-1.5 px-1 min-w-[160px]">
                                     <p className="text-foreground truncate max-w-[220px]">{r.name}</p>
                                     <p className="text-[10.5px] text-muted-foreground truncate max-w-[220px]">{r.category}</p>
-                                    {!r.article && (
-                                        <p className="text-[10.5px] text-status-warn">nicht im Artikelstamm</p>
-                                    )}
+                                </td>
+                                <td className="py-1.5 px-1">
+                                    <MatchChip match={r.match} />
                                 </td>
                                 <td className="py-1.5 px-1 text-right tabular-nums text-foreground">
                                     {fmtNum(r.quantity, 0)}
@@ -175,6 +234,12 @@ export default function ArticlesCard({ articles, label }) {
                     Top {LIMIT} von {rows.length} — Suche und Kategorie grenzen die Liste ein.
                 </p>
             )}
+
+            <MissingMenuItemsDialog
+                open={createOpen}
+                onOpenChange={setCreateOpen}
+                rows={missingRows}
+            />
         </Card>
     );
 }

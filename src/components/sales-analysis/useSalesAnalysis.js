@@ -6,7 +6,8 @@ import { usePayroll } from '@/lib/payroll';
 import { buildRateMap, computePeriod } from '@/lib/salesAnalysis';
 import { buildRanges, monthKeyBack } from '@/lib/salesAnalysisRange';
 import {
-    aggregateArticles, articleMonthsOf, buildArticleIndex, collectArticleSales, normalizeItemDate,
+    aggregateArticles, articleMonthsOf, buildArticleIndex, buildMenuIndex,
+    collectArticleSales, normalizeItemDate,
 } from '@/lib/salesArticles';
 
 const STATUS_MONTHS = 6;
@@ -88,6 +89,19 @@ export default function useSalesAnalysis(selection) {
         staleTime: 10 * 60 * 1000,
     });
 
+    // Karte + Rezepte: Abgleich der Berichtspositionen gegen Menüpunkte
+    const menuQuery = useQuery({
+        queryKey: ['menu-items', 'sales-analysis'],
+        queryFn: () => base44.entities.MenuItem.list('-created_date', 500),
+        staleTime: 10 * 60 * 1000,
+    });
+
+    const recipeQuery = useQuery({
+        queryKey: ['recipes', 'sales-analysis'],
+        queryFn: () => base44.entities.Recipe.list('-created_date', 500),
+        staleTime: 10 * 60 * 1000,
+    });
+
     const employeeQuery = useQuery({
         queryKey: ['employees'],
         queryFn: () => base44.entities.Employee.list('-created_date', 500),
@@ -118,6 +132,10 @@ export default function useSalesAnalysis(selection) {
     );
 
     const articleIndex = useMemo(() => buildArticleIndex(articleQuery.data), [articleQuery.data]);
+    const menuIndex = useMemo(
+        () => buildMenuIndex({ menuItems: menuQuery.data, recipes: recipeQuery.data }),
+        [menuQuery.data, recipeQuery.data],
+    );
 
     const currentArticles = useMemo(() => aggregateArticles(
         collectArticleSales({
@@ -127,7 +145,8 @@ export default function useSalesAnalysis(selection) {
             to: ranges.current.to,
         }).rows,
         articleIndex,
-    ), [reportQuery.data, dataItemQuery.data, articleIndex, ranges]);
+        menuIndex,
+    ), [reportQuery.data, dataItemQuery.data, articleIndex, menuIndex, ranges]);
 
     const previousArticles = useMemo(() => aggregateArticles(
         collectArticleSales({
@@ -137,7 +156,8 @@ export default function useSalesAnalysis(selection) {
             to: ranges.previousYear.to,
         }).rows,
         articleIndex,
-    ), [reportQuery.data, dataItemQuery.data, articleIndex, ranges]);
+        menuIndex,
+    ), [reportQuery.data, dataItemQuery.data, articleIndex, menuIndex, ranges]);
 
     // Datenlage: welche der letzten sechs Monate haben Bons, welche Artikelmengen?
     const dataStatus = useMemo(() => {

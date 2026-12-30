@@ -45,6 +45,64 @@ export function buildArticleIndex(articles) {
     return { byNumber, byName };
 }
 
+// ── Karte (MenuItem) ────────────────────────────────────────────────────────
+
+/** "Vodka Soda NR" → "vodka soda" (Bereichs-Kennung am Ende ignorieren) */
+const bareNameKey = (name) =>
+    nameKey(String(name || '').trim().replace(/\s+[A-Z]{2,3}$/, ''));
+
+/**
+ * Karte als Nachschlagewerk: Name, Rezept und verknüpfte Artikel.
+ * Damit findet auch ein Mischgetränk seinen Menüpunkt, wenn der Bericht
+ * nur den Rohstoff kennt.
+ */
+export function buildMenuIndex({ menuItems, recipes }) {
+    const byName = new Map();
+    const byArticleId = new Map();
+    const byRecipeName = new Map();
+
+    const menu = menuItems || [];
+    const recipeList = recipes || [];
+    const menuById = new Map(menu.map((m) => [m.id, m]));
+    const recipesById = new Map(recipeList.map((r) => [r.id, r]));
+
+    const linkRecipe = (recipe, item) => {
+        if (!recipe || !item) return;
+        const key = nameKey(recipe.name);
+        if (key) byRecipeName.set(key, item);
+        const ingredients = [
+            ...(recipe.ingredients || []),
+            ...(recipe.mix_variants || []).flatMap((v) => v.ingredients || []),
+        ];
+        for (const ing of ingredients) {
+            if (ing.article_id) byArticleId.set(ing.article_id, item);
+        }
+    };
+
+    for (const item of menu) {
+        const key = nameKey(item.name);
+        if (key) byName.set(key, item);
+        for (const id of item.linked_article_ids || []) byArticleId.set(id, item);
+        if (item.linked_recipe_id) linkRecipe(recipesById.get(item.linked_recipe_id), item);
+    }
+
+    // Gegenrichtung: Rezept verweist auf Menüpunkte
+    for (const recipe of recipeList) {
+        for (const id of recipe.linked_menu_item_ids || []) linkRecipe(recipe, menuById.get(id));
+    }
+
+    return { byName, byArticleId, byRecipeName };
+}
+
+function resolveMenuItem(entry, menuIndex) {
+    if (!menuIndex) return null;
+    return menuIndex.byName.get(entry.key)
+        || menuIndex.byName.get(bareNameKey(entry.name))
+        || menuIndex.byRecipeName.get(entry.key)
+        || (entry.article ? menuIndex.byArticleId.get(entry.article.id) : null)
+        || null;
+}
+
 // ── Berichte lesen ───────────────────────────────────────────────────────────
 
 const REPORT_TYPE_KEY = 'artikelverk';
@@ -213,8 +271,12 @@ export function collectArticleSales({ reports, dataItems, from, to }) {
     return { rows, reportMonths };
 }
 
-/** Zeilen zu Artikeln verdichten, Anteil und Deckungsbeitrag rechnen. */
-export function aggregateArticles(rows, articleIndex) {
+/**
+ * Zeilen zu Artikeln verdichten, Anteil und Deckungsbeitrag rechnen.
+ * Die Zuordnung (Karte / Artikel / fehlt) ändert nur die Kennzeichnung,
+ * nicht die Mengen und Umsätze.
+ */
+export function aggregateArticles(rows, articleIndex, menuIndex = null) {
     const map = new Map();
 
     for (const r of rows || []) {
@@ -226,6 +288,8 @@ export function aggregateArticles(rows, articleIndex) {
             quantity: 0,
             revenue: 0,
             article: null,
+            menuItem: null,
+            match: null,
         };
         entry.quantity += Number(r.quantity) || 0;
         entry.revenue += Number(r.revenue) || 0;
@@ -237,6 +301,12 @@ export function aggregateArticles(rows, articleIndex) {
             entry.article = byNo || articleIndex.byName.get(key) || null;
         }
         map.set(key, entry);
+    }
+
+    // Zuordnung in fester Reihenfolge: Karte (Name) → Karte (Rezept/Artikel) → Artikelstamm
+    for (const entry of map.values()) {
+        entry.menuItem = resolveMenuItem(entry, menuIndex);
+        entry.match = entry.menuItem ? 'menu' : (entry.article ? 'article' : 'missing');
     }
 
     const totalRevenue = [...map.values()].reduce((s, e) => s + e.revenue, 0);
@@ -256,6 +326,8 @@ export function aggregateArticles(rows, articleIndex) {
     const quantity = list.reduce((s, e) => s + e.quantity, 0);
     const contribution = list.reduce((s, e) => s + (e.contribution || 0), 0);
     const categories = [...new Set(list.map((e) => e.category))].sort((a, b) => a.localeCompare(b, 'de'));
+    const menuCount = list.filter((e) => e.match === 'menu').length;
+    const missingCount = list.filter((e) => e.match === 'missing').length;
 
     return {
         rows: list,
@@ -264,6 +336,9 @@ export function aggregateArticles(rows, articleIndex) {
         contribution,
         withCost: list.filter((e) => e.hasCost).length,
         categories,
+        menuCount,
+        missingCount,
+        menuShare: list.length ? (menuCount / list.length) * 100 : 0,
     };
 }
 
