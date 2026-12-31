@@ -154,20 +154,14 @@ export default function Vouchers() {
     // ── Mutations ────────────────────────────────────────────────────────
     const redeemMutation = useMutation({
         mutationFn: async ({ voucher, amount, reference, redeemedBy }) => {
-            const redemption = await base44.entities.VoucherRedemption.create({
+            const res = await base44.functions.invoke('voucherRedeem', {
                 voucher_id: voucher.id,
-                redemption_date: new Date().toISOString().slice(0, 10),
                 amount: parseFloat(amount),
-                redeemed_by_name: redeemedBy,
-                reference: reference || null,
+                reference: reference || '',
+                redeemed_by: redeemedBy,
             });
-            const newRemaining = Math.round(((voucher.remaining_value || 0) - parseFloat(amount)) * 100) / 100;
-            const newStatus = newRemaining <= 0 ? 'eingelöst' : 'teilweise_eingelöst';
-            await base44.entities.Voucher.update(voucher.id, {
-                remaining_value: newRemaining,
-                status: newStatus,
-            });
-            return { redemption, newRemaining, newStatus };
+            if (res?.data?.error) throw new Error(res.data.error);
+            return res.data;
         },
         onSuccess: (data, variables) => {
             queryClient.invalidateQueries({ queryKey: ['vouchers'] });

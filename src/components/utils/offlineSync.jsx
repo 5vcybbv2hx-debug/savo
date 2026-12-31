@@ -238,10 +238,12 @@ export const getCachedData = async (storeName) => {
 export const clearOfflineData = async () => {
   try {
     const db = await initDB();
-    const tx = db.transaction([...db.objectStoreNames], 'readwrite');
-    
-    for (let i = 0; i < db.objectStoreNames.length; i++) {
-      tx.objectStore(db.objectStoreNames[i]).clear();
+    // SyncQueue bleibt erhalten — ausstehende Änderungen gehen beim Leeren nicht verloren.
+    const storeNames = [...db.objectStoreNames].filter((name) => name !== SYNC_QUEUE_STORE);
+    const tx = db.transaction(storeNames, 'readwrite');
+
+    for (const name of storeNames) {
+      tx.objectStore(name).clear();
     }
     
     return new Promise((resolve) => {

@@ -56,7 +56,7 @@ export default async function (req) {
     const paidOutBy = employee?.name || user.full_name || user.email || '';
     const now = new Date();
 
-    const redemption = await base44.entities.VoucherRedemption.create({
+    const redemption = await base44.asServiceRole.entities.VoucherRedemption.create({
       voucher_id: voucher.id,
       redemption_date: now.toISOString().slice(0, 10),
       amount,
@@ -69,7 +69,7 @@ export default async function (req) {
 
     const newRemaining = Math.round((remaining - amount) * 100) / 100;
     const newStatus = newRemaining <= 0 ? 'eingelöst' : 'teilweise_eingelöst';
-    await base44.entities.Voucher.update(voucher.id, {
+    await base44.asServiceRole.entities.Voucher.update(voucher.id, {
       remaining_value: newRemaining,
       status: newStatus,
     });

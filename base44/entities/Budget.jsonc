@@ -43,7 +43,7 @@
         },
         {
           "user_condition": {
-            "role": "user"
+            "data.is_manager": true
           }
         }
       ]
@@ -57,12 +57,38 @@
         },
         {
           "user_condition": {
-            "role": "user"
+            "data.is_manager": true
           }
         }
       ]
     },
-    "update": null,
-    "delete": null
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.is_manager": true
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.is_manager": true
+          }
+        }
+      ]
+    }
   }
 }

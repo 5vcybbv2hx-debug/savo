@@ -7,6 +7,7 @@
 
 import { base44 } from '@/api/base44Client';
 import { appParams } from '@/lib/app-params';
+import { clearOfflineData } from '@/components/utils/offlineSync';
 
 /**
  * Public Auth API
@@ -42,6 +43,19 @@ export const authAPI = {
    * @param {string} redirectUrl - URL to redirect to after logout
    */
   logout(redirectUrl = null) {
+    // Offline-Daten und Caches des abgemeldeten Nutzers entfernen, bevor die
+    // Session fällt. Bewusst nicht await — Abmelden darf nicht blockieren.
+    clearOfflineData().catch(() => {});
+    if (typeof caches !== 'undefined') {
+      (async () => {
+        try {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((k) => caches.delete(k)));
+        } catch {
+          // Cache-Löschung darf das Abmelden nicht blockieren
+        }
+      })();
+    }
     return base44.auth.logout(redirectUrl);
   },
 
