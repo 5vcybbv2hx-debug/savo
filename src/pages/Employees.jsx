@@ -15,6 +15,7 @@ import { createPageUrl } from '@/utils';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { STALE } from '@/lib/queryUtils';
+import { useVacationDataset } from '@/hooks/useVacationBalance';
 import { usePermissions } from '@/components/auth/usePermissions';
 import PermissionDenied from '@/components/auth/PermissionDenied';
 import EmployeeAvatar from '@/components/employees/EmployeeAvatar';
@@ -138,6 +139,22 @@ export default function Employees() {
     );
 
     const inactive     = useMemo(() => employees.filter(e => e.is_active === false), [employees]);
+
+    // Hinweis für Manager: aktive Mitarbeiter ohne Urlaubsanspruch 2027
+    const { data: vacationDataset } = useVacationDataset();
+    const missingEntitlement2027 = useMemo(() => {
+        if (!vacationDataset) return new Set();
+        const withEntitlement = new Set(
+            vacationDataset.entitlements
+                .filter(e => Number(e.year) === 2027 && e.is_active !== false)
+                .map(e => e.employee_id),
+        );
+        return new Set(
+            vacationDataset.employees
+                .filter(e => e.is_active !== false && !withEntitlement.has(e.id))
+                .map(e => e.id),
+        );
+    }, [vacationDataset]);
     const missingEmail = useMemo(() => active.filter(e => !e.email), [active]);
 
     // ── Handlers ──────────────────────────────────────────────────────────────
@@ -368,6 +385,11 @@ export default function Employees() {
                                     <div className="flex-1 min-w-0">
                                         <div className="flex items-center gap-1.5 flex-wrap">
                                             <p className="text-sm font-semibold text-foreground truncate">{emp.name}</p>
+                                            {permissions.isManager && missingEntitlement2027.has(emp.id) && (
+                                                <span className="text-[10px] bg-status-warn/15 text-status-warn border border-status-warn/30 rounded px-1.5 py-0.5 font-bold shrink-0">
+                                                    Anspruch 2027 fehlt
+                                                </span>
+                                            )}
                                             {isOwn && (
                                                 <span className="text-[10px] bg-status-warn/15 text-status-warn border border-status-warn/30 rounded px-1.5 py-0.5 font-bold shrink-0">
                                                     Ich

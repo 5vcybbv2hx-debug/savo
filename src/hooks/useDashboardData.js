@@ -5,6 +5,7 @@ import { format, startOfWeek, endOfWeek, parseISO, addDays, subDays } from 'date
 import { getTodayOperationDate } from '@/lib/nightUtils';
 import { getTaskStatus } from '@/lib/maintenanceUtils';
 import { STALE } from '@/lib/queryUtils';
+import { useVacationDataset, balanceFromDataset } from '@/hooks/useVacationBalance';
 
 export function useDashboardData({ isManager, currentEmployee }) {
     const today = format(new Date(), 'yyyy-MM-dd');
@@ -115,9 +116,10 @@ export function useDashboardData({ isManager, currentEmployee }) {
     const hoursThisWeek = weekEntries.reduce((sum, e) => sum + (e.total_hours || 0) + Math.min(e.break_minutes || 0, 45) / 60, 0);
 
     const myUpcomingShifts = shifts.filter(s => s.employee_id === currentEmployee?.id && s.date >= today);
-    const approvedVacations = vacationRequests.filter(v => v.employee_id === currentEmployee?.id && v.status === 'genehmigt' && v.type === 'Urlaub');
-    const usedVacationDays = approvedVacations.reduce((sum, v) => sum + (v.days_count || 0), 0);
-    const remainingVacationDays = (currentEmployee?.vacation_days_per_year || 0) - usedVacationDays;
+    const { data: vacationDataset } = useVacationDataset();
+    const vacationBalance = balanceFromDataset(vacationDataset, currentEmployee?.id, new Date().getFullYear());
+    const remainingVacationDays = vacationBalance && !vacationBalance.missingEntitlement ? vacationBalance.available : null;
+    const vacationEntitlementMissing = !!vacationBalance?.missingEntitlement;
 
     const pendingVacationRequests = vacationRequests.filter(r => r.status === 'beantragt');
     const urgentMaintenance = maintenanceTasks.filter(t => getTaskStatus(t) === 'überfällig');
@@ -146,6 +148,7 @@ export function useDashboardData({ isManager, currentEmployee }) {
         hoursThisWeek,
         myUpcomingShifts,
         remainingVacationDays,
+        vacationEntitlementMissing,
         lowStockArticles: articles,
         pendingVacationRequests,
         urgentMaintenance,

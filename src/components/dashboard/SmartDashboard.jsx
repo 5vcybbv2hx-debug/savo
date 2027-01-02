@@ -634,7 +634,7 @@ export default function SmartDashboard({ currentUser, currentEmployee, isManager
         maintenanceTasks, timeEntries, pendingTimeEntries, vacationRequests,
         todayShifts, todayEvents, todayReservations,
         openTodos, myTodos, myUpcomingShifts,
-        hoursThisWeek, remainingVacationDays,
+        hoursThisWeek, remainingVacationDays, vacationEntitlementMissing,
         lowStockArticles, pendingVacationRequests, urgentMaintenance,
     } = useDashboardData({ isManager, currentEmployee });
 
@@ -765,7 +765,7 @@ export default function SmartDashboard({ currentUser, currentEmployee, isManager
                             <div className="grid grid-cols-3 gap-2">
                                 {[
                                     { label: 'Std. diese Woche',  value: `${hoursThisWeek.toFixed(1)}h` },
-                                    { label: 'Urlaubstage übrig', value: remainingVacationDays },
+                                    { label: vacationEntitlementMissing ? 'Anspruch noch nicht hinterlegt' : 'Urlaubstage übrig', value: vacationEntitlementMissing ? '—' : remainingVacationDays },
                                     { label: 'Schichten kommend', value: myUpcomingShifts.length },
                                 ].map(s => (
                                     <div key={s.label} className="rounded-xl bg-surface px-3 py-3 text-center">
@@ -837,6 +837,7 @@ export default function SmartDashboard({ currentUser, currentEmployee, isManager
                         clockEntry={null}
                         hoursThisWeek={hoursThisWeek}
                         remainingVacationDays={remainingVacationDays}
+                        vacationEntitlementMissing={vacationEntitlementMissing}
                         myUpcomingShifts={myUpcomingShifts}
                         currentUser={currentUser}
                         isManager={isManager}

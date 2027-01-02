@@ -18,7 +18,7 @@ import TeamMeetingReminder from '@/components/dashboard/TeamMeetingReminder';
 import LegalStatusPanel from '@/components/legal/LegalStatusPanel';
 import TimeApprovalPanel from '@/components/dashboard/TimeApprovalPanel';
 
-export default function ManagerDashboard({ onSwitchToEmployee, currentEmployee, clockEntry, hoursThisWeek, remainingVacationDays, myUpcomingShifts, currentUser, isManager = true, employees = [], shifts = [], events = [], reservations = [], todos = [], timeEntries = [], pendingTimeEntries: pendingTimeEntriesProp, vacationRequests = [], maintenanceTasks = [], shoppingList = [], articles = [], cleaningTasks = [] }) {
+export default function ManagerDashboard({ onSwitchToEmployee, currentEmployee, clockEntry, hoursThisWeek, remainingVacationDays, vacationEntitlementMissing, myUpcomingShifts, currentUser, isManager = true, employees = [], shifts = [], events = [], reservations = [], todos = [], timeEntries = [], pendingTimeEntries: pendingTimeEntriesProp, vacationRequests = [], maintenanceTasks = [], shoppingList = [], articles = [], cleaningTasks = [] }) {
     const today = format(new Date(), 'yyyy-MM-dd');
 
     const todayShifts = shifts.filter(s => s.date === today);
@@ -71,7 +71,7 @@ export default function ManagerDashboard({ onSwitchToEmployee, currentEmployee, 
                             <div className="grid grid-cols-3 gap-2">
                                 {[
                                     { icon: Clock,    value: `${hoursThisWeek?.toFixed(1) ?? '0.0'}h`, label: 'Std. diese Woche' },
-                                    { icon: Umbrella, value: remainingVacationDays,                     label: 'Urlaubstage übrig' },
+                                    { icon: Umbrella, value: vacationEntitlementMissing ? '—' : remainingVacationDays, label: vacationEntitlementMissing ? 'Anspruch noch nicht hinterlegt' : 'Urlaubstage übrig' },
                                     { icon: Calendar, value: myUpcomingShifts?.length ?? 0,            label: 'Schichten kommend' },
                                 ].map(({ icon: Icon, value, label }) => (
                                     <div key={label} className="rounded-xl bg-surface px-3 py-3 text-center">

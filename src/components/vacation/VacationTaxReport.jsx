@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Download, FileText } from 'lucide-react';
+import { useVacationDataset, balanceFromDataset } from '@/hooks/useVacationBalance';
 
 // Öffnungstage = Mo-Sa (kein Sonntag)
 function getOpeningDays(start, end) {
@@ -52,6 +53,7 @@ function exportCSV(rows, year) {
 }
 
 export default function VacationTaxReport({ vacationRequests, employees, selectedYear }) {
+    const { data: vacationDataset } = useVacationDataset();
     const reportRows = useMemo(() => {
         // Nur genehmigte Anträge von Vollzeit-Mitarbeitern
         const fullTimeIds = new Set(employees.filter(e => e.contract_type === 'Vollzeit').map(e => e.id));
@@ -66,7 +68,6 @@ export default function VacationTaxReport({ vacationRequests, employees, selecte
                     ...r,
                     opening_days: openDays.length,
                     contract_type: employeeMap[r.employee_id]?.contract_type || 'Vollzeit',
-                    vacation_days_per_year: employeeMap[r.employee_id]?.vacation_days_per_year || 30,
                 };
             })
             .sort((a, b) => a.employee_name.localeCompare(b.employee_name) || a.start_date.localeCompare(b.start_date));
@@ -77,9 +78,14 @@ export default function VacationTaxReport({ vacationRequests, employees, selecte
         const map = {};
         reportRows.forEach(r => {
             if (!map[r.employee_id]) {
+                const bal = balanceFromDataset(vacationDataset, r.employee_id, selectedYear);
                 map[r.employee_id] = {
                     name: r.employee_name,
-                    total: r.vacation_days_per_year,
+                    entitlementMissing: !!bal?.missingEntitlement,
+                    entitlement: bal?.entitlement ?? null,
+                    carryover: bal?.carryover ?? null,
+                    total: bal?.total ?? null,
+                    available: bal?.available ?? null,
                     usedOpenDays: 0,
                     entries: 0,
                 };
@@ -88,7 +94,7 @@ export default function VacationTaxReport({ vacationRequests, employees, selecte
             map[r.employee_id].entries += 1;
         });
         return Object.values(map).sort((a, b) => a.name.localeCompare(b.name));
-    }, [reportRows]);
+    }, [reportRows, vacationDataset, selectedYear]);
 
     if (reportRows.length === 0) {
         return (
@@ -128,16 +134,25 @@ export default function VacationTaxReport({ vacationRequests, employees, selecte
                                 <span>Genehm. Urlaubstage (Öffnungstage):</span>
                                 <span className="font-bold text-status-warn">{emp.usedOpenDays}</span>
                             </div>
-                            <div className="flex justify-between text-xs text-muted-foreground mt-1">
-                                <span>Anspruch gesamt:</span>
-                                <span className="text-white">{emp.total} Tage</span>
-                            </div>
-                            <div className="flex justify-between text-xs text-muted-foreground mt-1">
-                                <span>Verbleibend:</span>
-                                <span className={emp.total - emp.usedOpenDays < 5 ? 'text-status-warn font-semibold' : 'text-status-ok font-semibold'}>
-                                    {emp.total - emp.usedOpenDays} Tage
-                                </span>
-                            </div>
+                            {emp.entitlementMissing ? (
+                                <div className="flex justify-between text-xs text-muted-foreground mt-1">
+                                    <span>Anspruch gesamt:</span>
+                                    <span className="text-status-warn font-semibold">Anspruch fehlt</span>
+                                </div>
+                            ) : (
+                                <>
+                                    <div className="flex justify-between text-xs text-muted-foreground mt-1">
+                                        <span>Anspruch gesamt:</span>
+                                        <span className="text-white">{emp.total} Tage</span>
+                                    </div>
+                                    <div className="flex justify-between text-xs text-muted-foreground mt-1">
+                                        <span>Verbleibend:</span>
+                                        <span className={(emp.available ?? 0) < 5 ? 'text-status-warn font-semibold' : 'text-status-ok font-semibold'}>
+                                            {emp.available} Tage
+                                        </span>
+                                    </div>
+                                </>
+                            )}
                         </div>
                     ))}
                 </div>
