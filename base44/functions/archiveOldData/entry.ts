@@ -1,16 +1,24 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
 const CONFIRM = 'JA-LOESCHEN';
-const REQUIRED_GROUPS = [1, 2, 3, 4, 5, 6];
 
-async function freshBackupGroups(base44: any): Promise<number[]> {
+/** Entities, die archiveOldData ueberhaupt loeschen darf (nie Shift/TimeEntry). */
+const BACKUP_ENTITIES = ['Reservation', 'CleaningTask', 'TodoItem'];
+
+/**
+ * Prueft je Entity, ob in BackupLog ein ok-Eintrag der letzten 24 Stunden liegt.
+ * Gibt die Entities zurueck, fuer die ein frisches Backup fehlt.
+ */
+async function missingBackups(base44: any, entityNames: string[]): Promise<string[]> {
+  if (entityNames.length === 0) return [];
   try {
     const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
     const logs = await base44.asServiceRole.entities.BackupLog.filter({ status: 'ok' });
     const fresh = (logs || []).filter((l: any) => String(l.created_date || '') >= since);
-    return [...new Set(fresh.map((l: any) => Number(l.group)).filter((g: number) => !Number.isNaN(g)))];
+    const have = new Set(fresh.map((l: any) => String(l.entity_name)));
+    return entityNames.filter((n) => !have.has(n));
   } catch (e) {
-    return [];
+    return entityNames;
   }
 }
 
@@ -61,10 +69,20 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Bestaetigung fehlt', reason: 'Zum Loeschen ist confirm: "' + CONFIRM + '" erforderlich.', hint: 'Ohne confirm wird nichts geloescht. Standardmodus ist report.' }, { status: 409 });
     }
 
-    const groups = await freshBackupGroups(base44);
-    const missing = REQUIRED_GROUPS.filter((g) => !groups.includes(g));
+    // Nur die Entities verlangen ein frisches Backup, aus denen wirklich geloescht wird.
+    const toDeleteEntities: string[] = [];
+    if (oldReservations.length > 0) toDeleteEntities.push('Reservation');
+    if (oldCleaningTasks.length > 0) toDeleteEntities.push('CleaningTask');
+    if (oldTodos.length > 0) toDeleteEntities.push('TodoItem');
+
+    const missing = await missingBackups(base44, toDeleteEntities);
     if (missing.length > 0) {
-      return Response.json({ error: 'Kein frisches Backup', reason: 'In BackupLog fehlt fuer die letzten 24 Stunden ein ok-Eintrag der Gruppen: ' + missing.join(', '), hint: 'Backup Gruppe 1 bis 6 laufen lassen, danach erneut versuchen.', groups_with_fresh_backup: groups }, { status: 409 });
+      return Response.json({
+        error: 'Kein frisches Backup',
+        reason: 'In BackupLog fehlt fuer die letzten 24 Stunden ein ok-Eintrag fuer: ' + missing.join(', '),
+        hint: 'Backup dieser Entities laufen lassen, danach erneut versuchen.',
+        missing_entities: missing,
+      }, { status: 409 });
     }
 
     let deleted = { reservations: 0, cleaningTasks: 0, todos: 0 };
