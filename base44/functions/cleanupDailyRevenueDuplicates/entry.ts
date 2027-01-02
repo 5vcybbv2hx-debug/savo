@@ -1,6 +1,18 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 import { isAdmin, forbidden } from '../../shared/functionGuard.ts';
 
+const CONFIRM = 'JA-LOESCHEN';
+
+async function hasFreshBackup(base44: any, entityName: string): Promise<boolean> {
+  try {
+    const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+    const logs = await base44.asServiceRole.entities.BackupLog.filter({ entity_name: entityName, status: 'ok' });
+    return (logs || []).some((l: any) => String(l.created_date || '') >= since);
+  } catch (e) {
+    return false;
+  }
+}
+
 /**
  * Findet und entfernt doppelte DailyRevenue-Einträge (gleiches Datum, mehrere Records).
  *
@@ -13,6 +25,8 @@ import { isAdmin, forbidden } from '../../shared/functionGuard.ts';
  * Alle übrigen Einträge des Datums werden gelöscht.
  *
  * mode='report' löscht nichts und listet nur die Duplikate auf.
+ * mode='clean' löscht nur mit confirm: 'JA-LOESCHEN' und einem ok-Backup
+ * (BackupLog, entity_name 'DailyRevenue', letzte 24 Stunden) — sonst 409.
  */
 export default async function handler(req: any) {
 
@@ -54,7 +68,14 @@ export default async function handler(req: any) {
       });
     }
 
-    // ── clean ──
+    // ── clean: nur mit Bestätigung und frischem Backup ──
+    if (body?.confirm !== CONFIRM) {
+      return Response.json({ error: 'Bestaetigung fehlt', reason: 'Zum Loeschen ist confirm: "' + CONFIRM + '" erforderlich.', hint: 'Standardmodus report loescht nichts.' }, { status: 409 });
+    }
+    if (!(await hasFreshBackup(base44, 'DailyRevenue'))) {
+      return Response.json({ error: 'Kein frisches Backup', reason: 'In BackupLog fehlt fuer DailyRevenue ein ok-Eintrag der letzten 24 Stunden.', hint: 'Backup laufen lassen, danach erneut versuchen.' }, { status: 409 });
+    }
+
     const deleted: any[] = [];
     const kept: any[] = [];
     const errors: string[] = [];

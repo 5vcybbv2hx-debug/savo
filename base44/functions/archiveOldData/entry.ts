@@ -1,101 +1,79 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
-// CRITICAL FIX: Added admin auth check — previously callable without any authentication
-Deno.serve(async (req) => {
-    try {
-        const base44 = createClientFromRequest(req);
-        const user = await base44.auth.me();
+const CONFIRM = 'JA-LOESCHEN';
+const REQUIRED_GROUPS = [1, 2, 3, 4, 5, 6];
 
-        if (!user || user.role !== 'admin') {
-            return Response.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
-        }
-        
-        const sixMonthsAgo = new Date();
-        sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
-        const sixMonthsAgoStr = sixMonthsAgo.toISOString().split('T')[0];
-        
-        const oneYearAgo = new Date();
-        oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
-        const oneYearAgoStr = oneYearAgo.toISOString().split('T')[0];
-        
-        const archived = {
-            shifts: 0,
-            reservations: 0,
-            cleaningTasks: 0,
-            todos: 0,
-            timeEntries: 0
-        };
-        
-        // Archive old shifts (older than 6 months)
-        const oldShifts = await base44.asServiceRole.entities.Shift.filter({});
-        for (const shift of oldShifts) {
-            if (shift.date < sixMonthsAgoStr) {
-                await base44.asServiceRole.entities.Shift.delete(shift.id);
-                archived.shifts++;
-            }
-        }
-        
-        // Archive old reservations (older than 1 year, already archived)
-        const oldReservations = await base44.asServiceRole.entities.Reservation.filter({
-            is_archived: true
-        });
-        for (const reservation of oldReservations) {
-            if (reservation.date < oneYearAgoStr) {
-                await base44.asServiceRole.entities.Reservation.delete(reservation.id);
-                archived.reservations++;
-            }
-        }
-        
-        // Archive completed cleaning tasks (older than 3 months)
-        const threeMonthsAgo = new Date();
-        threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
-        const threeMonthsAgoStr = threeMonthsAgo.toISOString().split('T')[0];
-        
-        const completedTasks = await base44.asServiceRole.entities.CleaningTask.filter({
-            is_completed: true
-        });
-        for (const task of completedTasks) {
-            if (task.completed_at && task.completed_at.split('T')[0] < threeMonthsAgoStr) {
-                await base44.asServiceRole.entities.CleaningTask.delete(task.id);
-                archived.cleaningTasks++;
-            }
-        }
-        
-        // Archive completed todos (older than 3 months)
-        const completedTodos = await base44.asServiceRole.entities.TodoItem.filter({
-            status: 'erledigt',
-            is_archived: true
-        });
-        for (const todo of completedTodos) {
-            if (todo.completed_at && todo.completed_at.split('T')[0] < threeMonthsAgoStr) {
-                await base44.asServiceRole.entities.TodoItem.delete(todo.id);
-                archived.todos++;
-            }
-        }
-        
-        // Archive old time entries (older than 2 years)
-        const twoYearsAgo = new Date();
-        twoYearsAgo.setFullYear(twoYearsAgo.getFullYear() - 2);
-        const twoYearsAgoStr = twoYearsAgo.toISOString().split('T')[0];
-        
-        const oldTimeEntries = await base44.asServiceRole.entities.TimeEntry.filter({});
-        for (const entry of oldTimeEntries) {
-            if (entry.date < twoYearsAgoStr) {
-                await base44.asServiceRole.entities.TimeEntry.delete(entry.id);
-                archived.timeEntries++;
-            }
-        }
-        
-        return Response.json({
-            success: true,
-            archived,
-            total: Object.values(archived).reduce((a, b) => a + b, 0)
-        });
-    } catch (error) {
-        console.error('Archive error:', error);
-        return Response.json({ 
-            success: false, 
-            error: error.message 
-        }, { status: 500 });
+async function freshBackupGroups(base44: any): Promise<number[]> {
+  try {
+    const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+    const logs = await base44.asServiceRole.entities.BackupLog.filter({ status: 'ok' });
+    const fresh = (logs || []).filter((l: any) => String(l.created_date || '') >= since);
+    return [...new Set(fresh.map((l: any) => Number(l.group)).filter((g: number) => !Number.isNaN(g)))];
+  } catch (e) {
+    return [];
+  }
+}
+
+Deno.serve(async (req) => {
+  try {
+    const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me();
+    if (!user || user.role !== 'admin') {
+      return Response.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
     }
+
+    const body = await req.json().catch(() => ({}));
+    const mode = body.mode === 'delete' ? 'delete' : 'report';
+
+    const oneYearAgo = new Date(); oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
+    const oneYearAgoStr = oneYearAgo.toISOString().split('T')[0];
+    const threeMonthsAgo = new Date(); threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
+    const threeMonthsAgoStr = threeMonthsAgo.toISOString().split('T')[0];
+
+    const oldReservations = (await base44.asServiceRole.entities.Reservation.filter({ is_archived: true }))
+      .filter((r: any) => r.date && r.date < oneYearAgoStr);
+    const oldCleaningTasks = (await base44.asServiceRole.entities.CleaningTask.filter({ is_completed: true }))
+      .filter((t: any) => t.completed_at && String(t.completed_at).split('T')[0] < threeMonthsAgoStr);
+    const oldTodos = (await base44.asServiceRole.entities.TodoItem.filter({ status: 'erledigt', is_archived: true }))
+      .filter((t: any) => t.completed_at && String(t.completed_at).split('T')[0] < threeMonthsAgoStr);
+
+    const candidates = {
+      reservations: oldReservations.length,
+      cleaningTasks: oldCleaningTasks.length,
+      todos: oldTodos.length,
+    };
+
+    // Schichten und Zeiteinträge werden NIE gelöscht.
+    const never = { shifts: 'werden nie gelöscht', timeEntries: 'werden nie gelöscht' };
+
+    if (mode === 'report') {
+      return Response.json({
+        success: true, mode: 'report', deleted: false, candidates, never,
+        sample: {
+          reservations: oldReservations.slice(0, 10).map((r: any) => ({ id: r.id, date: r.date })),
+          cleaningTasks: oldCleaningTasks.slice(0, 10).map((t: any) => ({ id: t.id, completed_at: t.completed_at })),
+          todos: oldTodos.slice(0, 10).map((t: any) => ({ id: t.id, completed_at: t.completed_at })),
+        },
+      });
+    }
+
+    if (body.confirm !== CONFIRM) {
+      return Response.json({ error: 'Bestaetigung fehlt', reason: 'Zum Loeschen ist confirm: "' + CONFIRM + '" erforderlich.', hint: 'Ohne confirm wird nichts geloescht. Standardmodus ist report.' }, { status: 409 });
+    }
+
+    const groups = await freshBackupGroups(base44);
+    const missing = REQUIRED_GROUPS.filter((g) => !groups.includes(g));
+    if (missing.length > 0) {
+      return Response.json({ error: 'Kein frisches Backup', reason: 'In BackupLog fehlt fuer die letzten 24 Stunden ein ok-Eintrag der Gruppen: ' + missing.join(', '), hint: 'Backup Gruppe 1 bis 6 laufen lassen, danach erneut versuchen.', groups_with_fresh_backup: groups }, { status: 409 });
+    }
+
+    let deleted = { reservations: 0, cleaningTasks: 0, todos: 0 };
+    for (const r of oldReservations) { await base44.asServiceRole.entities.Reservation.delete(r.id); deleted.reservations++; }
+    for (const t of oldCleaningTasks) { await base44.asServiceRole.entities.CleaningTask.delete(t.id); deleted.cleaningTasks++; }
+    for (const t of oldTodos) { await base44.asServiceRole.entities.TodoItem.delete(t.id); deleted.todos++; }
+
+    return Response.json({ success: true, mode: 'delete', deleted, candidates, never });
+  } catch (error) {
+    return Response.json({ success: false, error: error.message }, { status: 500 });
+  }
 });
