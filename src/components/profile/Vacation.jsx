@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogAction, AlertDialogCancel } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { usePermissions } from '@/components/auth/usePermissions';
+import { useCurrentEmployee } from '@/hooks/useCurrentEmployee';
 import PermissionDenied from '@/components/auth/PermissionDenied';
 import { LoadingState, ListSkeleton, ErrorState } from '@/components/ui/StateDisplay';
 import { getVacationBalances, isVacationEligible, loadOpeningHours } from '@/lib/vacationBalance';
@@ -74,11 +75,8 @@ export default function Vacation() {
         staleTime: STALE.MEDIUM,
     });
 
-    // Get current employee from cached user
-    const currentEmployee =
-        allEmployees.find(e => e.email === user?.email) ||
-        allEmployees.find(e => e.user_id === user?.id) ||
-        null;
+    // Eigene Zuordnung ausschließlich über den zentralen Helfer
+    const { data: currentEmployee } = useCurrentEmployee();
 
     // Urlaubskonto nur für Festangestellte (Rollen Vollzeit & Manager)
     const isEligible = isVacationEligible(currentEmployee);

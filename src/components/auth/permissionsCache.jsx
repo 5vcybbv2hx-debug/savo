@@ -4,6 +4,7 @@
  * All permission logic is delegated to roleConfig.buildPermissions — no inline checks here.
  */
 import { base44 } from '@/api/base44Client';
+import { resolveEmployee } from '@/lib/employeeLink';
 import { buildPermissions, isManagerOrAdmin, isTerminalSession, USER_ROLES } from './roleConfig';
 import { canAccessPermission } from '@/lib/permissionRegistry';
 
@@ -31,12 +32,8 @@ export async function loadPermissions() {
         // 1. Fetch auth user
         const user = await base44.auth.me();
 
-        // 2. Fetch matching employee record (by email)
-        const normalizedEmail = (user.email || '').toLowerCase().trim();
-        const employees = await base44.entities.Employee.filter({
-            email: normalizedEmail,
-        });
-        let employee = employees.find(e => e.is_active !== false) ?? null;
+        // 2. Mitarbeiterdatensatz über den zentralen Helfer (user_id → Login-Adresse)
+        const { employee } = await resolveEmployee(user);
 
         // 3. Build context
         const ctx = {

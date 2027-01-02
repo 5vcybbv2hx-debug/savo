@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { resolveEmployeeForUser } from '../../shared/employeeLink.ts';
 
 /**
  * Liefert den eigenen Stundensatz des angemeldeten Mitarbeiters.
@@ -13,16 +14,8 @@ export default async function (req) {
     const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const email = (user.email || '').toLowerCase().trim();
-    if (!email) return Response.json({ hourly_rate: null });
-
-    const employees = await base44.asServiceRole.entities.Employee.filter({ email, is_active: true });
-    let employee = employees[0];
-
-    if (!employee) {
-      const all = await base44.asServiceRole.entities.Employee.filter({ is_active: true }, '-created_date', 500);
-      employee = all.find((e) => (e.email || '').toLowerCase().trim() === email);
-    }
+    // Eigener Mitarbeiterdatensatz über den zentralen Helfer (user_id → Login-Adresse)
+    const { employee } = await resolveEmployeeForUser(base44, user);
 
     // Lohnsatz aus EmployeePayroll, Employee.hourly_rate nur noch als Fallback.
     let rate = null;

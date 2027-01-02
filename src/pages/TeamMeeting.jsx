@@ -28,6 +28,8 @@ import TeamMeetingPrintView from '@/components/team-meeting/TeamMeetingPrintView
 import MeetingProtocolModal from '@/components/team-meeting/MeetingProtocolModal';
 import MeetingProtocolList from '@/components/team-meeting/MeetingProtocolList';
 import ProvisionalReviewPanel from '@/components/provisional/ProvisionalReviewPanel';
+import { useCurrentEmployee, useEmployeeLink } from '@/hooks/useCurrentEmployee';
+import { EMPLOYEE_LINK_MISSING } from '@/lib/employeeLink';
 
 // ── Semantic Badge helpers ────────────────────────────────────────────────────
 function PriorityBadge({ priority }) {
@@ -142,7 +144,7 @@ function TopicCard({ topic, isManager, onOpen, onStatusChange, onDelete }) {
 }
 
 // ── Termin-Card ───────────────────────────────────────────────────────────────
-function ScheduleCard({ schedule, rsvpData, currentEmployee, onRsvp, optimisticRsvp = null, isSaving = false, isManager, canRespond = true }) {
+function ScheduleCard({ schedule, rsvpData, currentEmployee, onRsvp, optimisticRsvp = null, isSaving = false, isManager, canRespond = true, linkPending = false }) {
     const [showRsvpList, setShowRsvpList] = React.useState(false);
     if (!schedule) return null;
 
@@ -171,7 +173,12 @@ function ScheduleCard({ schedule, rsvpData, currentEmployee, onRsvp, optimisticR
                     {/* Kein stilles Fehlen der Buttons: ohne Zuordnung gibt es einen Hinweis */}
                     {!currentEmployee && (
                         <p className="text-[11px] text-status-warn mt-1.5 leading-snug">
-                            Kein Mitarbeiterkonto verknüpft — bitte bei Pierre melden.
+                            {EMPLOYEE_LINK_MISSING}
+                        </p>
+                    )}
+                    {currentEmployee && linkPending && (
+                        <p className="text-[11px] text-status-warn mt-1.5 leading-snug">
+                            Zuordnung gilt nur für diese Sitzung — noch nicht dauerhaft gespeichert. Bitte bei Pierre melden.
                         </p>
                     )}
                     {/* RSVP Zähler — klickbar für Detailansicht */}
@@ -321,15 +328,11 @@ export default function TeamMeeting() {
         staleTime: 120_000,
     });
 
-    // Mitarbeiter-Zuordnung robust: erst verknüpfte user_id, dann E-Mail
-    // getrimmt und ohne Groß-/Kleinschreibung.
-    const currentEmployee = useMemo(() => {
-        if (!currentUser || employees.length === 0) return null;
-        const email = (currentUser.email || '').trim().toLowerCase();
-        return employees.find(e => e.user_id && e.user_id === currentUser.id)
-            || employees.find(e => (e.email || '').trim().toLowerCase() === email)
-            || null;
-    }, [employees, currentUser]);
+    // Mitarbeiter-Zuordnung ausschließlich über den zentralen Helfer
+    // (verknüpfte user_id, sonst Login-Adresse inkl. Selbstheilung).
+    const { data: currentEmployee } = useCurrentEmployee();
+    const { data: employeeLink } = useEmployeeLink();
+    const linkPending = !!currentEmployee && employeeLink?.persisted === false;
 
     const currentSchedule = schedules[0] || null;
 
@@ -572,6 +575,7 @@ export default function TeamMeeting() {
                         schedule={currentSchedule}
                         rsvpData={rsvpData}
                         currentEmployee={currentEmployee}
+                        linkPending={linkPending}
                         onRsvp={(status) => rsvpMutation.mutate({ status, meeting_date: currentSchedule.date })}
                         optimisticRsvp={rsvpOptimistic}
                         isSaving={rsvpMutation.isPending}

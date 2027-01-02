@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { STALE } from '@/lib/queryUtils';
 import { base44 } from '@/api/base44Client';
+import { resolveEmployee } from '@/lib/employeeLink';
 
 /**
  * Der Stundensatz ist feldweise nur für Ersteller und Admins lesbar. Mitarbeiter
@@ -19,40 +20,32 @@ async function withOwnRate(employee) {
 }
 
 /**
- * Returns the Employee entity record for the currently logged-in user.
- * Normalizes email (lowercase + trim) to avoid mismatch due to casing or whitespace.
+ * Eigener Mitarbeiterdatensatz — ausschließlich über den zentralen Helfer
+ * (verknüpfte user_id, sonst Login-Adresse inkl. Selbstheilung).
  */
+async function fetchOwnEmployee() {
+    const user = await base44.auth.me();
+    const { employee, linkState, persisted } = await resolveEmployee(user);
+    return {
+        employee: employee ? await withOwnRate(employee) : null,
+        linkState,
+        persisted,
+    };
+}
+
+const employeeQueryOptions = () => ({
+    queryKey: ['current-employee'],
+    queryFn: fetchOwnEmployee,
+    staleTime: STALE.SLOW,
+    retry: 1,
+});
+
+/** Nur der Mitarbeiterdatensatz (oder null). */
 export function useCurrentEmployee() {
-    return useQuery({
-        queryKey: ['current-employee'],
-        queryFn: async () => {
-            // Eigene Akte serverseitig laden: enthält auch feldweise geschützte
-            // Angaben (Stundensatz, Kontakt, Kalender-Token) — aber nur die eigene Person.
-            try {
-                const res = await base44.functions.invoke('getMyEmployeeRecord', {});
-                const own = res?.data?.employee ?? null;
-                // Eigener Satz kommt aus EmployeePayroll — im Mitarbeitersatz selbst
-                // steht er nicht mehr, deshalb immer nachziehen.
-                if (own) return await withOwnRate(own);
-            } catch { /* Fallback unten */ }
+    return useQuery({ ...employeeQueryOptions(), select: (data) => data.employee });
+}
 
-            const user = await base44.auth.me();
-            const normalizedEmail = (user.email || '').toLowerCase().trim();
-
-            // Primary: exact match (case-insensitive via normalization)
-            const employees = await base44.entities.Employee.filter({
-                email: normalizedEmail,
-                is_active: true
-            });
-            if (employees[0]) return await withOwnRate(employees[0]);
-
-            // Fallback: load all active employees and do a loose match
-            // (handles cases where stored email has trailing spaces or different casing)
-            const all = await base44.entities.Employee.filter({ is_active: true }, 'name', 200);
-            const found = all.find(e => (e.email || '').toLowerCase().trim() === normalizedEmail) || null;
-            return found ? await withOwnRate(found) : null;
-        },
-        staleTime: STALE.SLOW,
-        retry: 1,
-    });
+/** Zusätzlich der Stand der Verknüpfung: { employee, linkState, persisted }. */
+export function useEmployeeLink() {
+    return useQuery(employeeQueryOptions());
 }

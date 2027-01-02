@@ -14,6 +14,10 @@
       "type": "string",
       "description": "Kurzname / K\u00fcrzel (optional, z.B. MM, MAX). Nur Anzeige, keine Identit\u00e4t."
     },
+    "user_id": {
+      "type": "string",
+      "description": "Verkn\u00fcpftes Login-Konto (User.id). Wird beim ersten Login \u00fcber die Login-Adresse automatisch gesetzt oder von einem Manager verkn\u00fcpft."
+    },
     "role": {
       "type": "string",
       "enum": [

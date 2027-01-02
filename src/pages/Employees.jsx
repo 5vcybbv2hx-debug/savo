@@ -20,6 +20,7 @@ import PermissionDenied from '@/components/auth/PermissionDenied';
 import EmployeeAvatar from '@/components/employees/EmployeeAvatar';
 import EmployeeDeleteDialog from '@/components/employees/EmployeeDeleteDialog';
 import WorkTimeModelsManager from '@/components/employees/WorkTimeModelsManager';
+import EmployeeLinkManager from '@/components/employees/EmployeeLinkManager';
 import PersonalFormDigital from '@/components/employees/PersonalFormDigital';
 import PersonalFormUploader from '@/components/employees/PersonalFormUploader';
 import EmployeesCSVExport from '@/components/employees/EmployeesCSVExport';
@@ -321,6 +322,9 @@ export default function Employees() {
                         </div>
                     </div>
                 )}
+
+                {/* ── Login-Konten verknüpfen (nur Manager) ────────────────── */}
+                {permissions.isManager && <EmployeeLinkManager />}
 
                 {/* ── Mitarbeiter-Liste ────────────────────────────────────── */}
                 {isLoading ? (

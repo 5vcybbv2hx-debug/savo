@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { resolveEmployeeForUser } from '../../shared/employeeLink.ts';
 
 // Zusage/Absage zur Teamsitzung schreiben.
 // Läuft mit Service-Role, damit die Antwort nicht an Entity-Rechten scheitert
@@ -19,12 +20,8 @@ export default async function (req) {
       return Response.json({ error: 'status muss zusage oder absage sein' }, { status: 400 });
     }
 
-    // Eigene Mitarbeiter-ID verbindlich auflösen: erst verknüpfte user_id,
-    // dann getrimmte, case-insensitive E-Mail.
-    const employees = await base44.asServiceRole.entities.Employee.filter({ is_active: true });
-    const email = (user.email || '').trim().toLowerCase();
-    const me = (employees || []).find((e) => e.user_id && e.user_id === user.id)
-      || (employees || []).find((e) => (e.email || '').trim().toLowerCase() === email);
+    // Eigene Mitarbeiter-ID über den zentralen Helfer (user_id → Login-Adresse)
+    const { employee: me } = await resolveEmployeeForUser(base44, user);
     if (!me) {
       return Response.json({ error: 'Kein Mitarbeiterkonto verknüpft' }, { status: 403 });
     }
