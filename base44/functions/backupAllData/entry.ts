@@ -49,7 +49,8 @@ Deno.serve(async (req) => {
         }
 
         const blob = new Blob([JSON.stringify(all, null, 1)], { type: 'application/json' });
-        const file = new File([blob], name + '.json', { type: 'application/json' });
+        const fileSize = blob.size;
+        const file = new File([blob], date + '_' + name + '.json', { type: 'application/json' });
         let upload;
         try {
           upload = await base44.asServiceRole.integrations.Core.UploadPrivateFile({ file, path: 'backup/' + date });
@@ -60,7 +61,7 @@ Deno.serve(async (req) => {
 
         await base44.asServiceRole.entities.BackupLog.create({
           backup_date: date, group, entity_name: name, status: 'ok',
-          record_count: all.length, file_uri: fileUri, created_by_run: runId,
+          record_count: all.length, file_uri: fileUri, file_size: fileSize, created_by_run: runId,
         });
         ok += 1;
 

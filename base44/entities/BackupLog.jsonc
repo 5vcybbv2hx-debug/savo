@@ -29,6 +29,10 @@
       "type": "string",
       "description": "Ablage der JSON-Datei"
     },
+    "file_size": {
+      "type": "number",
+      "description": "Dateigröße der Backup-Datei in Bytes"
+    },
     "error": {
       "type": "string",
       "description": "Fehlertext"
