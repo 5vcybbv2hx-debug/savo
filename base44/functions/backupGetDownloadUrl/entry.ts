@@ -1,9 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 
-/**
- * Signierter Download-Link für eine Backup-Datei.
- * Nur Admin. Link gilt höchstens 10 Minuten. Jeder Aufruf wird in AccessLog protokolliert.
- */
 const SIGNED_URL_TTL_SECONDS = 600;
 
 export default async function (req) {
@@ -33,7 +29,7 @@ export default async function (req) {
           ip_address: req.headers.get('x-forwarded-for') || 'unknown',
           user_agent: req.headers.get('user-agent') || 'unknown',
         });
-      } catch (_) { /* Logfehler dürfen den Download nicht blockieren */ }
+      } catch (_) {}
     };
 
     if (!entry) {
@@ -51,7 +47,7 @@ export default async function (req) {
         file_uri: entry.file_uri,
         expires_in: SIGNED_URL_TTL_SECONDS,
       });
-    } catch (_) { /* unten als Fehler beantwortet */ }
+    } catch (_) {}
 
     if (!signed?.signed_url) {
       await log('error', 'Signierte URL konnte nicht erstellt werden');
