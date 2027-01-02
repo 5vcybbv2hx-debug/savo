@@ -253,10 +253,12 @@ function RecipeDetailDialog({ recipe, articles, permissions, open, onClose, onEd
 
                 {permissions.canEditRecipes && (
                     <DialogFooter className="gap-2 pt-2">
-                        <Button variant="outline" size="sm" onClick={() => { onClose(); onDelete(recipe.id); }}
-                            className="text-destructive border-destructive/30 hover:bg-destructive/10">
-                            <Trash2 className="w-3.5 h-3.5 mr-1.5" />Löschen
-                        </Button>
+                        {permissions.canEditRecipes && (permissions.isManager || permissions.isAdmin) && (
+                            <Button variant="outline" size="sm" onClick={() => { onClose(); onDelete(recipe.id); }}
+                                className="text-destructive border-destructive/30 hover:bg-destructive/10">
+                                <Trash2 className="w-3.5 h-3.5 mr-1.5" />Löschen
+                            </Button>
+                        )}
                         <Button variant="outline" size="sm"
                             onClick={() => {
                                 onClose();
@@ -944,7 +946,7 @@ Antworte mit JSON: {"name":"...","category":"Cocktail","servings":1,"ingredients
                         {filteredRecipes.map(recipe => (
                             <SlushyRecipeCard key={recipe.id} recipe={recipe}
                                 onEdit={permissions.canEditRecipes ? () => openModal(recipe) : undefined}
-                                onDelete={permissions.canEditRecipes ? () => setDeleteTarget(recipe.id) : undefined}
+                                onDelete={(permissions.isManager || permissions.isAdmin) ? () => setDeleteTarget(recipe.id) : undefined}
                             />
                         ))}
                     </div>
@@ -1010,7 +1012,7 @@ Antworte mit JSON: {"name":"...","category":"Cocktail","servings":1,"ingredients
                     open={!!detailRecipe}
                     onClose={() => setDetailRecipe(null)}
                     onEdit={r => { setDetailRecipe(null); openModal(r); }}
-                    onDelete={id => { setDetailRecipe(null); setDeleteTarget(id); }}
+                    onDelete={(permissions.isManager || permissions.isAdmin) ? (id => { setDetailRecipe(null); setDeleteTarget(id); }) : undefined}
                 />
             )}
 
@@ -1130,16 +1132,18 @@ Antworte mit JSON: {"name":"...","category":"Cocktail","servings":1,"ingredients
                                                         })}
                                                     />
                                                 </div>
-                                                <button type="button"
-                                                    onClick={() => setFormData(f => ({
-                                                        ...f,
-                                                        mix_variants: (f.mix_variants || []).filter((_, i) => i !== vi)
-                                                    }))}
-                                                    title="Variante löschen"
-                                                    className="ml-2 flex items-center gap-1 px-2 py-1 rounded-md text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors shrink-0">
-                                                    <Trash2 className="w-3.5 h-3.5" />
-                                                    <span className="hidden sm:inline">Löschen</span>
-                                                </button>
+                                                {permissions.canEditRecipes && (permissions.isManager || permissions.isAdmin) && (
+                                                    <button type="button"
+                                                        onClick={() => setFormData(f => ({
+                                                            ...f,
+                                                            mix_variants: (f.mix_variants || []).filter((_, i) => i !== vi)
+                                                        }))}
+                                                        title="Variante löschen"
+                                                        className="ml-2 flex items-center gap-1 px-2 py-1 rounded-md text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors shrink-0">
+                                                        <Trash2 className="w-3.5 h-3.5" />
+                                                        <span className="hidden sm:inline">Löschen</span>
+                                                    </button>
+                                                )}
                                             </div>
                                             {/* Zutaten dieser Variante — compact */}
                                             <div className="px-3 pb-2.5">
@@ -1257,7 +1261,7 @@ Antworte mit JSON: {"name":"...","category":"Cocktail","servings":1,"ingredients
 
                     <DialogFooter className="gap-2 pt-2">
                         <Button variant="outline" onClick={closeModal}>Abbrechen</Button>
-                        {selectedRecipe && (
+                        {selectedRecipe && permissions.canEditRecipes && (permissions.isManager || permissions.isAdmin) && (
                             <Button type="button" variant="ghost"
                                 onClick={() => { setDeleteTarget(selectedRecipe.id); closeModal(); }}
                                 className="text-destructive hover:text-destructive hover:bg-destructive/10 mr-auto">

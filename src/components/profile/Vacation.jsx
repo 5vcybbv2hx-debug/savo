@@ -24,7 +24,8 @@ import { getVacationBalances, isVacationEligible, loadOpeningHours } from '@/lib
 const statusConfig = {
     'beantragt': { label: 'Beantragt', color: 'bg-primary/15 text-primary', icon: Clock },
     'genehmigt': { label: 'Genehmigt', color: 'bg-status-ok/15 text-status-ok', icon: Check },
-    'abgelehnt': { label: 'Abgelehnt', color: 'bg-status-danger/15 text-status-danger', icon: X }
+    'abgelehnt': { label: 'Abgelehnt', color: 'bg-status-danger/15 text-status-danger', icon: X },
+    'zurueckgezogen': { label: 'Zurückgezogen', color: 'bg-muted text-muted-foreground', icon: X }
 };
 
 const typeColors = {
@@ -125,7 +126,7 @@ export default function Vacation() {
     });
 
     const withdrawMutation = useMutation({
-        mutationFn: (id) => base44.entities.VacationRequest.delete(id),
+        mutationFn: (id) => base44.entities.VacationRequest.update(id, { status: 'zurueckgezogen' }),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['vacation-requests'] });
             queryClient.invalidateQueries({ queryKey: ['vacation-balances'] });
