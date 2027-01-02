@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import BottomSheetSelect from '@/components/ui/bottom-sheet-select';
 
 export default function WeeklySpecialGenerator({ menuItems = [] }) {
@@ -17,6 +18,7 @@ export default function WeeklySpecialGenerator({ menuItems = [] }) {
     const [showEditDialog, setShowEditDialog] = useState(false);
     const [editingItemId, setEditingItemId] = useState(null);
     const [editValues, setEditValues] = useState({ discount_type: 'fixed', discount_value: 0 });
+    const [deleteTarget, setDeleteTarget] = useState(null);
 
     const { data: activeSpecial = null } = useQuery({
         queryKey: ['active-weekly-special'],
@@ -258,7 +260,7 @@ export default function WeeklySpecialGenerator({ menuItems = [] }) {
                                             <Button
                                                 size="sm"
                                                 variant="ghost"
-                                                onClick={() => deleteItemMutation.mutate(item.id)}
+                                                onClick={() => setDeleteTarget(item)}
                                                 className="text-status-danger hover:bg-status-danger/20"
                                             >
                                                 <Trash2 className="w-4 h-4" />
@@ -322,6 +324,24 @@ export default function WeeklySpecialGenerator({ menuItems = [] }) {
                     </div>
                 </DialogContent>
             </Dialog>
+
+            <AlertDialog open={!!deleteTarget} onOpenChange={o => !o && setDeleteTarget(null)}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Wochenspecial-Getränk wirklich löschen?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            {deleteTarget ? deleteTarget.item_name : ''} wird aus dem Wochenspecial entfernt.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Abbrechen</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => { deleteItemMutation.mutate(deleteTarget.id); setDeleteTarget(null); }}
+                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                            Löschen
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </Card>
     );
 }

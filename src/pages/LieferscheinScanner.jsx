@@ -367,7 +367,7 @@ export default function LieferscheinScanner() {
   if (!permissions.canViewWarehouse) return <PermissionDenied />;
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-dvh bg-background">
       <div className="max-w-6xl mx-auto px-5 py-4 sm:py-6">
         <div className="mb-5">
           <h1 className="page-title">Lieferschein-Scanner</h1>

@@ -90,7 +90,7 @@ export default function MenuReview() {
 
     if (permissions.isLoading || isLoading) {
         return (
-            <div className="min-h-screen bg-background p-5 space-y-3 max-w-lg mx-auto">
+            <div className="min-h-dvh bg-background p-5 space-y-3 max-w-lg mx-auto">
                 <ListSkeleton count={1} height="h-10" />
                 <ListSkeleton count={3} height="h-32" />
             </div>
@@ -151,7 +151,7 @@ export default function MenuReview() {
             return acc;
         }, {});
         return (
-            <div className="min-h-screen bg-background p-4 max-w-lg mx-auto flex flex-col items-center justify-center text-center gap-4">
+            <div className="min-h-dvh bg-background p-4 max-w-lg mx-auto flex flex-col items-center justify-center text-center gap-4">
                 <PartyPopper className="w-12 h-12 text-primary" />
                 <h1 className="text-xl font-bold text-foreground">Review abgeschlossen</h1>
                 {sessionLog.length > 0 ? (
@@ -196,7 +196,7 @@ export default function MenuReview() {
     const progressPct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
 
     return (
-        <div className="min-h-screen bg-background pb-8">
+        <div className="min-h-dvh bg-background pb-8">
             <div className="max-w-lg mx-auto px-4 py-4">
                 {/* Header */}
                 <div className="flex items-center justify-between mb-3">

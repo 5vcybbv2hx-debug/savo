@@ -250,13 +250,13 @@ export default function Vacation() {
     const [showTaxReport, setShowTaxReport] = React.useState(false);
 
     if (false) return (  // vacationError removed — no error state from query
-        <div className="min-h-screen bg-background px-4 py-6">
+        <div className="min-h-dvh bg-background px-4 py-6">
             <ErrorState text="Urlaubsanträge konnten nicht geladen werden." retry={() => window.location.reload()} />
         </div>
     );
 
     if (permissions.isLoading) return (
-        <div className="min-h-screen bg-background p-4 space-y-4">
+        <div className="min-h-dvh bg-background p-4 space-y-4">
             <ListSkeleton count={1} height="h-12" />
             <ListSkeleton count={3} height="h-32" />
         </div>
@@ -267,7 +267,7 @@ export default function Vacation() {
     }
 
     return (
-        <div className="min-h-screen bg-background">
+        <div className="min-h-dvh bg-background">
             <div className="max-w-6xl mx-auto px-4 py-8">
                 {/* Header */}
                 <div className="flex items-center justify-between mb-8">

@@ -629,7 +629,7 @@ export default function BusinessCalendar() {
     const specialCount = thisMonth.filter(d => !['geschlossen','geschlossen_mit_reinigung','betriebsferien','normal'].includes(d.day_type)).length;
 
     return (
-        <div className="min-h-screen bg-background pb-24 md:pb-8">
+        <div className="min-h-dvh bg-background pb-24 md:pb-8">
             <div className="max-w-2xl mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-5">
 
                 {/* ── Header ──────────────────────────────────────────── */}

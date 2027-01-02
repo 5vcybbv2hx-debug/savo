@@ -32,6 +32,39 @@ import {
 import { useSlideRecorder } from '@/components/display/useSlideRecorder';
 import { WallAssetContext, loadBrandWallDataUrl, waitForImages, EXPORT_FREEZE_CSS } from '@/lib/exportAssets';
 import { resolveAccent } from '@/lib/accentColors';
+// Schriften aus dem Bundle — der Export-iframe lädt keine externen Fonts.
+import bebasLatin400 from '@fontsource/bebas-neue/files/bebas-neue-latin-400-normal.woff2?url';
+import bebasLatinExt400 from '@fontsource/bebas-neue/files/bebas-neue-latin-ext-400-normal.woff2?url';
+import jostLatin300 from '@fontsource/jost/files/jost-latin-300-normal.woff2?url';
+import jostLatinExt300 from '@fontsource/jost/files/jost-latin-ext-300-normal.woff2?url';
+import jostLatin400 from '@fontsource/jost/files/jost-latin-400-normal.woff2?url';
+import jostLatinExt400 from '@fontsource/jost/files/jost-latin-ext-400-normal.woff2?url';
+import jostLatin500 from '@fontsource/jost/files/jost-latin-500-normal.woff2?url';
+import jostLatinExt500 from '@fontsource/jost/files/jost-latin-ext-500-normal.woff2?url';
+import jostLatin600 from '@fontsource/jost/files/jost-latin-600-normal.woff2?url';
+import jostLatinExt600 from '@fontsource/jost/files/jost-latin-ext-600-normal.woff2?url';
+import jostLatin700 from '@fontsource/jost/files/jost-latin-700-normal.woff2?url';
+import jostLatinExt700 from '@fontsource/jost/files/jost-latin-ext-700-normal.woff2?url';
+
+const LATIN_RANGE = 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD';
+const LATIN_EXT_RANGE = 'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF';
+
+const FONT_FACE_CSS = [
+  ['Bebas Neue', 400, bebasLatin400, LATIN_RANGE],
+  ['Bebas Neue', 400, bebasLatinExt400, LATIN_EXT_RANGE],
+  ['Jost', 300, jostLatin300, LATIN_RANGE],
+  ['Jost', 300, jostLatinExt300, LATIN_EXT_RANGE],
+  ['Jost', 400, jostLatin400, LATIN_RANGE],
+  ['Jost', 400, jostLatinExt400, LATIN_EXT_RANGE],
+  ['Jost', 500, jostLatin500, LATIN_RANGE],
+  ['Jost', 500, jostLatinExt500, LATIN_EXT_RANGE],
+  ['Jost', 600, jostLatin600, LATIN_RANGE],
+  ['Jost', 600, jostLatinExt600, LATIN_EXT_RANGE],
+  ['Jost', 700, jostLatin700, LATIN_RANGE],
+  ['Jost', 700, jostLatinExt700, LATIN_EXT_RANGE],
+].map(([family, weight, url, range]) =>
+  `@font-face{font-family:"${family}";font-style:normal;font-weight:${weight};font-display:swap;src:url(${url}) format("woff2");unicode-range:${range};}`
+).join('\n');
 
 const FORMATS = [
   { value: 'reel',  label: 'Reel / Story', ratio: '9/16',  w: 1080, h: 1920, desc: '9:16 — Hochformat' },
@@ -113,11 +146,10 @@ function IframeSlideRenderer({ slide, accent, theme, iframeRef, width = 1080, he
       // Nur bei Klasse .export-freeze aktiv: Animationen in den Endzustand
       const exportStyle = doc.createElement('style'); exportStyle.textContent = EXPORT_FREEZE_CSS;
       doc.head.appendChild(exportStyle);
-      // Google Fonts für Bebas Neue + Jost im iframe
-      const fontLink = doc.createElement('link');
-      fontLink.rel = 'stylesheet';
-      fontLink.href = 'https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Jost:wght@300;400;500;600;700&display=swap';
-      doc.head.appendChild(fontLink);
+      // Schriften lokal (gebündelt) — keine externen Font-Requests
+      const fontStyle = doc.createElement('style');
+      fontStyle.textContent = FONT_FACE_CSS;
+      doc.head.appendChild(fontStyle);
       setPortalTarget(doc.body);
     };
     setup();

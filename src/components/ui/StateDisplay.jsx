@@ -20,7 +20,7 @@ export function LoadingState({ text = 'Lädt…', fullScreen = false }) {
 
   if (fullScreen) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-4">
+      <div className="min-h-dvh flex items-center justify-center p-4">
         {content}
       </div>
     );
@@ -56,7 +56,7 @@ export function EmptyState({
 
   if (fullScreen) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-4">
+      <div className="min-h-dvh flex items-center justify-center p-4">
         {content}
       </div>
     );
@@ -101,7 +101,7 @@ export function ErrorState({
 
   if (fullScreen) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-4">
+      <div className="min-h-dvh flex items-center justify-center p-4">
         {content}
       </div>
     );

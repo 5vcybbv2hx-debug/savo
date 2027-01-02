@@ -277,7 +277,7 @@ export default function StaffingAnalysis() {
 
     if (isLoading) {
         return (
-            <div className="min-h-screen flex items-center justify-center">
+            <div className="min-h-dvh flex items-center justify-center">
                 <Loader2 className="w-6 h-6 text-muted-foreground animate-spin" />
             </div>
         );
@@ -286,7 +286,7 @@ export default function StaffingAnalysis() {
     const data = analysisData;
 
     return (
-        <div className="min-h-screen bg-background pb-28 md:pb-8">
+        <div className="min-h-dvh bg-background pb-28 md:pb-8">
             <div className="max-w-3xl mx-auto px-5 py-4 sm:py-6 space-y-3">
                 {/* Header */}
                 <div className="flex items-start justify-between gap-3">

@@ -354,7 +354,7 @@ export default function Calendar() {
     // ─── Mobile layout ───────────────────────────────────────────────────────
     if (isMobile) {
         return (
-            <div className="min-h-screen bg-background flex flex-col">
+            <div className="min-h-dvh bg-background flex flex-col">
                 {/* Kompakter Header: ViewSwitch + Neue Schicht + MoreMenu */}
                 <div className="flex items-center justify-between px-3 py-2 border-b border-border bg-card">
                     {ViewSwitch}
@@ -474,7 +474,7 @@ export default function Calendar() {
     // ─── Monat-View (Desktop) — Teamkalender 1:1 ─────────────────────────────
     if (view === 'monat' && canMonth) {
         return (
-            <div className="min-h-screen bg-background">
+            <div className="min-h-dvh bg-background">
                 <div className="max-w-6xl mx-auto px-3 sm:px-4 py-4 sm:py-8">
                     <div className="flex flex-col gap-3 mb-6 sm:mb-8">
                         <div>
@@ -494,7 +494,7 @@ export default function Calendar() {
 
     // ─── Desktop layout ──────────────────────────────────────────────────────
     return (
-        <div className="min-h-screen bg-background">
+        <div className="min-h-dvh bg-background">
             <div className="max-w-6xl mx-auto px-3 sm:px-4 py-4 sm:py-8">
                 {/* Header — nur Titel + Neue Schicht + MoreMenu */}
                 <div className="flex flex-col gap-3 mb-4">

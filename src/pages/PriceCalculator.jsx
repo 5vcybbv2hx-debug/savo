@@ -444,7 +444,7 @@ export default function PriceCalculator() {
     }
 
     return (
-        <div className="min-h-screen bg-background">
+        <div className="min-h-dvh bg-background">
             <div className="max-w-2xl mx-auto px-5 py-4">
                 {/* Header */}
                 <div className="mb-5">

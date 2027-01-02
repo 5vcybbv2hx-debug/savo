@@ -135,7 +135,7 @@ export default function EventLanding() {
     const ev = data?.found ? data.event : null;
 
     return (
-        <div className="min-h-screen bg-background text-foreground" style={{
+        <div className="min-h-dvh bg-background text-foreground" style={{
             backgroundImage: 'radial-gradient(ellipse 70% 50% at 50% -10%, hsl(187 92% 50% / 0.14) 0%, transparent 60%)',
         }}>
             <div className="max-w-lg mx-auto px-5 py-8 sm:py-12 space-y-3">

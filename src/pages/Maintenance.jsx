@@ -339,7 +339,7 @@ export default function MaintenancePage() {
     if (!permissions.isManager) return <PermissionDenied />;
 
     return (
-        <div className="min-h-screen bg-background pb-24 md:pb-8">
+        <div className="min-h-dvh bg-background pb-24 md:pb-8">
             <div className="max-w-2xl mx-auto px-5 pt-4 sm:pt-6 space-y-3">
 
                 {/* ── Header ─────────────────────────────────────────────── */}

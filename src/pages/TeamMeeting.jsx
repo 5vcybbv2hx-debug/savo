@@ -499,7 +499,7 @@ export default function TeamMeeting() {
 
     // ── Render ────────────────────────────────────────────────────────────────
     return (
-        <div className="min-h-screen bg-background">
+        <div className="min-h-dvh bg-background">
             <div className="max-w-3xl mx-auto px-5 pt-4 pb-24 md:pb-8 space-y-3">
 
                 {/* ── Header ──────────────────────────────────────────────── */}

@@ -1,24 +1,24 @@
 Deno.serve(async (req) => {
     const manifest = {
-        name: "BarManager - Bar Management App",
-        short_name: "BarManager",
-        description: "Komplette Bar Management Lösung für Mitarbeiter, Schichten, Zeiterfassung und mehr",
-        start_url: "/?page=Dashboard",
+        name: "SAVO",
+        short_name: "SAVO",
+        description: "Team-App der SAVO Lounge",
+        start_url: "/",
         display: "standalone",
-        background_color: "#0f172a",
-        theme_color: "#d97706",
-        orientation: "portrait-primary",
+        background_color: "#010811",
+        theme_color: "#010811",
+        orientation: "any",
         icons: [
             {
-                src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='128' fill='%23d97706'/%3E%3Ctext x='256' y='350' font-size='300' text-anchor='middle' fill='white' font-family='Arial, sans-serif' font-weight='bold'%3EB%3C/text%3E%3C/svg%3E",
+                src: "https://media.base44.com/images/public/695532713e60f5ccfc3522b9/473338db9_logo.jpg/v1/fit/w_192,h_192/473338db9_logo.jpg",
                 sizes: "192x192",
-                type: "image/svg+xml",
-                purpose: "any maskable"
+                type: "image/jpeg",
+                purpose: "any"
             },
             {
-                src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='128' fill='%23d97706'/%3E%3Ctext x='256' y='350' font-size='300' text-anchor='middle' fill='white' font-family='Arial, sans-serif' font-weight='bold'%3EB%3C/text%3E%3C/svg%3E",
+                src: "https://media.base44.com/images/public/695532713e60f5ccfc3522b9/473338db9_logo.jpg/v1/fit/w_512,h_512/473338db9_logo.jpg",
                 sizes: "512x512",
-                type: "image/svg+xml",
+                type: "image/jpeg",
                 purpose: "any maskable"
             }
         ],

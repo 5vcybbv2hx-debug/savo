@@ -490,13 +490,13 @@ export default function Todos() {
     // ── Guards ────────────────────────────────────────────────────────────────
     if (!permissions.canViewTodos) return <PermissionDenied message="Du hast keine Berechtigung, Aufgaben zu sehen." />;
     if (todosError) return (
-        <div className="min-h-screen bg-background p-4 flex items-center justify-center">
+        <div className="min-h-dvh bg-background p-4 flex items-center justify-center">
             {handleError({ error: todosErrorObj, title: 'Aufgaben konnten nicht geladen werden', onRetry: () => queryClient.invalidateQueries({ queryKey: ['todos'] }) })}
         </div>
     );
 
     return (
-        <div className="min-h-screen bg-background pb-28 md:pb-8">
+        <div className="min-h-dvh bg-background pb-28 md:pb-8">
             <PullToRefresh onRefresh={async () => {
                 await queryClient.invalidateQueries({ queryKey: ['todos'] });
                 await queryClient.invalidateQueries({ queryKey: ['todos-archived'] });

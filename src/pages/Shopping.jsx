@@ -777,7 +777,7 @@ export default function Shopping() {
         return <PermissionDenied message="Du hast keine Berechtigung, die Bestellungen zu sehen." />;
 
     return (
-        <div className={cn('min-h-screen bg-background', selectMode ? 'pb-32 md:pb-32' : 'pb-24 md:pb-8')}>
+        <div className={cn('min-h-dvh bg-background', selectMode ? 'pb-32 md:pb-32' : 'pb-24 md:pb-8')}>
             <PullToRefresh onRefresh={async () => {
                 await queryClient.invalidateQueries({ queryKey: ['shopping-list'] });
                 await queryClient.invalidateQueries({ queryKey: ['articles'] });

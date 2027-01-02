@@ -263,7 +263,7 @@ export default function AccountingBank() {
     const unmatchedCount = filtered.filter(t => t.match_status === 'unmatched').length;
 
     return (
-        <div className="min-h-screen bg-background pb-24 md:pb-6">
+        <div className="min-h-dvh bg-background pb-24 md:pb-6">
             {/* Header */}
             <div className="sticky top-0 z-10 bg-background/95 backdrop-blur border-b border-border px-5 py-3">
                 <div className="flex items-center justify-between gap-2">

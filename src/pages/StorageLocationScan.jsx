@@ -203,13 +203,13 @@ export default function StorageLocationScan() {
 
   // ── States ────────────────────────────────────────────────────────────────
   if (loading) return (
-    <div className="min-h-screen bg-background flex items-center justify-center">
+    <div className="min-h-dvh bg-background flex items-center justify-center">
       <div className="w-8 h-8 border-4 border-status-warn/70 border-t-transparent rounded-full animate-spin" />
     </div>
   );
 
   if (error) return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-6">
+    <div className="min-h-dvh bg-background flex items-center justify-center p-6">
       <div className="text-center">
         <MapPin className="w-14 h-14 text-muted-foreground mx-auto mb-4 opacity-30" />
         <p className="text-lg font-semibold text-foreground">{error}</p>
@@ -226,7 +226,7 @@ export default function StorageLocationScan() {
     : 100;
 
   return (
-    <div className="min-h-screen bg-background pb-16">
+    <div className="min-h-dvh bg-background pb-16">
 
       {/* ── Hero Header ─────────────────────────────────────────────── */}
       <div

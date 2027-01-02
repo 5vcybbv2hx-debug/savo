@@ -209,13 +209,13 @@ export default function GuestHub() {
     if (!permissions.canViewReservations) return <PermissionDenied message="Keine Berechtigung." />;
 
     if (reservationsError) return (
-        <div className="min-h-screen bg-background px-4 py-6">
+        <div className="min-h-dvh bg-background px-4 py-6">
             <ErrorState text="Reservierungen konnten nicht geladen werden." retry={() => window.location.reload()} />
         </div>
     );
 
     if (activeLoading) return (
-        <div className="min-h-screen bg-background pb-24 md:pb-8 px-5 pt-4 space-y-3">
+        <div className="min-h-dvh bg-background pb-24 md:pb-8 px-5 pt-4 space-y-3">
             <ListSkeleton count={1} height="h-14" />
             <ListSkeleton count={4} height="h-24" />
         </div>
@@ -224,7 +224,7 @@ export default function GuestHub() {
     const isToday = filterDate === todayStr;
 
     return (
-        <div className="min-h-screen bg-background pb-24 md:pb-8">
+        <div className="min-h-dvh bg-background pb-24 md:pb-8">
             <div className="max-w-2xl mx-auto">
 
                 {/* ── Sticky header: Titel + Neu + Datumszeile ───────────── */}

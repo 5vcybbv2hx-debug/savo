@@ -414,7 +414,7 @@ export default function Inventory() {
     }
 
     return (
-        <div className="min-h-screen bg-background">
+        <div className="min-h-dvh bg-background">
             <div className="max-w-6xl mx-auto px-5 py-4 sm:py-6">
                 {/* Header */}
                 <div className="flex flex-col gap-3 mb-6">

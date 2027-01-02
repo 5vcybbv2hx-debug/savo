@@ -95,7 +95,7 @@ export default function DrinkMenuPage() {
     }, [recipeIdFromUrl, recipeFromUrl, variantFromUrl, permissions.isManager, permissions.isAdmin]);
 
     if (permissions.isLoading || isLoading) return (
-        <div className="min-h-screen bg-background p-4 space-y-4">
+        <div className="min-h-dvh bg-background p-4 space-y-4">
             <ListSkeleton count={1} height="h-10" />
             <ListSkeleton count={2} height="h-8" />
             <ListSkeleton count={6} height="h-20" />
@@ -200,7 +200,7 @@ export default function DrinkMenuPage() {
     };
 
     return (
-        <div className="min-h-screen bg-background pb-24 md:pb-8 print:p-0">
+        <div className="min-h-dvh bg-background pb-24 md:pb-8 print:p-0">
             <div className="max-w-3xl mx-auto px-5 py-4 sm:py-6 space-y-3 print:space-y-2">
 
                 {/* ── Header ──────────────────────────────────────────────── */}

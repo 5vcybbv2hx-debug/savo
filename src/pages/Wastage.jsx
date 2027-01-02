@@ -221,7 +221,7 @@ export default function Wastage() {
     if (!permissions.canEditWastage) return <PermissionDenied />;
 
     return (
-        <div className="min-h-screen bg-background">
+        <div className="min-h-dvh bg-background">
             <div className="max-w-6xl mx-auto px-5 py-4">
 
                 {/* Header */}

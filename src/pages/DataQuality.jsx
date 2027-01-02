@@ -290,7 +290,7 @@ export default function DataQuality() {
     const isLoading = loadingEmp || loadingArt || loadingMenu;
 
     return (
-        <div className="min-h-screen bg-background pb-24 md:pb-8">
+        <div className="min-h-dvh bg-background pb-24 md:pb-8">
             <div className="p-4 md:p-6 max-w-3xl mx-auto space-y-6">
                 <div>
                     <h1 className="page-title">Datenqualität</h1>

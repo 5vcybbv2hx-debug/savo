@@ -98,7 +98,7 @@ export default function MyAreaPage() {
     const gridColsClass = { 4: 'grid-cols-4', 5: 'grid-cols-5', 6: 'grid-cols-6', 7: 'grid-cols-7', 8: 'grid-cols-8' }[visibleTabCount] || 'grid-cols-8';
 
     return (
-        <div className="min-h-screen bg-background pb-24 md:pb-8">
+        <div className="min-h-dvh bg-background pb-24 md:pb-8">
             <div className="max-w-4xl mx-auto px-5 py-4 sm:py-6">
                 {/* Header */}
                 <div className="mb-4 sm:mb-6">

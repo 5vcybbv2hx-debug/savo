@@ -537,7 +537,7 @@ export default function Wusa() {
     };
 
     return (
-        <div className="min-h-screen bg-background pb-28 md:pb-8">
+        <div className="min-h-dvh bg-background pb-28 md:pb-8">
             <style>{`
                 @media print {
                     body * { visibility: hidden; }

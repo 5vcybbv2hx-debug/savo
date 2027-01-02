@@ -2,6 +2,18 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from '@/App.jsx'
 import '@/index.css'
+import '@fontsource/bebas-neue/latin-400.css'
+import '@fontsource/bebas-neue/latin-ext-400.css'
+import '@fontsource/jost/latin-300.css'
+import '@fontsource/jost/latin-ext-300.css'
+import '@fontsource/jost/latin-400.css'
+import '@fontsource/jost/latin-ext-400.css'
+import '@fontsource/jost/latin-500.css'
+import '@fontsource/jost/latin-ext-500.css'
+import '@fontsource/jost/latin-600.css'
+import '@fontsource/jost/latin-ext-600.css'
+import '@fontsource/jost/latin-700.css'
+import '@fontsource/jost/latin-ext-700.css'
 
 // Suppress benign "ResizeObserver loop completed with undelivered notifications"
 // — a harmless browser warning triggered by layout thrash (charts, animations).

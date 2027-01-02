@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { Plus, Trash2, Pencil, Search } from 'lucide-react';
@@ -19,6 +20,7 @@ export default function ContainerManager({ permissions }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingContainer, setEditingContainer] = useState(null);
   const [formData, setFormData] = useState({ name: '', type: 'Regal' });
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
   const { data: areas = [] } = useQuery({
     queryKey: ['areas'],
@@ -170,7 +172,7 @@ export default function ContainerManager({ permissions }) {
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => deleteMutation.mutate(container.id)}
+                        onClick={() => setDeleteTarget(container)}
                         disabled={deleteMutation.isPending}
                         className="border-destructive/50 text-destructive hover:bg-destructive/10"
                       >
@@ -245,6 +247,24 @@ export default function ContainerManager({ permissions }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={!!deleteTarget} onOpenChange={o => !o && setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Behälter wirklich löschen?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleteTarget ? deleteTarget.name : ''} wird dauerhaft entfernt.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Abbrechen</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { deleteMutation.mutate(deleteTarget.id); setDeleteTarget(null); }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              Löschen
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

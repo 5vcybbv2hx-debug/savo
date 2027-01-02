@@ -423,7 +423,7 @@ export default function ModuleCenter() {
 
     if (!permissions.isManager) {
         return (
-            <div className="min-h-screen bg-background flex items-center justify-center p-4">
+            <div className="min-h-dvh bg-background flex items-center justify-center p-4">
                 <div className="p-8 max-w-sm text-center border border-border rounded-2xl bg-card">
                     <Shield className="w-12 h-12 text-muted-foreground mx-auto mb-3 opacity-40" />
                     <h2 className="text-lg font-bold text-foreground mb-2">Kein Zugriff</h2>
@@ -450,7 +450,7 @@ export default function ModuleCenter() {
     const total       = MODULE_REGISTRY.length;
 
     return (
-        <div className="min-h-screen bg-background pb-24 md:pb-8">
+        <div className="min-h-dvh bg-background pb-24 md:pb-8">
             <div className="max-w-2xl mx-auto">
 
                 {/* ── Header ────────────────────────────────────────────── */}

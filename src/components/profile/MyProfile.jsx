@@ -58,7 +58,7 @@ export default function MyProfilePage() {
 
     if (userLoading || employeeLoading) {
         return (
-            <div className="min-h-screen bg-background p-6 flex items-center justify-center">
+            <div className="min-h-dvh bg-background p-6 flex items-center justify-center">
                 <div className="flex flex-col items-center gap-3">
                     <div className="w-7 h-7 border-2 border-track border-t-primary rounded-full animate-spin" />
                     <p className="text-[12px] text-muted-foreground">Profil wird geladen…</p>
@@ -69,7 +69,7 @@ export default function MyProfilePage() {
 
     if (userError || !currentUser) {
         return (
-            <div className="min-h-screen bg-background p-6 flex items-center justify-center">
+            <div className="min-h-dvh bg-background p-6 flex items-center justify-center">
                 <div className="max-w-md text-center space-y-3">
                     <AlertTriangle className="w-6 h-6 mx-auto text-status-warn" />
                     <p className="text-foreground font-medium">Anmeldung konnte nicht geladen werden</p>
@@ -84,7 +84,7 @@ export default function MyProfilePage() {
 
     if (!myEmployee) {
         return (
-            <div className="min-h-screen bg-background p-6 flex items-center justify-center">
+            <div className="min-h-dvh bg-background p-6 flex items-center justify-center">
                 <div className="max-w-md text-center space-y-3">
                     <UserCircle className="w-6 h-6 mx-auto text-muted-foreground" />
                     <p className="text-foreground font-medium">Kein Mitarbeitereintrag zu dieser Anmeldung</p>

@@ -16,7 +16,7 @@ import {
  */
 export default function PerformanceAudit() {
   return (
-    <div className="min-h-screen bg-background p-4 md:p-6 space-y-8">
+    <div className="min-h-dvh bg-background p-4 md:p-6 space-y-8">
       {/* Header */}
       <div>
         <h1 className="text-3xl font-bold text-foreground mb-2">Performance Audit</h1>

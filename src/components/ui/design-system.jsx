@@ -9,7 +9,7 @@ import { AlertCircle, CheckCircle2 } from 'lucide-react';
  */
 export function DesignSystemShowcase() {
   return (
-    <div className="min-h-screen bg-background p-6 space-y-8">
+    <div className="min-h-dvh bg-background p-6 space-y-8">
       <div>
         <h1 className="text-3xl font-bold text-foreground mb-2">Design System</h1>
         <p className="text-muted-foreground">BarManager — Zentrale Farb- & Komponentenbibliothek</p>
@@ -156,7 +156,7 @@ export function DesignSystemShowcase() {
  */
 export function PageShell({ children, className = '' }) {
   return (
-    <div className={`min-h-screen bg-background p-6 ${className}`}>
+    <div className={`min-h-dvh bg-background p-6 ${className}`}>
       {children}
     </div>
   );

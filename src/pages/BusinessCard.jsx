@@ -31,14 +31,14 @@ export default function BusinessCardPage() {
 
     if (isLoading) {
         return (
-            <div className="min-h-screen bg-background flex items-center justify-center">
+            <div className="min-h-dvh bg-background flex items-center justify-center">
                 <div className="text-muted-foreground text-sm animate-pulse">Lädt...</div>
             </div>
         );
     }
 
     return (
-        <div className="min-h-screen bg-background pb-24 md:pb-0">
+        <div className="min-h-dvh bg-background pb-24 md:pb-0">
             <div className="max-w-4xl mx-auto px-5 py-4 sm:py-6">
                 <div className="mb-6 flex items-start justify-between">
                     <div>

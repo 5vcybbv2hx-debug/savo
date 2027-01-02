@@ -4,7 +4,7 @@ import { Card } from "@/components/ui/card";
 
 export default function PermissionDenied({ message }) {
     return (
-        <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 flex items-center justify-center p-4">
+        <div className="min-h-dvh bg-gradient-to-br from-slate-50 to-slate-100 flex items-center justify-center p-4">
             <Card className="max-w-md w-full p-8 text-center">
                 <ShieldAlert className="w-16 h-16 text-status-danger mx-auto mb-4" />
                 <h2 className="text-2xl font-bold text-muted-foreground mb-2">Keine Berechtigung</h2>

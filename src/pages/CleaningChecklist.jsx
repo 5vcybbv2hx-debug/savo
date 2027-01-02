@@ -93,7 +93,7 @@ export default function CleaningChecklist() {
 
     if (!area) {
         return (
-            <div className="min-h-screen flex items-center justify-center bg-background p-6">
+            <div className="min-h-dvh flex items-center justify-center bg-background p-6">
                 <div className="text-center text-muted-foreground">
                     <ClipboardList className="w-12 h-12 mx-auto mb-3 opacity-30" />
                     <p className="text-lg font-medium">Kein Bereich angegeben</p>
@@ -104,7 +104,7 @@ export default function CleaningChecklist() {
     }
 
     return (
-        <div className="min-h-screen bg-background">
+        <div className="min-h-dvh bg-background">
             {/* Header */}
             <div className={cn(
                 'sticky top-0 z-10 border-b border-border/50 backdrop-blur-xl px-4 py-4',

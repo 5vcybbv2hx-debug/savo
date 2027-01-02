@@ -43,7 +43,7 @@ export default function ReserviertSchilder() {
   const openTemplate = () => window.open(RESERVIERT_VORLAGE_URL, '_blank', 'noopener,noreferrer');
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-dvh bg-background">
       <style>{PRINT_CSS}</style>
 
       {/* Toolbar (wird beim Drucken ausgeblendet) */}

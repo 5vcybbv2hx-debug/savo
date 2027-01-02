@@ -27,7 +27,7 @@ export default function Dashboard() {
 
     if (permissions.isLoading || !user) {
         return (
-            <div className="min-h-screen bg-background pb-28 md:pb-8">
+            <div className="min-h-dvh bg-background pb-28 md:pb-8">
                 <div className="max-w-2xl mx-auto px-5 py-4 sm:py-6 space-y-3 animate-pulse">
                     <div className="space-y-2 pt-1">
                         <div className="h-5 w-40 rounded-md bg-surface" />

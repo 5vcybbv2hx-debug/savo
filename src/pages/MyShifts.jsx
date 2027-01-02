@@ -571,7 +571,7 @@ export default function MyShiftsPage() {
     }, [isLoading, employee, shifts, searchParams, setSearchParams]);
 
     if (!employee) return (
-        <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="min-h-dvh bg-background flex items-center justify-center">
             <div className="text-center text-muted-foreground space-y-2">
                 <CalendarDays className="w-10 h-10 mx-auto opacity-30" />
                 <p className="text-sm">Kein Mitarbeiterprofil verknüpft</p>
@@ -580,7 +580,7 @@ export default function MyShiftsPage() {
     );
 
     return (
-        <div className="min-h-screen bg-background pb-24 md:pb-8">
+        <div className="min-h-dvh bg-background pb-24 md:pb-8">
             <div className="max-w-xl mx-auto px-5 py-4 sm:py-6 space-y-3">
 
                 {/* ── Header ────────────────────────────────────────────── */}

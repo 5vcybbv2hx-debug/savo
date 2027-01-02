@@ -289,7 +289,7 @@ export default function Layout({ children, currentPageName }) {
 
     return (
         <ErrorBoundary>
-            <div className="min-h-screen bg-background" onContextMenu={(e) => e.preventDefault()}>
+            <div className="min-h-dvh bg-background" onContextMenu={(e) => e.preventDefault()}>
                 <ServiceWorkerRegistration />
                 <PWAInstallPrompt />
                 <OfflineIndicator />

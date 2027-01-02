@@ -146,7 +146,7 @@ export default function NotificationSettings() {
     const totalCategories = Object.keys(DEFAULT_SETTINGS.categories).length;
 
     return (
-        <div className="min-h-screen bg-background pb-24 md:pb-0">
+        <div className="min-h-dvh bg-background pb-24 md:pb-0">
             <div className="max-w-2xl mx-auto px-3 sm:px-4 py-4 sm:py-8">
                 {/* Header */}
                 <div className="mb-8">

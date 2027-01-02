@@ -621,7 +621,7 @@ export default function TimeTracking() {
 
     // ── Render ─────────────────────────────────────────────────────────────────
     const trackingContent = (
-        <div className="min-h-screen bg-background animate-page-enter">
+        <div className="min-h-dvh bg-background animate-page-enter">
             <div className="max-w-6xl mx-auto px-5 py-5 sm:py-6">
 
                 {/* ── STEMPELUHR HERO ──────────────────────────────────────── */}
@@ -1285,7 +1285,7 @@ export default function TimeTracking() {
     // ── Manager: Tabs (Erfassung + Verwaltung mit AdminTimeEditor) ──────────────
     if (permissions.isManager) {
         return (
-            <div className="min-h-screen bg-background">
+            <div className="min-h-dvh bg-background">
                 <div className="max-w-6xl mx-auto px-4 pt-4 flex items-center justify-end gap-2">
                     <HolidayCreditManager />
                 </div>

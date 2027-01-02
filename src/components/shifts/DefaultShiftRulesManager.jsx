@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Trash2, Plus, Settings2 } from 'lucide-react';
@@ -13,6 +14,7 @@ export default function DefaultShiftRulesManager({ open: extOpen, onOpenChange: 
     const open = extOpen !== undefined ? extOpen : intOpen;
     const setOpen = (v) => { if (extOnOpenChange) extOnOpenChange(v); setIntOpen(v); };
     const [newRule, setNewRule] = useState({ employee_id: '', day_of_week: '', shift_type: '' });
+    const [deleteTarget, setDeleteTarget] = useState(null);
     const queryClient = useQueryClient();
 
     const { data: employees = [] } = useQuery({
@@ -137,7 +139,7 @@ export default function DefaultShiftRulesManager({ open: extOpen, onOpenChange: 
                                                 variant="ghost"
                                                 size="icon"
                                                 className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                                                onClick={() => deleteMutation.mutate(rule.id)}
+                                                onClick={() => setDeleteTarget(rule)}
                                             >
                                                 <Trash2 className="w-3.5 h-3.5" />
                                             </Button>
@@ -149,6 +151,24 @@ export default function DefaultShiftRulesManager({ open: extOpen, onOpenChange: 
                     </div>
                 </DialogContent>
             </Dialog>
+
+            <AlertDialog open={!!deleteTarget} onOpenChange={o => !o && setDeleteTarget(null)}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Standardregel wirklich löschen?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            {deleteTarget ? `${deleteTarget.day_of_week} · ${deleteTarget.shift_type}` : ''} wird dauerhaft entfernt.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Abbrechen</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => { deleteMutation.mutate(deleteTarget.id); setDeleteTarget(null); }}
+                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                            Löschen
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </>
     );
 }

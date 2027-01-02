@@ -87,7 +87,7 @@ export default function AccountingReceiptStats() {
     };
 
     return (
-        <div className="min-h-screen bg-background pb-24 md:pb-8">
+        <div className="min-h-dvh bg-background pb-24 md:pb-8">
             <div className="max-w-5xl mx-auto px-5 py-5 space-y-4">
 
                 <div className="flex items-center justify-between gap-2">

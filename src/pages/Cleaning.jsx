@@ -323,7 +323,7 @@ export default function Cleaning() {
     if (tasksError) return <ErrorState title="Putzaufgaben konnten nicht geladen werden" onRetry={() => queryClient.invalidateQueries({ queryKey: ['cleaning'] })} />;
 
     return (
-        <div className="min-h-screen bg-background pb-8 animate-page-enter">
+        <div className="min-h-dvh bg-background pb-8 animate-page-enter">
             <div className="max-w-2xl mx-auto px-5 py-4 sm:py-6">
 
                 <PageHeader

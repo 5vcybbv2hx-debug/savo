@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent } from "@/components/ui/mobile-dialog";
 import { MobileModalHeader, MobileModalContent, MobileModalFooter, MobileModalForm } from "@/components/modals/MobileModalWrapper";
 import { Button } from "@/components/ui/button";
@@ -68,6 +69,7 @@ function SwitchRow({ label, description, checked, onCheckedChange }) {
 export default function MenuItemModal({ item, open, onClose, onNavigate, navPosition }) {
     const queryClient = useQueryClient();
     const [formError, setFormError] = useState(null);
+    const [deleteTarget, setDeleteTarget] = useState(null);
     const [formData, setFormData]   = useState({
         name: "", category: "Cocktails", subcategory: "", description: "",
         price: "", size: "", purchase_price: "",
@@ -527,7 +529,7 @@ export default function MenuItemModal({ item, open, onClose, onNavigate, navPosi
                             type="button"
                             variant="destructive"
                             disabled={isBusy}
-                            onClick={() => deleteMutation.mutate()}
+                            onClick={() => setDeleteTarget(item)}
                             className="w-full h-11 gap-2"
                         >
                             <Trash2 className="w-4 h-4" />
@@ -544,6 +546,24 @@ export default function MenuItemModal({ item, open, onClose, onNavigate, navPosi
                         Abbrechen
                     </Button>
                 </MobileModalFooter>
+
+                <AlertDialog open={!!deleteTarget} onOpenChange={o => !o && setDeleteTarget(null)}>
+                    <AlertDialogContent>
+                        <AlertDialogHeader>
+                            <AlertDialogTitle>Getränk wirklich löschen?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                                {deleteTarget ? deleteTarget.name : ''} wird dauerhaft aus der Karte entfernt.
+                            </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                            <AlertDialogCancel>Abbrechen</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => { deleteMutation.mutate(); setDeleteTarget(null); }}
+                                className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                                Löschen
+                            </AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
 
             </DialogContent>
         </Dialog>

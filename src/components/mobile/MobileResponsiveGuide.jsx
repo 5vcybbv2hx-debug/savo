@@ -9,7 +9,7 @@ import { CheckCircle2, AlertCircle, Phone, Tablet, Monitor } from 'lucide-react'
  */
 export default function MobileResponsiveGuide() {
   return (
-    <div className="min-h-screen bg-background p-4 md:p-6 space-y-8">
+    <div className="min-h-dvh bg-background p-4 md:p-6 space-y-8">
       {/* Header */}
       <div>
         <h1 className="text-3xl font-bold text-foreground mb-2">Mobile Responsive Guide</h1>

@@ -319,7 +319,7 @@ export default function EmployeeProfile() {
 
   // ── Zugriff verweigert (nur wenn das Backend klar Nein sagt) ────────────
   if (!isNew && accessCheck && accessCheck.allowed === false) return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-6">
+    <div className="min-h-dvh bg-background flex items-center justify-center p-6">
       <div className="max-w-sm text-center space-y-3">
         <Shield className="w-8 h-8 text-status-warn mx-auto" />
         <p className="text-foreground font-medium">Kein Zugriff auf diese Personaldaten</p>
@@ -335,7 +335,7 @@ export default function EmployeeProfile() {
   // Erst rendern, wenn Rolle und Lohnsatz feststehen — sonst überschreibt der
   // nachgeladene EmployeePayroll-Satz gerade getippte Eingaben.
   if (isLoading || permissions.isLoading || (canManagePayroll && payrollLoading)) return (
-    <div className="min-h-screen bg-background flex items-center justify-center">
+    <div className="min-h-dvh bg-background flex items-center justify-center">
       <Loader2 className="w-8 h-8 animate-spin text-status-warn" />
     </div>
   );
@@ -351,7 +351,7 @@ export default function EmployeeProfile() {
   const completion = employee ? calculateCompletion(employee) : 0;
 
   return (
-    <div className="min-h-screen bg-background pb-28 md:pb-8">
+    <div className="min-h-dvh bg-background pb-28 md:pb-8">
       <div className="max-w-2xl mx-auto px-5 py-4">
 
         {/* ── Top bar ─────────────────────────────────────────────── */}
