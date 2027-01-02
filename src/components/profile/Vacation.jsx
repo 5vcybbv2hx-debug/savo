@@ -16,6 +16,7 @@ import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, A
 import { cn } from "@/lib/utils";
 import { usePermissions } from '@/components/auth/usePermissions';
 import { useCurrentEmployee } from '@/hooks/useCurrentEmployee';
+import { EMPLOYEE_LINK_MISSING } from '@/lib/employeeLink';
 import PermissionDenied from '@/components/auth/PermissionDenied';
 import { LoadingState, ListSkeleton, ErrorState } from '@/components/ui/StateDisplay';
 import { getVacationBalances, isVacationEligible, loadOpeningHours } from '@/lib/vacationBalance';
@@ -76,7 +77,7 @@ export default function Vacation() {
     });
 
     // Eigene Zuordnung ausschließlich über den zentralen Helfer
-    const { data: currentEmployee } = useCurrentEmployee();
+    const { data: currentEmployee, isLoading: employeeLoading } = useCurrentEmployee();
 
     // Urlaubskonto nur für Festangestellte (Rollen Vollzeit & Manager)
     const isEligible = isVacationEligible(currentEmployee);
@@ -379,7 +380,21 @@ export default function Vacation() {
 
                 {/* Requests */}
                 <div className="space-y-4">
-                    {visibleRequests.length > 0 ? (
+                    {employeeLoading ? (
+                        <Card className="p-8 bg-card border-border">
+                            <div className="text-center text-muted-foreground">
+                                <p className="text-sm">Mitarbeiterkonto wird geladen …</p>
+                            </div>
+                        </Card>
+                    ) : !currentEmployee && !permissions.isManager ? (
+                        <Card className="p-8 bg-card border-border">
+                            <div className="text-center text-muted-foreground">
+                                <Info className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                                <p className="text-sm font-medium text-foreground">Konto nicht verknüpft</p>
+                                <p className="text-xs mt-1">{EMPLOYEE_LINK_MISSING}</p>
+                            </div>
+                        </Card>
+                    ) : visibleRequests.length > 0 ? (
                         visibleRequests
                             .sort((a, b) => b.start_date.localeCompare(a.start_date))
                             .map(request => {

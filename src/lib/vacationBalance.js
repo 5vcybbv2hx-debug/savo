@@ -234,6 +234,19 @@ export function computeVacationBalance({ employeeId, employee, requests = [], en
     };
 }
 
+/**
+ * Eigene Ansprüche: das Feld ist nur für Manager lesbar. Mitarbeiter holen
+ * ihren eigenen Anspruch deshalb serverseitig (nur der eigene Datensatz).
+ */
+async function loadOwnEntitlements() {
+    try {
+        const res = await base44.functions.invoke('getMyVacationEntitlements', {});
+        return res?.data?.entitlements ?? [];
+    } catch {
+        return [];
+    }
+}
+
 /** Alle Daten für Urlaubskonten in einem Rutsch laden. */
 async function loadVacationData() {
     const [employeePage, requestPage, entitlementPage, openingHours] = await Promise.all([
@@ -243,10 +256,15 @@ async function loadVacationData() {
         loadOpeningHours(),
     ]);
 
+    const entitlements = [...(entitlementPage.items ?? entitlementPage ?? [])];
+    (await loadOwnEntitlements()).forEach((row) => {
+        if (row?.id && !entitlements.some((e) => e.id === row.id)) entitlements.push(row);
+    });
+
     return {
         employees: employeePage.items ?? employeePage ?? [],
         requests: requestPage.items ?? requestPage ?? [],
-        entitlements: entitlementPage.items ?? entitlementPage ?? [],
+        entitlements,
         openingHours,
     };
 }
