@@ -1,0 +1,69 @@
+{
+  "name": "BackupLog",
+  "type": "object",
+  "properties": {
+    "backup_date": {
+      "type": "string",
+      "description": "Datum JJJJ-MM-TT"
+    },
+    "group": {
+      "type": "number",
+      "description": "Backup-Gruppe 1-6"
+    },
+    "entity_name": {
+      "type": "string",
+      "description": "Entity"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "ok",
+        "fehler"
+      ]
+    },
+    "record_count": {
+      "type": "number",
+      "description": "Anzahl gesicherter Datens\u00e4tze"
+    },
+    "file_uri": {
+      "type": "string",
+      "description": "Ablage der JSON-Datei"
+    },
+    "error": {
+      "type": "string",
+      "description": "Fehlertext"
+    },
+    "created_by_run": {
+      "type": "string",
+      "description": "Lauf-Kennung"
+    }
+  },
+  "required": [
+    "backup_date",
+    "group",
+    "entity_name",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
