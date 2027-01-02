@@ -235,16 +235,19 @@ export function computeVacationBalance({ employeeId, employee, requests = [], en
 }
 
 /**
- * Eigene Ansprüche: das Feld ist nur für Manager lesbar. Mitarbeiter holen
- * ihren eigenen Anspruch deshalb serverseitig (nur der eigene Datensatz).
+ * Eigene Ansprüche: das Feld ist nur für Manager lesbar. Sie kommen deshalb
+ * zusammen mit dem eigenen Mitarbeitereintrag vom Server — einmal pro Sitzung,
+ * damit dafür kein zusätzlicher Endpunkt aufgerufen wird.
  */
-async function loadOwnEntitlements() {
-    try {
-        const res = await base44.functions.invoke('getMyVacationEntitlements', {});
-        return res?.data?.entitlements ?? [];
-    } catch {
-        return [];
+let ownEntitlementsPromise = null;
+function loadOwnEntitlements() {
+    if (!ownEntitlementsPromise) {
+        ownEntitlementsPromise = base44.functions
+            .invoke('getMyEmployeeRecord', {})
+            .then((res) => res?.data?.vacation_entitlements ?? [])
+            .catch(() => []);
     }
+    return ownEntitlementsPromise;
 }
 
 /** Alle Daten für Urlaubskonten in einem Rutsch laden. */

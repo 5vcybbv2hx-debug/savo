@@ -18,7 +18,23 @@ export default async function (req) {
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
     const { employee, linkState, persisted } = await resolveEmployeeForUser(base44, user);
-    return Response.json({ employee, link_state: linkState, link_persisted: persisted });
+
+    // Eigene Urlaubsansprüche mitliefern: das Feld ist nur für Manager lesbar,
+    // wird aber für das eigene Urlaubskonto gebraucht (nur der eigene Datensatz).
+    const entitlements = employee
+      ? (await base44.asServiceRole.entities.VacationEntitlement.filter(
+          { employee_id: employee.id },
+          '-created_date',
+          100,
+        )) || []
+      : [];
+
+    return Response.json({
+      employee,
+      link_state: linkState,
+      link_persisted: persisted,
+      vacation_entitlements: entitlements,
+    });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }
